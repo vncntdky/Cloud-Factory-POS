@@ -1,7 +1,7 @@
 # Memory: Cloud Factory engagement
 
-Last updated: 27 Nov 2026 (empty-shelf cost by cause). Keep this file short. No personal data: buyers and staff are
-never named here.
+Last updated: 29 Nov 2026 (Batch 3's real dates in the empty-shelf cost by cause). Keep this file short. No personal
+data: buyers and staff are never named here.
 
 ## Company profile
 
@@ -11,7 +11,8 @@ never named here.
   - One supplier delivers a batch of 30 to 40 pieces: one line of 10 flavours × 3 each, plus 10 devices in Batch 3.
   - Everything sells at list price.
   - 73% of sales are on credit ("Not paid yet"), collected in a median of 9 days.
-  - Batches 1 and 2 were paid on arrival (Batch 1 with the owner's money). Batch 3 was paid in full at order.
+  - Batches 1 and 2 were paid on arrival (Batch 1 with the owner's money). Batch 3 was too: ordered 21 Nov, paid in
+    full on pick-up 28 Nov (corrected 29 Nov; "paid at order on 25 Nov" was a placeholder).
 - **Lines** (price / cost):
   - XBLACK MAX pods ₱320 / ₱160
   - Black TEO ₱340 / ₱165
@@ -28,7 +29,7 @@ never named here.
 | Gross margin | 48.3% at landed cost (₱159.45 a piece); 50.8% at unit cost |
 | Net margin | 44.6% (₱8,827). Overstated: no rent, pay or owner time recorded; tax rate 0% |
 | Running costs ("burn") | ₱716 a month recorded |
-| Balance | Cash ₱340, receivables ₱2,080, stock on the way ₱7,214 (Batch 3), inventory ₱0 |
+| Balance | Cash ₱340, receivables ₱2,080, stock on the way ₱7,214 (Batch 3), inventory ₱0. On the corrected records (29 Nov): cash ₱7,554, with ₱7,214 owed to the supplier |
 | Owner capital / distributions | ₱5,039 / ₱4,232 (25 Nov) |
 | Safe to distribute | ₱340 |
 | Pace | 2.22 pieces a day with stock; 3.61 with 7–10 flavours on the shelf. Shop fully empty 3.38 of 31 days |
@@ -103,25 +104,50 @@ never named here.
     shelves lose sales too.
   - Empty again since 26 Nov 11:16. Batch 3 went in on 25 Nov, 5.8 days after the fund could pay for it (19 Nov
     12:11): about ₱2,070 by 2 Dec on the 7-day guess, ₱2,056 of it ordering late. It grows ₱14.75 an hour.
+    *(Superseded 29 Nov, below.)*
 - **Open questions for the owner:** when was Batch 2 ordered? Could the supplier have taken the Batch 3 order on
-  19 Nov?
+  19 Nov? *(29 Nov: the Batch 3 half is answered, below.)*
 - **Known limits:**
-  - the 7-day delivery is the starting guess, not measured yet (Batch 3's arrival is the first);
+  - the 7-day delivery is the starting guess, not measured yet (Batch 3's arrival is the first) *(29 Nov: measured,
+    7 days)*;
   - the money test uses the order as placed, so a bigger order makes waiting for money longer;
   - typing times set the minute boundaries (the 25 seconds and 55 minutes of waiting for money).
 - **Corrected by the math check:** pick-up terms alone wouldn't have saved the plan's 12–14 Nov date on its own
   5-day delivery (the fund was about ₱1,300 to ₱2,700 short on 17–18 Nov). The scorecard SQL first handed over had
   seven edge-case defects; the final rules fix them.
+- **29 Nov, Batch 3's real dates:** ordered Sat 21 Nov (its time isn't recorded, so it counts from noon), and the
+  ₱7,214 paid from the company fund on pick-up, Sat 28 Nov. "25 Nov" was a placeholder for both. It arrived 28 Nov
+  18:45: the first measured delivery, 7 days by dates. The scorecard's usual delivery is 7.0 days, no longer a guess.
+- **29 Nov, one rule changed, the payment moment:** a payment dated the arrival day counts at the arrival (when
+  entered, if entered that day before it); otherwise when entered, if entered on its day; otherwise at the end of its
+  day. So Batch 3 was paid on pick-up, not ahead. Batches 1 and 2 don't change.
+- **29 Nov, November live at 11:41:33 Manila:** 5.37 days with nothing on the shelf, about ₱2,411 at ₱449 a day (the
+  pace rose to about 2.8 pieces a day after 11 sales that morning).
+  - Ordering on time would have saved about ₱911 (2.0 days). Up to ₱2,284 with the 3.06 days of 6–9 Nov (₱1,373),
+    for which Batch 2 has no order day.
+  - Supplier slower than usual ₱126 (0.28 day); waiting for money ₱0. Up to ₱13,636 if thin shelves lose sales too.
+- **29 Nov, the 26–28 Nov stretch:** 26 Nov 11:16 to 28 Nov 18:45, 2.31 days, ₱1,038.
+  - It had to be ordered by 19 Nov 11:16, so it went in 2.0 days late: ordered late ₱911 (2.03 days).
+  - Then the supplier took 6¾ hours past the usual 7 days (₱126), only because the order counts from noon.
+  - No waiting for money: paid on pick-up, and the fund held exactly the ₱7,214 bill when the shelf emptied.
+- **29 Nov, no longer true:** 5.8 days late; money enough from 19 Nov 12:11; ₱2,070 by 2 Dec; 55 minutes of waiting
+  for money on that stretch; the 3-day delivery the placeholder showed; "Batch 3 went in on 25 Nov". At 27 Nov 12:04
+  on the corrected records the headline is still ₱1,449; ordered late ₱366, money ₱0, top end ₱1,448.
+  `empty-shelf-causes.py` and its metrics are a 27 Nov snapshot, left as they were. The Batch 4 odds were not re-run.
+- **29 Nov, still holds:** the two named numbers.
 
 ## Open questions
 
-1. How many days does delivery really take? Batch 3's arrival is the first real figure.
+1. How many days does delivery really take? Batch 3's arrival is the first real figure. *(29 Nov: 7 days by dates,
+   21 to 28 Nov; one delivery so far.)*
 2. The supplier: smallest order, pay on pick-up, shipping per piece, XBLACK MAX still available, January excise.
 3. Payout policy: soft or hard hold, monthly, and the maximum share of profit.
 4. Rent, pay and owner time to record; the tax status and rate (accountant).
 5. The credit rule (who, one open tab, Very late stops credit) and a write-off policy.
 6. Line strategy (rotate or re-order the fastest), and devices (do they fit the pods? plan them on their own?).
 7. Batch 2's order day, and whether the supplier could have taken the Batch 3 order on 19 Nov (empty-shelf entry).
+   *Half answered 29 Nov:* Batch 3 was ordered on 21 Nov, not 25 Nov, and paid on arrival (28 Nov), so at most
+   2.0 days could be the supplier's, not 5.8. Batch 2's order day is still open.
 
 ## Files
 
@@ -131,4 +157,5 @@ never named here.
 - `analysis/strategy-review.md`, `strategy-review.py`, `strategy-review_metrics.json`: the synthesis, build list and
   Planning page.
 - `analysis/empty-shelf-causes.md`, `.py`, `_metrics.json`: the empty-shelf cost by cause, corrected 27 Nov, with the
-  scorecard's final rules. `empty-shelf-causes-check.*` is its math check; `empty-shelf-causes-review.md` its review.
+  scorecard's final rules. Its first section brings it to Batch 3's real dates (29 Nov); the `.py` and metrics are the
+  27 Nov snapshot. `empty-shelf-causes-check.*` is its math check; `empty-shelf-causes-review.md` its review.

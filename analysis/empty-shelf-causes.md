@@ -1,5 +1,97 @@
 # Why was the shelf empty? Should the empty-shelf cost count only planning days?
 
+## Batch 3's real dates (29 Nov)
+
+The owner confirmed Batch 3's real dates. It was **ordered on Sat 21 Nov** and **paid on arrival, Sat 28 Nov**: ₱7,214
+from the company fund when it was picked up. "25 Nov" was a placeholder for both. The order and its payment were
+entered on Wed 25 Nov at 07:34, and their days were corrected in the app on 29 Nov. Batch 3 **arrived on Sat 28 Nov at 18:45**
+with 40 pieces. That is the shop's first measured delivery: **7 days by dates**, 21 to 28 Nov.
+
+- **One rule changed: the payment moment** (see [Final rules for the scorecard](#final-rules-for-the-scorecard)). The
+  old rule counted a payment when it was entered. So a payment entered on 25 Nov but dated 28 Nov still looked paid
+  ahead on 25 Nov. Now a payment dated the arrival day counts at the arrival. Batch 3 was paid on pick-up, not ahead.
+  Batches 1 and 2 don't change.
+- **Finance:** on 25 to 27 Nov the cash was ₱7,214 higher than the records first showed, with ₱7,214 owed to the
+  supplier. On 26 Nov, for example, cash was ₱7,554, not ₱340. Nothing changes from 28 Nov.
+
+**November, live at Sun 29 Nov 11:41:33 Manila** (read-only, as the owner; no new records by 11:53):
+
+| | Days | Pesos |
+|---|---|---|
+| **Profit lost to empty shelves** (`lost_profit_low`) | 5.37 | **about (₱2,411)** |
+| **Ordering on time would have saved** (ordered late, 26–28 Nov) | 2.03 | **about (₱911)** |
+| No order day (6–9 Nov, Batch 2) | 3.06 | (₱1,373) |
+| Supplier slower than usual (28 Nov) | 0.28 | (₱126) |
+| Waiting for money (25 seconds on 6 Nov) | 0.00 | ₱0 |
+| Top end of what ordering on time would have saved (`plan_saved_high`) | 5.09 | (₱2,284) |
+| Up to, if thin shelves lose sales too (`lost_profit_high`) | | (₱13,636) |
+
+- **An empty day is now worth ₱449, not ₱354.** The pace while there is stock rose to about 2.8 pieces a day after
+  11 sales on the morning of 29 Nov, at about ₱160 of profit a piece. So the same 3.06 days of 6–9 Nov now read
+  (₱1,373), not (₱1,083). The pesos move with the pace; the days don't.
+- The scorecard shows the days as 5.4, 2.0 and 5.1. Each peso figure is rounded on its own.
+
+**The 26 to 28 Nov stretch: Thu 26 Nov 11:16 to Sat 28 Nov 18:45, 2.31 days, (₱1,038).**
+
+- To have stock when the shelf emptied, on the usual 7-day delivery, Batch 3 had to be ordered by **Thu 19 Nov
+  11:16**. It was ordered on Sat 21 Nov. Its time isn't recorded, so it counts from noon: **2.0 days late**.
+- **Ordered late: 2.03 days, (₱911)**, up to Sat 28 Nov 12:00, when a usual delivery would have come.
+- **Supplier slower than usual: the last 6¾ hours, 0.28 day, (₱126).** This part comes only from counting the order
+  from noon. Had it gone in after 12:00 on 21 Nov, all 2.31 days would be ordered late. The scorecard's line says so.
+- **No waiting for money.** Paid on pick-up, the test is whether the fund could pay ₱7,214 while the shelf was empty.
+  When the shelf emptied it held exactly ₱7,214: the 25 Nov payout had left exactly Batch 3's bill. From 11:16:44 it
+  held ₱7,554, after a buyer paid ₱340.
+- ₱911 + ₱126 = ₱1,037, not ₱1,038, because each part is rounded on its own.
+
+**At 27 Nov 12:04, on the corrected records** (the moment of the analysis below), the headline is still about
+(₱1,449), and up to (₱8,275) with thin shelves: every empty hour counts, whatever the cause. Only the split moves:
+ordered late 1.03 days (₱366), not 1.0 day (₱352); waiting for money ₱0, not (₱14); top end (₱1,448), not (₱1,435).
+
+**What no longer holds** in the sections below, which were written on the placeholder dates:
+
+1. **"Batch 3 went in on 25 Nov"**, "ordered on 25 Nov and paid at order" (bottom line, A4, §3.2, §4, §9, the final
+   rules' example). It was ordered on Sat 21 Nov, counts from noon, and was paid on pick-up on 28 Nov. It went in with
+   4 pieces left (4 flavours), not 1 (§3.1).
+2. **"5.8 days late"** (5.81 days; "5.8 days after the fund could pay for it"; "the plan's part is 5.81 days,
+   (₱2,056)"). It was 2.0 days late. In §4's terms, it went in 10.7 days after the reorder-point date, 6.5 to 9.5 days
+   after the 12–14 Nov projection, and 2.0 days after the latest on-time day.
+3. **"Money enough from 19 Nov 12:11."** Batch 3 wasn't paid ahead, so its money is tested at pick-up, and it passed.
+   The fund's history before 25 Nov is unchanged, so §4's point that the plan's 12–14 Nov date couldn't be paid at
+   order still holds.
+4. **"About (₱2,070) by 2 Dec 07:34"**, "(₱2,056) of it ordering late", "7.59 days in November, about (₱2,686)", and
+   §3.3's table for the stretch from 26 Nov. Batch 3 came on 28 Nov 18:45, and the stretch cost (₱1,038).
+5. **Waiting for money on the second stretch**: "55 minutes", (₱14) or (₱13), and "₱288 short while buyers owed
+   ₱5,000" (§3.2, §6, the appendix, the final rules). There was none: those 55 minutes are ordered late.
+6. **The 3-day delivery.** From the arrival until the order day was corrected (28 Nov 18:45 to 29 Nov about 06:45),
+   the records read a 25 Nov order delivered in 3 days, and the scorecard's usual delivery would have been 5 days.
+   The real delivery took 7 days.
+7. **"No delivery has been measured yet"** and "no order has both dates" (A3, correction 4, §9, §11). Batch 3 has
+   both: 7 days. The scorecard's usual delivery (`lead_days`) is 7.0 days and no longer a guess. Both November
+   stretches still use the 7-day guess, because nothing with an order day had arrived when they began.
+8. **"The supplier isn't late"**, and "on your own 5 days, a 2 Dec arrival would make (₱708) the supplier's" (bottom
+   line, correction 4, §3.2). The supplier took the usual 7 days by dates. The rules give it 6¾ hours, (₱126), only
+   because the order counts from noon.
+9. **"If the supplier couldn't take the order before 25 Nov, the 5.8 days are the supplier's"** (decisions needed,
+   §9, §11 question 2, the final rules). It shrinks to 2.0 days: whether the supplier could have taken the order by
+   19 Nov 11:16 rather than on 21 Nov.
+10. **The fund in §3.2's timeline after 25 Nov 07:34.** The ₱7,214 left the fund on 28 Nov 18:45, not 25 Nov. The fund
+    held ₱7,214 after the payout, and ₱7,554 from 26 Nov 11:16:44.
+11. **"Still empty" and "empty now"** (bottom line, §3.2, §8, the final rules' example). The shelf has had stock again
+    since 28 Nov 18:45. §10's first step, tapping Arrived on Batch 3, is done.
+12. **The Batch 4 odds** (98.4% short when paying at order, 7.2% on pick-up) were worked out on the old records. They
+    were not re-run for this note.
+
+**The bottom line still holds: two named numbers.** Show about (₱2,411) as the profit lost to empty shelves. Show about
+(₱911), 2.0 days, as what ordering on time would have saved, up to (₱2,284) with the hours that have no order day. The
+real dates make the plan's part smaller (2.0 days, not 5.8) and remove the waiting for money. The case for counting
+every cause in the headline is unchanged: the 6–9 Nov stretch, (₱1,373), still has no order day, and the next gap may
+come from money or the supplier.
+
+**Sources.** These figures come from the scorecard preview's SQL as fixed on 29 Nov, run live and read-only as the
+owner. An independent script written from the rules matched it to a millionth of a day. `analysis/empty-shelf-causes.py`
+and `analysis/empty-shelf-causes_metrics.json` work on a data snapshot of 27 Nov, with Batch 3 ordered and paid on
+25 Nov. They are left as they were, so they still give the figures below, not these.
+
 ## Corrections after the math check and the review (27 Nov)
 
 The math check (`analysis/empty-shelf-causes-check.md`) reproduced every figure in this analysis. It also found two
@@ -65,7 +157,8 @@ minutes to the second. Amounts are pesos (₱). Lost profit is shown in brackets
 
 ## Bottom line
 
-*(Updated 27 Nov to the final decision.)*
+*(Updated 27 Nov to the final decision. 29 Nov: the Batch 3 parts below use its placeholder dates; see
+[Batch 3's real dates](#batch-3s-real-dates-29-nov). The two numbers stand.)*
 
 **Yes for judging the ordering, no for the shop's cost.** Show two numbers side by side.
 
@@ -254,6 +347,10 @@ ordered. You can still enter it on Batch 2's page (Edit supplier, date or note).
 
 ### 3.2 From Thu 26 Nov 11:16: Batch 3 ordered on 25 Nov and paid at order
 
+*(Superseded 29 Nov. Batch 3 was ordered on 21 Nov and paid on pick-up on 28 Nov. The stretch ended 28 Nov 18:45:
+2.31 days, (₱1,038), 2.0 days late, no waiting for money. See [Batch 3's real dates](#batch-3s-real-dates-29-nov).
+§3.2 and §3.3 are kept as written.)*
+
 | When | What happened | The fund |
 |---|---|---|
 | Fri 13 Nov 08:37 | Reserve set to ₱7,194 for the next order | ₱3,806 |
@@ -303,6 +400,10 @@ ordered. You can still enter it on Batch 2's page (Edit supplier, date or note).
   the early ones into waiting for money.
 
 ## 4. The plan's date and the money
+
+*(29 Nov: Batch 3 went in on 21 Nov, counted from noon, so the "later" column reads 10.7 days, 6.5 to 9.5 days,
+2.13 or 1.99 days, and 2.03 days. The fund figures are unchanged. Batch 3 was paid on pick-up, so the row for money
+at order no longer decides anything. See [Batch 3's real dates](#batch-3s-real-dates-29-nov).)*
 
 | Should Batch 3 have been ordered by… | When | Batch 3 went in … later | The fund then | Used for |
 |---|---|---|---|---|
@@ -581,7 +682,8 @@ Its new CTEs are also written out in the scorecard spec handed to the builder.
 ## Final rules for the scorecard
 
 *(Added 27 Nov. These replace §8 and the appendix. Where they differ from the scorecard spec handed to the builder,
-these win.)*
+these win. Changed 29 Nov, after Batch 3's real dates: the payment moment. Also added on 29 Nov: every record is read
+as of the moment of the run, and four fields. Each is marked below.)*
 
 **What the page shows**
 
@@ -631,14 +733,34 @@ would hit. Each is fixed by a rule below:
   - Today it is 7 days for every group.
   - `lead_days` becomes the same blend over all batches as of today, and `cost_of_ordering_at_sellout` keeps using
     it. Both are changed fields (still 7 days today), and the dataset description says so.
+  - *(29 Nov.)* Batch 3 took 7 days by dates, 21 to 28 Nov. So `lead_days` is 7.0 and no longer a guess. Both
+    November stretches still use the guess, because nothing with an order day had arrived when they began.
 - **Order moment** of a batch: when it was entered, if that was on its order day; otherwise noon of its order day.
-  None if it has no order day.
+  None if it has no order day. Batch 3 was ordered on 21 Nov and entered on 25 Nov, so it counts from noon on 21 Nov.
 - **Arrival**: the moment of its first restock; none if it hasn't come.
-- **Payment moment**: when the payment was entered, but no later than the end of its own day. A payment dated the
-  arrival day and entered after the arrival counts at the arrival.
+- **Payment moment** *(changed 29 Nov)*. It is read like the order moment:
+  1. A payment dated the batch's arrival day (the Manila date of its first restock) counts at the arrival: paid on
+     pick-up. If it was entered that day before the arrival, it counts when it was entered.
+  2. Otherwise, a payment entered on the day it is dated counts when it was entered.
+  3. Otherwise, it counts at the end of its day (23:59:59 Manila).
+
+  A payment whose moment is after the moment of the run isn't paid yet. A batch that hasn't arrived by then has no
+  arrival day, so rule 1 can't apply to it.
+  - *Why it changed:* placeholder entries. The old rule was "when entered, but no later than the end of its own day;
+    a payment dated the arrival day and entered after the arrival counts at the arrival". It counted Batch 3's
+    ₱7,214, entered on 25 Nov and dated 28 Nov, as paid on 25 Nov, so Batch 3 still looked paid ahead. Now it counts
+    at the arrival, 28 Nov 18:45, and the whole bill was due on pick-up.
+  - Batches 1 and 2 don't change: both still count at their arrivals.
+  - *Tested* on four new cases, with the 18 earlier ones unchanged:
+    - a placeholder entered on the order day and dated the arrival day is paid on pick-up;
+    - the same records, read before the arrival: not paid yet;
+    - a payment entered before the day it is dated, not the arrival day, counts at the end of that day;
+    - a payment entered on its own day, before an arrival on the same day, counts when it was entered.
+
+    The old rule fails the first three.
 - **Payment terms**, from the payment records:
-  - *paid ahead*: the company payments made before the arrival (before now, if it hasn't come). The first of them is
-    the *first payment ahead*;
+  - *paid ahead*: the company payments whose moment is before the arrival (before now, if it hasn't come). The first
+    of them is the *first payment ahead*;
   - *full cost*: the batch's fees (shipping, tax, MOOE, other) + its pieces at cost, as received, or as ordered if it
     hasn't come;
   - *company due*: the full cost − payments from the owner's money or an investment;
@@ -649,7 +771,8 @@ would hit. Each is fixed by a rule below:
   - with no order day but a payment ahead, the first payment ahead, which proves the order was in by then;
   - otherwise the order moment, or none.
 - **Money available** at any moment, exactly as in this analysis (A5):
-  - the company fund, each receipt and payment counted when it was entered but no later than the end of its own day;
+  - the company fund, each receipt and payment counted when it was entered but no later than the end of its own day.
+    A payment to the supplier leaves the fund at its payment moment (above) *(29 Nov)*;
   - − tax still owed (the tax rate × completed sales so far − tax paid);
   - − what is owed to suppliers on other batches (each other batch booked by then, at its order moment or else its
     arrival, at full cost less its payments made by then).
@@ -675,8 +798,8 @@ time: the latest moment an order could go in and still arrive by *t*. The first 
 
 "Ordering on time would have saved" is the Ordered late part. Its top end adds the No order day part. There are no
 dated owner or supplier notes yet, so §2's "By choice" and "Supplier: couldn't take the order" are not on the
-scorecard. If the supplier couldn't take the Batch 3 order before 25 Nov, the 5.8 days are the supplier's, not the
-plan's (open question 2 in §11).
+scorecard. If the supplier couldn't take the Batch 3 order before 21 Nov, its 2.0 days late are the supplier's, not
+the plan's (open question 2 in §11) *(corrected 29 Nov: it said 25 Nov and 5.8 days)*.
 
 **Exact to the minute, and fast**
 
@@ -690,7 +813,10 @@ plan's (open question 2 in §11).
   - each arrival;
   - each first payment ahead, with and without the usual delivery time added.
 - A one-minute grid is acceptable instead, if it is fast enough.
-- The live query must run in under about 3 seconds for every period.
+- The live query must run in under about 3 seconds for every period. *(29 Nov: under a quarter of a second each for
+  `ops` and `gaps`.)*
+- *(Added 29 Nov.)* Every record is read as of the moment of the run: records entered later are left out, and a batch
+  counts as arrived only once its first restock is in. So a run with a fixed clock replays the shop as it was then.
 
 **Pesos.** Days × the usual pace × profit a piece: the same ₱354 a day as the headline. Each figure is rounded to whole
 pesos on its own, so the parts can differ from the total by a peso. Largest-remainder rounding made a closed
@@ -737,10 +863,21 @@ A new dataset, `gaps`, has one row per group that overlaps the period, in order 
 - for the open group only: `expected_arrival` and `to_arrival_cost`, with `to_arrival_late_cost`,
   `to_arrival_money_cost` and `to_arrival_supplier_cost`.
 
-Times are Manila time, written 2026-11-19T12:11; order days are written 2026-11-25.
+*Added 29 Nov*, in `gaps` and, for the open group, in `ops`:
+
+- `counted_from` (`now_counted_from`): when the delivery clock started, set only when a payment made ahead, after the
+  order, moved it. Empty when the clock counts from the order, as for Batch 3. The page keeps its wording for an
+  order paid ahead: days late count from the payment.
+- `order_time_known` (`now_order_time_known`): false when the order was entered after its order day, so it counts
+  from noon; empty with no order day. Batch 3's is false. When a stretch has a supplier part and its order's time isn't
+  recorded, its line says so: "Supplier slower than usual (0.3 days, ₱126): Batch 3 took longer than the usual 7-day
+  delivery, counting its order from noon on Sat 21 Nov (its time isn't recorded)."
+
+Times are Manila time, written 2026-11-19T12:11; order days are written 2026-11-21.
 
 **On today's data** (27 Nov 12:04:45 Manila, November). These are the analysis's own numbers, reproduced by two
-independent scripts:
+independent scripts. *(Superseded 29 Nov: they use Batch 3's placeholder dates. The corrected values at this moment
+follow the list below; the live ones are in [Batch 3's real dates](#batch-3s-real-dates-29-nov).)*
 
 | | Days | Pesos |
 |---|---|---|
@@ -762,3 +899,24 @@ independent scripts:
 - At 15:42:36 the same day, the ordered-late part was 1.15 days, (₱406), and the headline about (₱1,502); the rest
   was unchanged (`python3 analysis/empty-shelf-causes.py --now "2026-11-27 15:42:36" --no-json`). The ordered-late
   part grows ₱14.75 an hour while the shelf stays empty.
+
+**The same moment on the corrected records** *(29 Nov)*: Batch 3 ordered on 21 Nov and paid on pick-up. The scorecard
+SQL, replayed at 27 Nov 12:04:45 live as the owner, and an independent script written from the rules agree:
+
+| | Days | Pesos |
+|---|---|---|
+| **Profit lost to empty shelves** (`lost_profit_low`) | 4.09 | **about (₱1,449)**, unchanged |
+| **Ordering on time would have saved** (`plan_saved_low`) | 1.03 | **(₱366)** |
+| No order day | 3.06 | (₱1,083) |
+| Waiting for money: 25 seconds on 6 Nov only | 0.00 | ₱0 |
+| Supplier slower than usual | 0 | ₱0 |
+| Top end (`plan_saved_high`) | 4.09 | (₱1,448) |
+| Up to, if thin shelves lose sales too (`lost_profit_high`) | | (₱8,275), unchanged |
+
+- **From 26 Nov 11:16, open then:** Batch 3, ordered 21 Nov, counted from noon (its time isn't recorded), not paid
+  yet: the whole ₱7,214 was due on pick-up.
+  - Latest on-time moment 19 Nov 11:16. No money-enough moment, because nothing was paid ahead. 2.0 days late.
+  - So far, (₱366), all ordered late. The fund passed the pick-up test throughout.
+  - Expected arrival 28 Nov 12:00, on the 7-day guess: (₱719) by then, all ordered late.
+- At 15:42:36 the same day: ordered late 1.18 days, (₱419), and the headline about (₱1,502).
+- Batch 3 then came on 28 Nov 18:45, 6¾ hours after that expected arrival.
