@@ -9,8 +9,13 @@ with 40 pieces. That is the shop's first measured delivery: **7 days by dates**,
 
 - **One rule changed: the payment moment** (see [Final rules for the scorecard](#final-rules-for-the-scorecard)). The
   old rule counted a payment when it was entered. So a payment entered on 25 Nov but dated 28 Nov still looked paid
-  ahead on 25 Nov. Now a payment dated the arrival day counts at the arrival. Batch 3 was paid on pick-up, not ahead.
-  Batches 1 and 2 don't change.
+  ahead on 25 Nov. Now a payment dated the arrival day counts at the arrival, whenever it was entered: paid on
+  pick-up, never ahead. Batch 3 was paid on pick-up, not ahead. Batches 1 and 2 don't change.
+  - *Changed again the same afternoon:* the morning's rule kept an exception, "when entered, if entered that day
+    before the arrival". It is dropped, because the app's Arrived form saves a pick-up payment a moment before the
+    stock. A payment dated the order day but entered later now counts from the order. Batch 3's payment is dated its
+    arrival day either way, so none of the figures below change. Checked live at 13:20: the payments of Batches 1, 2
+    and 3 all still count at their arrivals.
 - **Finance:** on 25 to 27 Nov the cash was ₱7,214 higher than the records first showed, with ₱7,214 owed to the
   supplier. On 26 Nov, for example, cash was ₱7,554, not ₱340. Nothing changes from 28 Nov.
 
@@ -88,7 +93,10 @@ every cause in the headline is unchanged: the 6–9 Nov stretch, (₱1,373), sti
 come from money or the supplier.
 
 **Sources.** These figures come from the scorecard preview's SQL as fixed on 29 Nov, run live and read-only as the
-owner. An independent script written from the rules matched it to a millionth of a day. `analysis/empty-shelf-causes.py`
+owner. An independent script written from the rules matched it to a millionth of a day. The 11:41:33 figures were
+taken at that real moment, so their pesos are exact. A replay of 11:41:33 run later that day reads a little higher
+(₱162 of profit a piece, not ₱160), because Finance counts the day's later sales; the days stay the same (see
+[Final rules](#final-rules-for-the-scorecard), "read as of the moment of the run"). `analysis/empty-shelf-causes.py`
 and `analysis/empty-shelf-causes_metrics.json` work on a data snapshot of 27 Nov, with Batch 3 ordered and paid on
 25 Nov. They are left as they were, so they still give the figures below, not these.
 
@@ -682,8 +690,9 @@ Its new CTEs are also written out in the scorecard spec handed to the builder.
 ## Final rules for the scorecard
 
 *(Added 27 Nov. These replace §8 and the appendix. Where they differ from the scorecard spec handed to the builder,
-these win. Changed 29 Nov, after Batch 3's real dates: the payment moment. Also added on 29 Nov: every record is read
-as of the moment of the run, and four fields. Each is marked below.)*
+these win. Changed 29 Nov, after Batch 3's real dates: the payment moment, changed again that afternoon to fit the
+app's Arrived and order forms. Also added on 29 Nov: every record is read as of the moment of the run, with a caveat
+for pesos; the group's batch when a void or a count ends a group; and four fields. Each is marked below.)*
 
 **What the page shows**
 
@@ -720,9 +729,13 @@ would hit. Each is fixed by a rule below:
 - **An empty stretch** is one with no flavour in stock.
 - **One line on the page is one group.** Empty stretches in a row form one group when only stock that didn't come
   from a batch separates them: a void or a count that put a piece back (defect 6). A group ends at the first batch
-  restock (an opening or restock movement of a batch), or it is open: empty now.
-- **The group's batch** is the batch of that restock. For an open group it is the earliest batch on the way, by order
-  moment. If nothing is on order, there is none.
+  restock (an opening or restock movement of a batch), or it is open: empty now. It can also end with stock not from
+  a batch, when the shelf doesn't empty again before the next batch restock.
+- **The group's batch** is the batch of that restock. For an open group, or a group whose last stretch ended with
+  stock not from a batch (a void or a count), it is the earliest batch on the way, by order moment. If nothing is on
+  order, there is none. *(Amended 29 Nov. The scorecard SQL already did this; before, the rule named a batch only for
+  an open group, and none for a group ended by a void. The scorecard verifier's case A8 tests it. It doesn't happen on
+  today's data.)*
 
 **The moments the rules use**
 
@@ -738,29 +751,56 @@ would hit. Each is fixed by a rule below:
 - **Order moment** of a batch: when it was entered, if that was on its order day; otherwise noon of its order day.
   None if it has no order day. Batch 3 was ordered on 21 Nov and entered on 25 Nov, so it counts from noon on 21 Nov.
 - **Arrival**: the moment of its first restock; none if it hasn't come.
-- **Payment moment** *(changed 29 Nov)*. It is read like the order moment:
-  1. A payment dated the batch's arrival day (the Manila date of its first restock) counts at the arrival: paid on
-     pick-up. If it was entered that day before the arrival, it counts when it was entered.
-  2. Otherwise, a payment entered on the day it is dated counts when it was entered.
-  3. Otherwise, it counts at the end of its day (23:59:59 Manila).
+- **Payment moment** *(changed 29 Nov, changed again 29 Nov)*. Each supplier payment leaves the fund at the first of
+  these that applies:
+  1. **Dated the batch's arrival day, and the batch has arrived by the moment of the run: at the arrival** (its first
+     restock). Paid on pick-up, never ahead. The arrival day is the batch's received day or the Manila date of its
+     first restock; either counts. When the payment was entered doesn't matter.
+  2. **Dated the batch's order day and entered on another day: at the order moment** (above): when the order was
+     entered, if that was on its order day; otherwise noon of its order day.
+  3. **Entered on the day it is dated: when it was entered.**
+  4. **Otherwise: at the end of the day it is dated** (23:59:59 Manila).
 
   A payment whose moment is after the moment of the run isn't paid yet. A batch that hasn't arrived by then has no
   arrival day, so rule 1 can't apply to it.
-  - *Why it changed:* placeholder entries. The old rule was "when entered, but no later than the end of its own day;
-    a payment dated the arrival day and entered after the arrival counts at the arrival". It counted Batch 3's
-    ₱7,214, entered on 25 Nov and dated 28 Nov, as paid on 25 Nov, so Batch 3 still looked paid ahead. Now it counts
-    at the arrival, 28 Nov 18:45, and the whole bill was due on pick-up.
-  - Batches 1 and 2 don't change: both still count at their arrivals.
-  - *Tested* on four new cases, with the 18 earlier ones unchanged:
-    - a placeholder entered on the order day and dated the arrival day is paid on pick-up;
-    - the same records, read before the arrival: not paid yet;
-    - a payment entered before the day it is dated, not the arrival day, counts at the end of that day;
-    - a payment entered on its own day, before an arrival on the same day, counts when it was entered.
+  - *Why it changed again (29 Nov afternoon):* the Arrived form saves a pick-up payment a moment before the stock, so
+    the morning rule's exception ("when entered, if entered that day before the arrival") made every such payment
+    look paid ahead. And an order entered late dates its payment on the order day, so counting that payment at the
+    end of the day moved half a day from "supplier" to "ordered late".
+    - The Arrived form can also be given an earlier received day. That is why the received day counts as the arrival
+      day too.
+  - *Why it first changed (29 Nov morning):* placeholder entries. The rule before was "when entered, but no later than
+    the end of its own day; a payment dated the arrival day and entered after the arrival counts at the arrival". It
+    counted Batch 3's ₱7,214, entered on 25 Nov and dated 28 Nov, as paid on 25 Nov, so Batch 3 still looked paid
+    ahead. Now it counts at the arrival, 28 Nov 18:45, and the whole bill was due on pick-up.
+  - Nothing changes on today's records. Batches 1, 2 and 3 all have payments dated their arrival day, so all three
+    count at their arrivals, paid on pick-up, as before (checked live, read-only, 29 Nov 13:20).
+  - *Tests.* Each must pass before the scorecard is published.
+    - The 18 earlier edge cases, P-a, P-a′ and P-b keep their expectations. A check of the payment moments alone
+      finds that the new rule moves none of their payments:
+      - P-a: a placeholder entered when the order was recorded, and dated the arrival day, is paid on pick-up;
+      - P-a′: the same records, read before the arrival: not paid yet;
+      - P-b: a payment entered before the day it is dated, not the arrival day, counts at the end of that day.
+    - **P-c, new expectation:** a payment entered on its own day, before an arrival on the same day, now counts at the
+      arrival: paid on pick-up, not ahead. So the delivery clock counts from the order, not from the payment.
+      Worked out by hand from the rules: ordered late 0.25 day, then supplier slower than usual 4.25 days, 0.25 day
+      late, and no `counted_from`. Before, it was paid ahead: all 4.5 days ordered late, 11.3 days late.
+    - New cases that go through the app's own order and Arrived functions:
+      - **AF-1:** an order entered on its order day, then the Arrived form with the rest paid on pick-up from the
+        company fund. The payment is saved a few milliseconds before the stock. It must count at the arrival: paid on
+        pick-up, no waiting for money, no `counted_from`, and days late counted from the order.
+      - **AF-2:** the same, with the Arrived form's received day set to the day before. The payment is dated that
+        received day. It must still count at the arrival, as in AF-1.
+      - **OL-1:** an order recorded after its order day and paid in full at order. The order form dates that
+        payment on the order day. It must count at the order moment, noon of the order day. So the clock counts from
+        the order, with no `counted_from`, and no half day moves from supplier to ordered late.
+      - Any further cases the fix adds, run the same way.
 
-    The old rule fails the first three.
+    The morning's rule fails P-c's new expectation, AF-1, AF-2 and OL-1. The rule before it fails P-a, P-a′ and
+    P-b.
 - **Payment terms**, from the payment records:
-  - *paid ahead*: the company payments whose moment is before the arrival (before now, if it hasn't come). The first
-    of them is the *first payment ahead*;
+  - *paid ahead*: the company payments whose moment is before the arrival (before the moment of the run, if it
+    hasn't come). The first of them is the *first payment ahead*;
   - *full cost*: the batch's fees (shipping, tax, MOOE, other) + its pieces at cost, as received, or as ordered if it
     hasn't come;
   - *company due*: the full cost − payments from the owner's money or an investment;
@@ -817,6 +857,14 @@ the plan's (open question 2 in §11) *(corrected 29 Nov: it said 25 Nov and 5.8 
   `ops` and `gaps`.)*
 - *(Added 29 Nov.)* Every record is read as of the moment of the run: records entered later are left out, and a batch
   counts as arrived only once its first restock is in. So a run with a fixed clock replays the shop as it was then.
+  - *Except profit a piece (29 Nov).* It comes from Finance's report, which works by business day. So a replay at a
+    moment inside a day counts that day's later sales and voids. Days are exact at any moment. Pesos are exact at the
+    real now, but only approximate in a replay inside a day with later sales. For example, a replay of 29 Nov 08:00
+    read ₱210 of profit a piece, against ₱159 on the records as they were then.
+  - To compare pesos, replay at a moment with no later sales that day. The 27 Nov replays in this analysis are fine:
+    the shelf was empty all that day, so nothing was sold.
+  - Open item for the app's version: work out net sales and landed cost from the sales entered up to the moment, or
+    give `finance_report` an as-of argument. Not built.
 
 **Pesos.** Days × the usual pace × profit a piece: the same ₱354 a day as the headline. Each figure is rounded to whole
 pesos on its own, so the parts can differ from the total by a peso. Largest-remainder rounding made a closed

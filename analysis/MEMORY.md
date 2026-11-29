@@ -120,7 +120,17 @@ data: buyers and staff are never named here.
   18:45: the first measured delivery, 7 days by dates. The scorecard's usual delivery is 7.0 days, no longer a guess.
 - **29 Nov, one rule changed, the payment moment:** a payment dated the arrival day counts at the arrival (when
   entered, if entered that day before it); otherwise when entered, if entered on its day; otherwise at the end of its
-  day. So Batch 3 was paid on pick-up, not ahead. Batches 1 and 2 don't change.
+  day. So Batch 3 was paid on pick-up, not ahead. Batches 1 and 2 don't change. *(The exception was dropped that
+  afternoon, below.)*
+- **29 Nov afternoon, the rules settled:**
+  - A, the payment moment, changed again. A payment dated the arrival day (its received day or its first restock's
+    day) counts at the arrival, whenever it was entered: the Arrived form saves it a moment before the stock. One
+    dated the order day and entered on another day counts at the order moment: an order entered late dates its
+    payment on the order day. Otherwise when entered, if entered on its day; otherwise at the end of its day. Batches
+    1, 2 and 3 don't change (checked live at 13:20).
+  - B, a group ended by a void or a count takes the earliest batch on the way, as the SQL already did.
+  - C, profit a piece comes from Finance by business day. So a replay inside a day with later sales gives approximate
+    pesos; the days stay exact. Open for the app: work it out as of the moment.
 - **29 Nov, November live at 11:41:33 Manila:** 5.37 days with nothing on the shelf, about ₱2,411 at ₱449 a day (the
   pace rose to about 2.8 pieces a day after 11 sales that morning).
   - Ordering on time would have saved about ₱911 (2.0 days). Up to ₱2,284 with the 3.06 days of 6–9 Nov (₱1,373),
