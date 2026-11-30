@@ -1,0 +1,1221 @@
+{
+ "as_of": "2026-11-30T17:28:58 Manila",
+ "trials": 10000,
+ "metrics": {
+  "app_pieces": {
+   "value": 383,
+   "unit": "pieces",
+   "how": "Restock tab, reproduced"
+  },
+  "app_cost": {
+   "value": 67610.0,
+   "unit": "PHP",
+   "how": "goods at cost"
+  },
+  "app_BLXCK Signature": {
+   "value": 210,
+   "unit": "pieces",
+   "how": "Restock tab by line"
+  },
+  "app_Black TEO": {
+   "value": 40,
+   "unit": "pieces",
+   "how": "Restock tab by line"
+  },
+  "app_XBLACK MAX": {
+   "value": 6,
+   "unit": "pieces",
+   "how": "Restock tab by line"
+  },
+  "app_XBLACK device": {
+   "value": 127,
+   "unit": "pieces",
+   "how": "Restock tab by line"
+  },
+  "shop_pace_with_stock": {
+   "value": 3.0028,
+   "unit": "pieces/day",
+   "how": "87 pieces / days with anything on the shelf"
+  },
+  "gp_per_piece": {
+   "value": 159.354,
+   "unit": "PHP",
+   "how": "Finance landed gross profit / pieces"
+  },
+  "empty_day_value": {
+   "value": 478.5142,
+   "unit": "PHP/day",
+   "how": "usual pace x profit a piece"
+  },
+  "b1_got": {
+   "value": 30,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_sold": {
+   "value": 30,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_life": {
+   "value": 10.3865,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_pace": {
+   "value": 2.8884,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_empty_before": {
+   "value": 0.0,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_rush_pcs": {
+   "value": 5,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_rush_pods": {
+   "value": 5,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_rush_dev": {
+   "value": 0,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_after_pcs": {
+   "value": 25,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_after_days": {
+   "value": 10.2852,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_half_days": {
+   "value": 2.1682,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_buyers": {
+   "value": 20,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b1_new_buyers": {
+   "value": 20,
+   "unit": "",
+   "how": "Batch 1 sell-through"
+  },
+  "b2_got": {
+   "value": 30,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_sold": {
+   "value": 30,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_life": {
+   "value": 16.6392,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_pace": {
+   "value": 1.803,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_empty_before": {
+   "value": 3.0584,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_rush_pcs": {
+   "value": 8,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_rush_pods": {
+   "value": 8,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_rush_dev": {
+   "value": 0,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_after_pcs": {
+   "value": 22,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_after_days": {
+   "value": 15.6819,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_half_days": {
+   "value": 6.0764,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_buyers": {
+   "value": 20,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b2_new_buyers": {
+   "value": 11,
+   "unit": "",
+   "how": "Batch 2 sell-through"
+  },
+  "b3_got": {
+   "value": 40,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_sold": {
+   "value": 27,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_life": {
+   "value": 1.9468,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_pace": {
+   "value": 13.869,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_empty_before": {
+   "value": 2.312,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_rush_pcs": {
+   "value": 18,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_rush_pods": {
+   "value": 12,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_rush_dev": {
+   "value": 6,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_after_pcs": {
+   "value": 9,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_after_days": {
+   "value": 1.3185,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_half_days": {
+   "value": 1.0929,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_buyers": {
+   "value": 14,
+   "unit": "",
+   "how": "Batch 3 sell-through"
+  },
+  "b3_new_buyers": {
+   "value": 9,
+   "unit": "buyers",
+   "how": "first purchase after Batch 3 came"
+  },
+  "xblack_max_fastest4": {
+   "value": "Mixed Berries, Strawberry Ice, Gummy Bear, Mango",
+   "unit": "",
+   "how": "Batch 1, days to sell 3"
+  },
+  "b3_device_buyers_new": {
+   "value": 7,
+   "unit": "buyers",
+   "how": "of the device buyers"
+  },
+  "buyers_now": {
+   "value": 40,
+   "unit": "buyers",
+   "how": "distinct buyers to date"
+  },
+  "pace_app_pods": {
+   "value": 8.9474,
+   "unit": "pieces/day",
+   "how": "Restock tab: sold since first stocked ÷ 1.9 days"
+  },
+  "pace_app_dev": {
+   "value": 5.2632,
+   "unit": "pieces/day",
+   "how": "Restock tab: sold since first stocked ÷ 1.9 days"
+  },
+  "pace_raw_pods": {
+   "value": 8.7323,
+   "unit": "pieces/day",
+   "how": "Batch 3 as sold, per day on the shelf (to the minute)"
+  },
+  "pace_raw_dev": {
+   "value": 6.4042,
+   "unit": "pieces/day",
+   "how": "Batch 3 as sold, per day on the shelf (to the minute)"
+  },
+  "pace_less_waiting_pods": {
+   "value": 6.0958,
+   "unit": "pieces/day",
+   "how": "less the buyers who waited through 2.3 empty days"
+  },
+  "pace_less_waiting_dev": {
+   "value": 6.4042,
+   "unit": "pieces/day",
+   "how": "less the buyers who waited through 2.3 empty days"
+  },
+  "pace_base_pods": {
+   "value": 3.0634,
+   "unit": "pieces/day",
+   "how": "BASE: that, leaned on Batches 1–2 (pods); after the first hour, leaned on the new-buyer flow (devices)"
+  },
+  "pace_base_dev": {
+   "value": 1.0875,
+   "unit": "pieces/day",
+   "how": "BASE: that, leaned on Batches 1–2 (pods); after the first hour, leaned on the new-buyer flow (devices)"
+  },
+  "pace_all_in_pods": {
+   "value": 3.0634,
+   "unit": "pieces/day",
+   "how": "devices with the first hour kept"
+  },
+  "pace_all_in_dev": {
+   "value": 1.7085,
+   "unit": "pieces/day",
+   "how": "devices with the first hour kept"
+  },
+  "pace_after_rush_pods": {
+   "value": 3.7923,
+   "unit": "pieces/day",
+   "how": "after the first hour only (raw)"
+  },
+  "pace_after_rush_dev": {
+   "value": 4.2866,
+   "unit": "pieces/day",
+   "how": "after the first hour only (raw)"
+  },
+  "pace_low_pods": {
+   "value": 2.4693,
+   "unit": "pieces/day",
+   "how": "after the first hour only, leaned on Batches 1–2"
+  },
+  "pace_low_dev": {
+   "value": 1.0875,
+   "unit": "pieces/day",
+   "how": "after the first hour only, leaned on Batches 1–2"
+  },
+  "pace_history_pods": {
+   "value": 2.2201,
+   "unit": "pieces/day",
+   "how": "Batches 1–2 only (pods); new buyers a day in Batch 2 (devices)"
+  },
+  "pace_history_dev": {
+   "value": 0.6611,
+   "unit": "pieces/day",
+   "how": "Batches 1–2 only (pods); new buyers a day in Batch 2 (devices)"
+  },
+  "pods_cross_buyers": {
+   "value": 2.8646,
+   "unit": "pieces/day",
+   "how": "history x buyer base growth"
+  },
+  "waiting_back_b2": {
+   "value": 1.1782,
+   "unit": "share",
+   "how": "first burst / pods missed while empty"
+  },
+  "waiting_back_b3": {
+   "value": 2.3379,
+   "unit": "share",
+   "how": ""
+  },
+  "pods_per_calendar_day": {
+   "value": 2.2421,
+   "unit": "pieces/day",
+   "how": "all pods / days since opening"
+  },
+  "rhythm_R": {
+   "value": 12.5,
+   "unit": "days",
+   "how": "mean gap between order days (order day, else arrival), 7..30"
+  },
+  "delivery_L": {
+   "value": 7.0,
+   "unit": "days",
+   "how": "measured deliveries + one 7-day guess"
+  },
+  "delivery_sigma": {
+   "value": 1.75,
+   "unit": "days",
+   "how": "v2 rule"
+  },
+  "fee_fixed": {
+   "value": 174.0,
+   "unit": "PHP/order",
+   "how": "least squares on 3 batches"
+  },
+  "fee_per_piece": {
+   "value": 2.25,
+   "unit": "PHP/piece",
+   "how": ""
+  },
+  "fund_pickup_p50": {
+   "value": 7073.3192,
+   "unit": "PHP",
+   "how": "the fund pays this on pick-up 50% of the time"
+  },
+  "fund_pickup_p25": {
+   "value": 5720.7621,
+   "unit": "PHP",
+   "how": "the fund pays this on pick-up 75% of the time"
+  },
+  "fund_pickup_p20": {
+   "value": 5666.9999,
+   "unit": "PHP",
+   "how": "the fund pays this on pick-up 80% of the time"
+  },
+  "fund_pickup_p10": {
+   "value": 4996.7939,
+   "unit": "PHP",
+   "how": "the fund pays this on pick-up 90% of the time"
+  },
+  "fund_now": {
+   "value": 1750.0,
+   "unit": "PHP",
+   "how": "Finance cash at 17:28:58"
+  },
+  "owed_by_buyers": {
+   "value": 9950.0,
+   "unit": "PHP",
+   "how": "receivables"
+  },
+  "credit_share": {
+   "value": 0.7954,
+   "unit": "share",
+   "how": "credit / net sales to date"
+  },
+  "collection_median_days": {
+   "value": 9.0,
+   "unit": "days",
+   "how": "credit sales paid in full"
+  },
+  "rec_pieces": {
+   "value": 31,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "rec_pods": {
+   "value": 23,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "rec_devices": {
+   "value": 8,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "rec_cost": {
+   "value": 5638.75,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "rec_goods": {
+   "value": 5395.0,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "rec_fee": {
+   "value": 243.75,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "need_pods": {
+   "value": 62.3453,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "need_devices": {
+   "value": 22.4636,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "rec_fill": {
+   "value": 0.3655,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "rec_p_short_pickup": {
+   "value": 0.1994,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "rec_topup_p50": {
+   "value": 643.2258,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "rec_gross_profit": {
+   "value": 5225.0,
+   "unit": "",
+   "how": "Batch 4 recommendation"
+  },
+  "rec_flavours": {
+   "value": {
+    "Banana": 3,
+    "Black": 3,
+    "Bubblegum": 5,
+    "Grapes": 2,
+    "Mango": 3,
+    "Melon": 1,
+    "Mix Berries": 1,
+    "Strawberry": 0,
+    "Watermelon": 3,
+    "Yakult": 2
+   },
+   "unit": "pieces",
+   "how": "BLXCK split"
+  },
+  "b4_pods_last_days": {
+   "value": 4.7515,
+   "unit": "days",
+   "how": "after the waiting buyers, base pace"
+  },
+  "threes_pods": {
+   "value": 21,
+   "unit": "pieces",
+   "how": "3 a flavour, fastest first"
+  },
+  "threes_cost": {
+   "value": 5304.25,
+   "unit": "PHP",
+   "how": "with fees"
+  },
+  "reserve_pods_last_days": {
+   "value": 7.6894,
+   "unit": "days",
+   "how": "base pace"
+  },
+  "at_order_pieces": {
+   "value": 9,
+   "unit": "",
+   "how": "variants"
+  },
+  "reserve_pieces": {
+   "value": 44,
+   "unit": "",
+   "how": "variants"
+  },
+  "reserve_pods": {
+   "value": 32,
+   "unit": "",
+   "how": "variants"
+  },
+  "reserve_devices": {
+   "value": 12,
+   "unit": "",
+   "how": "variants"
+  },
+  "reserve_cost": {
+   "value": 7953.0,
+   "unit": "",
+   "how": "variants"
+  },
+  "reserve_p_short": {
+   "value": 0.6461,
+   "unit": "",
+   "how": "variants"
+  },
+  "reserve_topup_p50": {
+   "value": 1882.9719,
+   "unit": "",
+   "how": "variants"
+  },
+  "linetest_cost": {
+   "value": 1280.0,
+   "unit": "",
+   "how": "variants"
+  },
+  "reserve_flavours": {
+   "value": {
+    "Banana": 4,
+    "Black": 4,
+    "Bubblegum": 6,
+    "Grapes": 3,
+    "Mango": 4,
+    "Melon": 2,
+    "Mix Berries": 2,
+    "Strawberry": 0,
+    "Watermelon": 4,
+    "Yakult": 3
+   },
+   "unit": "pieces",
+   "how": "BLXCK split at ₱8,000"
+  },
+  "b5_fund_p50_plus4": {
+   "value": 6839.9271,
+   "unit": "PHP",
+   "how": "after paying Batch 4; its own sales left out"
+  },
+  "b5_pays_same_plus4": {
+   "value": 0.8113,
+   "unit": "share",
+   "how": "fund >= another recommended batch"
+  },
+  "b5_fund_p50_plus7": {
+   "value": 8795.9053,
+   "unit": "PHP",
+   "how": "after paying Batch 4; its own sales left out"
+  },
+  "b5_pays_same_plus7": {
+   "value": 0.9973,
+   "unit": "share",
+   "how": "fund >= another recommended batch"
+  },
+  "pace_share_of_gap": {
+   "value": 0.6944,
+   "unit": "share",
+   "how": ""
+  },
+  "need_in_by_pickup": {
+   "value": 4036.75,
+   "unit": "PHP",
+   "how": "7-day pick-up"
+  },
+  "factor_steps": {
+   "value": [
+    {
+     "step": "Restock tab today",
+     "pieces": 383.0,
+     "cost": 67610
+    },
+    {
+     "step": "1. No rounding up per flavour",
+     "pieces": 370.7,
+     "cost": 65560
+    },
+    {
+     "step": "2. Line decision",
+     "pieces": 331.1,
+     "cost": 59045
+    },
+    {
+     "step": "3a. Pace: take out the first hour",
+     "pieces": 236.2,
+     "cost": 42570
+    },
+    {
+     "step": "3b. Pace: lean on the batches before while Batch 3 is 2 days old",
+     "pieces": 86.6,
+     "cost": 15206
+    },
+    {
+     "step": "4. Cover: one batch, not 24 days",
+     "pieces": 60.3,
+     "cost": 10430
+    },
+    {
+     "step": "5. Spare stock for the delivery's doubt",
+     "pieces": 84.8,
+     "cost": 14780
+    },
+    {
+     "step": "6. Money check",
+     "pieces": 31.0,
+     "cost": 5395
+    }
+   ],
+   "unit": "",
+   "how": "goods at cost, each step from the one before"
+  },
+  "sensitivity_pace": {
+   "value": [
+    {
+     "scenario": "Rush (the Restock tab's pace)",
+     "pods_pace": 8.95,
+     "dev_pace": 5.26,
+     "need": 284.87,
+     "need_cost": 5095095.07,
+     "budget": 572219.57,
+     "pods": 21,
+     "devices": 10,
+     "cost": 570875.0,
+     "pods_last": -3.2
+    },
+    {
+     "scenario": "Batch 3 as sold, per day on the shelf",
+     "pods_pace": 8.73,
+     "dev_pace": 6.4,
+     "need": 297.87,
+     "need_cost": 5375047.62,
+     "budget": 572130.87,
+     "pods": 19,
+     "devices": 11,
+     "cost": 557650.0,
+     "pods_last": -3.34
+    },
+    {
+     "scenario": "Devices with the first hour kept",
+     "pods_pace": 3.06,
+     "dev_pace": 1.71,
+     "need": 95.21,
+     "need_cost": 1724765.63,
+     "budget": 569207.23,
+     "pods": 20,
+     "devices": 10,
+     "cost": 554150.0,
+     "pods_last": 3.77
+    },
+    {
+     "scenario": "BASE",
+     "pods_pace": 3.06,
+     "dev_pace": 1.09,
+     "need": 84.81,
+     "need_cost": 1514452.25,
+     "budget": 566699.99,
+     "pods": 23,
+     "devices": 8,
+     "cost": 563875.0,
+     "pods_last": 4.75
+    },
+    {
+     "scenario": "After the first hour only",
+     "pods_pace": 2.47,
+     "dev_pace": 1.09,
+     "need": 71.19,
+     "need_cost": 1286629.61,
+     "budget": 539565.93,
+     "pods": 20,
+     "devices": 9,
+     "cost": 533925.0,
+     "pods_last": 6.36
+    },
+    {
+     "scenario": "Batches 1-2 only",
+     "pods_pace": 2.22,
+     "dev_pace": 0.66,
+     "need": 57.99,
+     "need_cost": 1039805.3,
+     "budget": 538414.14,
+     "pods": 21,
+     "devices": 8,
+     "cost": 530425.0,
+     "pods_last": 8.31
+    }
+   ],
+   "unit": "",
+   "how": ""
+  },
+  "sensitivity_one_at_a_time": {
+   "value": [
+    {
+     "change": "history weight k = 3.5 days",
+     "need": 102.9,
+     "pods": 23,
+     "devices": 8,
+     "cost": 5639
+    },
+    {
+     "change": "history weight k = 14 days",
+     "need": 72.9,
+     "pods": 23,
+     "devices": 8,
+     "cost": 5639
+    },
+    {
+     "change": "rhythm 7 days (weekly)",
+     "need": 59.2,
+     "pods": 23,
+     "devices": 8,
+     "cost": 5639
+    },
+    {
+     "change": "rhythm 11.3 (with today's order)",
+     "need": 79.4,
+     "pods": 23,
+     "devices": 8,
+     "cost": 5639
+    },
+    {
+     "change": "rhythm 16 (arrival to arrival)",
+     "need": 100.9,
+     "pods": 23,
+     "devices": 8,
+     "cost": 5639
+    },
+    {
+     "change": "waiting pods: half come back",
+     "need": 80.6,
+     "pods": 22,
+     "devices": 8,
+     "cost": 5472
+    },
+    {
+     "change": "waiting pods: none come back",
+     "need": 76.4,
+     "pods": 21,
+     "devices": 9,
+     "cost": 5506
+    },
+    {
+     "change": "devices: waiting buyers come back",
+     "need": 92.4,
+     "pods": 20,
+     "devices": 10,
+     "cost": 5542
+    },
+    {
+     "change": "no spare stock",
+     "need": 60.3,
+     "pods": 24,
+     "devices": 7,
+     "cost": 5604
+    },
+    {
+     "change": "spare stock at 90%",
+     "need": 79.4,
+     "pods": 23,
+     "devices": 8,
+     "cost": 5639
+    },
+    {
+     "change": "fund pays it 50% of the time",
+     "need": 84.8,
+     "pods": 29,
+     "devices": 10,
+     "cost": 7047,
+     "p_short": 0.469
+    },
+    {
+     "change": "fund pays it 75% of the time",
+     "need": 84.8,
+     "pods": 23,
+     "devices": 8,
+     "cost": 5639,
+     "p_short": 0.199
+    },
+    {
+     "change": "fund pays it 90% of the time",
+     "need": 84.8,
+     "pods": 20,
+     "devices": 7,
+     "cost": 4935,
+     "p_short": 0.097
+    },
+    {
+     "change": "delivery 5 days",
+     "need": 77.7,
+     "pods": 14,
+     "devices": 5,
+     "cost": 3527
+    },
+    {
+     "change": "delivery 7 days",
+     "need": 84.8,
+     "pods": 21,
+     "devices": 8,
+     "cost": 5304
+    },
+    {
+     "change": "delivery 10 days",
+     "need": 95.4,
+     "pods": 41,
+     "devices": 13,
+     "cost": 9660
+    }
+   ],
+   "unit": "",
+   "how": ""
+  },
+  "rec_wait_days": {
+   "value": 0.1595,
+   "unit": "days",
+   "how": "mean days waiting for money on pick-up, no top-up"
+  },
+  "fees_weekly_vs_rhythm": {
+   "value": 328.1143,
+   "unit": "PHP/month",
+   "how": ""
+  },
+  "one_batch_or_month": {
+   "value": [
+    {
+     "plan": "weekly (7 days)",
+     "R": 7.0,
+     "orders_month": 4.285714285714286,
+     "pieces_order": 29.056819898513016,
+     "fees_month": 1025.9050490213754,
+     "avg_stock": 6384.756970515008,
+     "money_cost_month": 191.54270911545024,
+     "first_order_pieces": 59.227849104091774,
+     "first_order_cost": 10615.697245776119,
+     "p_short": 0.9233,
+     "topup_p50": 3839.3899302101704,
+     "wait_days": 2.2580987263789734,
+     "wait_cost": 1080.5323576960718
+    },
+    {
+     "plan": "measured rhythm (12.5 days)",
+     "R": 12.5,
+     "orders_month": 2.4,
+     "pieces_order": 51.88717839020182,
+     "fees_month": 697.7907633070895,
+     "avg_stock": 8867.844415475558,
+     "money_cost_month": 266.03533246426673,
+     "first_order_pieces": 84.8089423128599,
+     "first_order_cost": 15144.522475267802,
+     "p_short": 1.0,
+     "topup_p50": 8071.203280320037,
+     "wait_days": 11.199742429849065,
+     "wait_cost": 5359.236047539639
+    },
+    {
+     "plan": "monthly (30 days)",
+     "R": 30.0,
+     "orders_month": 1.0,
+     "pieces_order": 124.52922813648436,
+     "fees_month": 454.1907633070895,
+     "avg_stock": 16483.74001507724,
+     "money_cost_month": 494.51220045231724,
+     "first_order_pieces": 164.63571786274446,
+     "first_order_cost": 29266.05662607485,
+     "p_short": 1.0,
+     "topup_p50": 22192.737431127083,
+     "wait_days": null,
+     "wait_cost": null
+    }
+   ],
+   "unit": "",
+   "how": "base pace; avg stock = half the cycle + spare, at cost; money cost at 3% a month"
+  },
+  "month_of_stock_cost": {
+   "value": 21689.2399,
+   "unit": "PHP",
+   "how": "30 days x base pace x cost"
+  },
+  "pace_halfwidth_now": {
+   "value": [
+    0.4453324349452579,
+    0.5516021998876813
+   ],
+   "unit": "share",
+   "how": "90% range, 3 batches"
+  },
+  "rhythm_halfwidth_now": {
+   "value": 0.3097,
+   "unit": "share",
+   "how": ""
+  },
+  "cv_batch_pace_b12": {
+   "value": 0.3272,
+   "unit": "share",
+   "how": "Batches 1-2 life pace"
+  },
+  "cv_batch_pace_b123": {
+   "value": 0.2642,
+   "unit": "share",
+   "how": "with Batch 3 base"
+  },
+  "batches_for_25pct": {
+   "value": [
+    6,
+    7
+   ],
+   "unit": "batches",
+   "how": "90% half-width <= 25%"
+  },
+  "gaps_for_25pct": {
+   "value": 4,
+   "unit": "gaps",
+   "how": ""
+  },
+  "cv_rhythm": {
+   "value": 0.1837,
+   "unit": "share",
+   "how": "order-day gaps incl. today"
+  },
+  "deliveries_for_25pct": {
+   "value": 5,
+   "unit": "deliveries",
+   "how": "at the starting-guess spread"
+  },
+  "switch_batch": {
+   "value": 7,
+   "unit": "batch",
+   "how": "max of pace, delivery and rhythm needs"
+  },
+  "switch_date_weekly": {
+   "value": "2027-01-04",
+   "unit": "",
+   "how": ""
+  },
+  "rop_pods": {
+   "value": 33.1619,
+   "unit": "pieces",
+   "how": "base pace"
+  },
+  "rop_devices": {
+   "value": 13.4883,
+   "unit": "pieces",
+   "how": "base pace"
+  }
+ },
+ "checks": [
+  {
+   "what": "completed sales",
+   "mine": 66.0,
+   "source": 66.0,
+   "ok": true
+  },
+  {
+   "what": "net sales",
+   "mine": 2908000.0,
+   "source": 2908000.0,
+   "ok": true
+  },
+  {
+   "what": "money collected",
+   "mine": 1913000.0,
+   "source": 1913000.0,
+   "ok": true
+  },
+  {
+   "what": "owed by buyers",
+   "mine": 995000.0,
+   "source": 995000.0,
+   "ok": true
+  },
+  {
+   "what": "sales still owed (Finance's list, counted only)",
+   "mine": 17.0,
+   "source": 17.0,
+   "ok": true
+  },
+  {
+   "what": "company fund now (Finance's cash)",
+   "mine": 175000.0,
+   "source": 175000.0,
+   "ok": true
+  },
+  {
+   "what": "paid by the company fund",
+   "mine": 1240800.0,
+   "source": 1240800.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: Black TEO Bacteria Monster",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: Black TEO Blue Freeze",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: Black TEO Ice Monkey",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: Black TEO Red Pulp",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: Black TEO Sparkle Squeeze",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: Black TEO Trouble Purple",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: Black TEO Very Baguio",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: Black TEO Very Chill",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: Black TEO Very More",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: Black TEO Yellow Summer",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: BLXCK Signature Banana",
+   "mine": 1.0,
+   "source": 1.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: BLXCK Signature Black",
+   "mine": 1.0,
+   "source": 1.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: BLXCK Signature Bubblegum",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: BLXCK Signature Grapes",
+   "mine": 1.0,
+   "source": 1.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: BLXCK Signature Mango",
+   "mine": 1.0,
+   "source": 1.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: BLXCK Signature Melon",
+   "mine": 2.0,
+   "source": 2.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: BLXCK Signature Mix Berries",
+   "mine": 2.0,
+   "source": 2.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: BLXCK Signature Strawberry",
+   "mine": 3.0,
+   "source": 3.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: BLXCK Signature Watermelon",
+   "mine": 1.0,
+   "source": 1.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: BLXCK Signature Yakult",
+   "mine": 1.0,
+   "source": 1.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK device Transparent Device V5",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK MAX Banana",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK MAX Blackcurrant",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK MAX Blueberry",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK MAX Gummy Bear",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK MAX Lactic Acid Bacteria",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK MAX Lychee Ice",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK MAX Mango",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK MAX Mixed Berries",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK MAX Strawberry Ice",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "on the shelf: XBLACK MAX Watermelon",
+   "mine": 0.0,
+   "source": 0.0,
+   "ok": true
+  },
+  {
+   "what": "inventory at landed cost (13 BLXCK pods)",
+   "mine": 223080.0,
+   "source": 223080.0,
+   "ok": true
+  }
+ ]
+}

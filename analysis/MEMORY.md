@@ -1,6 +1,7 @@
 # Memory: Cloud Factory engagement
 
-Last updated: 30 Nov 2026 (Batch 4's money odds re-run on the current records; the scorecard's final rules D1 to D8).
+Last updated: 30 Nov 2026 (Batch 4's order size, and the owner's per-batch decision; before that Batch 4's money odds
+and the scorecard's final rules D1 to D8).
 Keep this file short. No personal data: buyers and staff are never named here.
 
 ## Company profile
@@ -75,6 +76,13 @@ Keep this file short. No personal data: buyers and staff are never named here.
   flavour.
 - **The profit bridge and Dashboard fixes go in release 2,** before the first monthly review (first week of January).
 
+**Decided by the owner, 30 Nov:** "Owner: plan per batch until there is enough history; then move to the pace-based
+plan." Size each batch from what it can sell before the next batch arrives, then cut it to what the fund pays.
+- **Threshold** (`batch4-order-size.md`, "One batch or a month?"): switch when **Batch 7 has sold out** with every order
+  and arrival day recorded (7 sold-out batches, 5 measured deliveries, 4 real order-to-order gaps) **and** the batch
+  paces' 90% range is within ±25%. It is ±45–55% now; batch to batch the paces differ 26–33%. At weekly batches that
+  is about 4 Jan 2027, the first monthly review.
+
 **Already decided by the owner** (from `docs/HISTORY.md`):
 
 - Profit split 2 : 1.
@@ -98,12 +106,7 @@ Keep this file short. No personal data: buyers and staff are never named here.
   - One plain line per empty stretch says why. Each empty minute takes the first cause that applies: supplier slower
     than usual, waiting for money, no order day, ordered late. The rules are the last section of
     `empty-shelf-causes.md`.
-- **November** (to 27 Nov 12:04 Manila): 4.09 days with nothing on the shelf, about ₱1,449 at ₱354 a day.
-  - Ordering on time would have saved ₱352 (1.0 day). Up to ₱1,435 with the 3.06 days of 6–9 Nov (₱1,083), for
-    which Batch 2 has no order day.
-  - Waiting for money ₱14 (0.04 day: money buyers still owed, not a payout); supplier ₱0. Up to ₱8,275 if thin
-    shelves lose sales too.
-  - The 26 Nov stretch's figures (5.8 days late, ₱2,070 by 2 Dec) used placeholder dates: superseded 29 Nov, below.
+- **November to 27 Nov 12:04** (superseded by the 29 Nov live figures below): 4.09 empty days, about ₱1,449.
 - **Open questions for the owner:** when was Batch 2 ordered? Could the supplier have taken the Batch 3 order on
   19 Nov? *(29 Nov: the Batch 3 half is answered, below. 30 Nov: Batch 2's order day is left unknown, by the owner.)*
 - **Scorecard approved (30 Nov):** the owner confirmed the live scorecard's figures and causes ("That's correct").
@@ -115,15 +118,9 @@ Keep this file short. No personal data: buyers and staff are never named here.
 - **29 Nov, Batch 3's real dates:** ordered Sat 21 Nov (its time isn't recorded, so it counts from noon), and the
   ₱7,214 paid from the company fund on pick-up, Sat 28 Nov. "25 Nov" was a placeholder for both. It arrived 28 Nov
   18:45: the first measured delivery, 7 days by dates. The scorecard's usual delivery is 7.0 days, no longer a guess.
-- **29 Nov afternoon, the rules settled** (a morning version of A was dropped):
-  - A, the payment moment, changed again. A payment dated the arrival day (its received day or its first restock's
-    day) counts at the arrival, whenever it was entered: the Arrived form saves it a moment before the stock. One
-    dated the order day and entered on another day counts at the order moment: an order entered late dates its
-    payment on the order day. Otherwise when entered, if entered on its day; otherwise at the end of its day. Batches
-    1, 2 and 3 don't change (checked live at 13:20).
-  - B, a group ended by a void or a count takes the earliest batch on the way, as the SQL already did.
-  - C, profit a piece comes from Finance by business day. So a replay inside a day with later sales gives approximate
-    pesos; the days stay exact. Open for the app: work it out as of the moment.
+- **29 Nov afternoon, rules A–C** (refined by D1–D8 on 30 Nov, below): A, a payment dated the arrival day counts at
+  the arrival, one dated the order day at the order, else when entered; B, a group ended by a void or a count takes
+  the earliest batch on the way; C, profit a piece from Finance by business day.
 - **29 Nov, November live at 11:41:33 Manila:** 5.37 days with nothing on the shelf, about ₱2,411 at ₱449 a day (the
   pace rose to about 2.8 pieces a day after 11 sales that morning).
   - Ordering on time would have saved about ₱911 (2.0 days). Up to ₱2,284 with the 3.06 days of 6–9 Nov (₱1,373),
@@ -133,19 +130,13 @@ Keep this file short. No personal data: buyers and staff are never named here.
   - It had to be ordered by 19 Nov 11:16, so it went in 2.0 days late: ordered late ₱911 (2.03 days).
   - Then the supplier took 6¾ hours past the usual 7 days (₱126), only because the order counts from noon.
   - No waiting for money: paid on pick-up, and the fund held exactly the ₱7,214 bill when the shelf emptied.
-- **29 Nov, no longer true:** 5.8 days late, money enough from 19 Nov 12:11, ₱2,070 by 2 Dec, 55 minutes waiting for
-  money, "Batch 3 went in on 25 Nov". At 27 Nov 12:04 on the corrected records: headline ₱1,449, ordered late ₱366.
+- **29 Nov, no longer true:** the 25 Nov placeholder dates (5.8 days late, ₱2,070). The two named numbers still hold;
   `empty-shelf-causes.py` and its metrics stay a 27 Nov snapshot.
-- **29 Nov, still holds:** the two named numbers.
 - **30 Nov 08:24, Batch 4's money** (`batch4-odds.md`, `.py`: the cash branch's simulator from today's records).
-  - Batch 3 sold 27 of 40 in 1.6 days, 93% on credit; 13 pods left, devices sold out. The reorder point passed on
-    29 Nov 09:50; no Batch 4 order yet.
-  - Fund ₱1,750; buyers owe ₱9,950 (₱8,590 of it from 29–30 Nov); owed to suppliers ₱0; the owners' reserve ₱8,000.
-    Pace 3.04 a day with stock, ₱159.35 a piece, so an empty day is ₱485 (₱858 at the full-shelf pace).
-  - At order: ₱3,914 short today. On pick-up: 26.5% (22% to 28% across conventions). Payout held: 0%.
-  - Collections decide it: ₱4,062 must come in by about 7 Dec (41% of what buyers owe). Twice as fast: 0%; 1.5
-    times slower: 89%. A 5-day delivery: 83%. An ₱8,000 order on pick-up: 71%.
-  - Pick-up got worse than the 7.2% because fast credit sales brought the order point forward, ahead of their money.
+  - Fund ₱1,750; buyers owe ₱9,950 (₱8,590 from 29–30 Nov); reserve ₱8,000 (a decision, not money). Pace 3.04 a
+    day with stock, ₱159.35 a piece: an empty day ₱485.
+  - At ₱5,664: at order ₱3,914 short today; on pick-up 26.5% short; payout held 0%. Collections decide it (1.5 times
+    slower: 89%); a 5-day delivery: 83%; ₱8,000 on pick-up: 71%.
 - **30 Nov, final rules D1 to D8 (the main session's decisions; tests must pass, no results recorded here):**
   - D1, payment step 0: dated the order day and entered with the order counts at the order. D2, rule B exact: a
     group no batch restock ended gets the earliest batch on the way at its end, else none (RB-1 to RB-3). No live
@@ -154,6 +145,13 @@ Keep this file short. No personal data: buyers and staff are never named here.
     the same business days' pieces (87 pieces, ₱159.35 at real now either way). D5: on-the-way cost from the order
     lines as they are now. D6: `run_at`, `due_at`, `counted_from_time_known` fields. D8: titles need 3 flavour-days.
   - D7 is an app item (open question 8).
+- **30 Nov 17:28, Batch 4's size** (`batch4-order-size.md`, `.py`). **31 pieces, ₱5,639 with fees, on pick-up:**
+  - 23 BLXCK pods: Bubblegum 5; Banana, Black, Mango, Watermelon 3; Grapes, Yakult 2; Melon, Mix Berries 1; Strawberry 0.
+  - 8 devices. No Black TEO; XBLACK MAX's line test moves to Batch 5.
+  - The Restock tab's 383 (₱67,610) came from the 2-day rush pace (−244 pieces), two off-shelf lines (−40), rounding
+    up (−12) and no money check (−54). Its 24 days are one ~2-week batch, not a month, and were not the problem.
+  - Steady pace: 3.06 pods and 1.09 devices a day; one batch needs 85 pieces (₱15,145).
+  - The fund pays ₱5,667 on pick-up 4 times in 5. Order Batch 5 about 4–5 Dec; weekly while the fund is thin.
 
 ## Open questions
 
@@ -172,7 +170,8 @@ Keep this file short. No personal data: buyers and staff are never named here.
    pick-up or at-order payment keeps the old day and can read as paid ahead. Should Arrived (again) and the date
    edits offer to move company payments dated the old day? Plus one SOP line: "If you paid on pick-up, check the
    payment's day after you change the batch's dates." No scorecard rule change; not built.
-9. *(30 Nov.)* Batch 4: will the supplier take payment on pick-up, and will the owners top up ₱3,914 if not?
+9. *(30 Nov.)* Batch 4: will the supplier take payment on pick-up, and will the owners top up ₱3,889 if not? Does
+   the supplier sell by the piece, and which pods fit the V5 device (all 10 sold with a BLXCK pod)?
 
 ## Files
 
@@ -187,3 +186,5 @@ Keep this file short. No personal data: buyers and staff are never named here.
   final rules took decisions D1 to D8 on 30 Nov.
 - `analysis/batch4-odds.md`, `.py`, `_metrics.json`: Batch 4's money odds on the records of 30 Nov 08:24 (data
   embedded, checked against Finance).
+- `analysis/batch4-order-size.md`, `.py`, `_metrics.json`: Batch 4's size, per batch, at 30 Nov 17:28 (39 checks),
+  with "One batch or a month?" and the switch rule.

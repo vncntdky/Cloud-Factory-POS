@@ -1,0 +1,581 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  /* Restock plan: the answer first (how many pieces the Restock tab suggests and why), then the sum it does,
+     the factors that make it big, and every product. One column on a phone; tiles spread out on a desk. */
+  .rp { display: grid; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); container-type: inline-size; }
+  .rp p { margin: 0; }
+  .rp h2, .rp h3 { margin: 0; }
+  .rp [hidden] { display: none !important; }
+  .rp-head { display: grid; gap: var(--cds-gap-sm); }
+  .rp-eyebrow { font-size: var(--cds-font-size-caption); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+  .rp-title { margin: 0; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.15; text-wrap: balance; }
+  .rp-lede { font-size: var(--cds-font-size-heading); line-height: 1.45; max-width: 70ch; text-wrap: pretty; }
+  .rp-lede b, .rp-num { font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+  .rp-asof { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+
+  .rp-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cds-gap-md); }
+  @container (min-width: 720px) { .rp-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .rp-kpi { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: 6px; align-content: start; min-width: 0; }
+  .rp-kpi__label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .rp-kpi__value { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .rp-kpi__sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; line-height: 1.4; }
+  .rp-bad { color: var(--color-bad); }
+  .rp-warn { color: var(--color-warn); }
+  .rp-ok { color: var(--color-ok); }
+
+  .rp-sec { display: grid; gap: var(--cds-gap-md); min-width: 0; }
+  .rp-sec__title { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); line-height: 1.35; text-wrap: balance; max-width: 72ch; }
+  .rp-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 72ch; line-height: 1.45; }
+  .rp-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-sm); min-width: 0; }
+
+  .rp-steps { margin: 0; padding-left: 1.4em; display: grid; gap: var(--cds-gap-sm); max-width: 72ch; line-height: 1.5; }
+  .rp-steps li::marker { color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .rp-steps strong { font-weight: var(--cds-font-weight-medium); }
+  .rp-example { font-variant-numeric: tabular-nums; line-height: 1.6; }
+  .rp-example__name { font-weight: var(--cds-font-weight-medium); }
+  .rp-sum { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--cds-gap-md); font-variant-numeric: tabular-nums; align-items: baseline; }
+  .rp-sum dt { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .rp-sum dd { margin: 0; }
+
+  .rp-factors { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--cds-gap-md); }
+  @container (min-width: 720px) { .rp-factors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .rp-factor { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: 6px; align-content: start; min-width: 0; }
+  .rp-factor h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .rp-factor p { line-height: 1.5; }
+  .rp-factor b { font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+
+  .rp-chart { position: relative; min-height: 180px; min-width: 0; }
+  .rp-chart svg { display: block; width: 100%; overflow: visible; }
+  .rp-chart text { font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-caption); fill: var(--color-fg); }
+  .rp-chart .rp-muted { fill: var(--cds-text-secondary); }
+  .rp-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 10px; font-size: var(--cds-font-size-caption); line-height: 1.4; white-space: nowrap; z-index: 2; font-variant-numeric: tabular-nums; }
+  .rp-fail { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+
+  .rp-tablewrap { overflow-x: auto; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+  .rp-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .rp-table th, .rp-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .rp-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); background: var(--color-panel); position: sticky; top: 0; }
+  .rp-table th:nth-child(-n+2), .rp-table td:nth-child(-n+2), .rp-table th:nth-child(5), .rp-table td:nth-child(5) { text-align: left; }
+  .rp-table td:nth-child(2) { white-space: normal; min-width: 9em; }
+  .rp-table tbody tr:last-child td { border-bottom: 0; }
+  .rp-table .rp-strong { font-weight: var(--cds-font-weight-medium); }
+  .rp-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: var(--cds-font-size-caption); line-height: 1.5; }
+  .rp-chip--muted { color: var(--color-fg-muted); }
+
+  .rp-answer { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+  .rp-answer .rp-factor { background: var(--color-bg); }
+  .rp-answer .rp-tablewrap { background: var(--color-bg); }
+  .rp-total { line-height: 1.6; max-width: 72ch; font-variant-numeric: tabular-nums; }
+  .rp-total b { font-weight: var(--cds-font-weight-medium); }
+  .rp-sec__title--lead { margin-bottom: calc(-1 * var(--cds-gap-md)); }
+  .rp-table--order td:nth-child(5), .rp-table--order th:nth-child(5) { text-align: left; white-space: normal; color: var(--color-fg-muted); min-width: 12em; }
+  @container (max-width: 520px) { .rp-table--order th:nth-child(1), .rp-table--order td:nth-child(1) { display: none; } }
+  .rp-table--bridge th:first-child, .rp-table--bridge td:first-child { white-space: normal; min-width: 14em; }
+  .rp-table--bridge tr.rp-final td { font-weight: var(--cds-font-weight-medium); }
+  .rp-defs summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .rp-defs dl { display: grid; gap: var(--cds-gap-sm); margin: var(--cds-gap-md) 0 0; max-width: 72ch; line-height: 1.5; }
+  .rp-defs dt { font-weight: var(--cds-font-weight-medium); }
+  .rp-defs dd { margin: 0 0 var(--cds-gap-sm); color: var(--color-fg-muted); }
+</style>
+
+<div class="rp">
+  <header class="rp-head" id="top">
+    <p class="rp-eyebrow">Cloud Factory · Restock</p>
+    <h1 class="rp-title">Restock plan</h1>
+    <p class="rp-lede" id="lede">For Batch 4, order
+      <b data-draw="l-b4-pcs" data-source="batch4_total" data-field="pieces" data-row="0" class="dash-skeleton">—</b> pieces, about
+      <b data-draw="l-b4-total" data-source="batch4_total" data-field="total" data-row="0" class="dash-skeleton">—</b> with fees, paid on pick-up.
+      The Restock tab suggests <b data-draw="pieces" data-source="summary" data-field="pieces" data-row="0" class="dash-skeleton">—</b> pieces
+      (<b data-draw="cost" data-source="summary" data-field="cost" data-row="0" class="dash-skeleton">—</b>) because it assumes the shop sells
+      <b data-draw="implied" data-source="summary" data-field="implied_pace" data-row="0" class="dash-skeleton">—</b> pieces a day; over the last 28 days it sold
+      <b data-draw="actual" data-source="summary" data-field="actual_pace" data-row="0" class="dash-skeleton">—</b> a day.</p>
+    <p class="rp-asof">Live from the shop's records as of <span data-draw="asof" data-source="plan" data-field="run_at" data-row="0" class="dash-skeleton">—</span> Manila. Nothing here changes the app.</p>
+  </header>
+
+  <section class="rp-sec rp-answer" id="batch4">
+    <h2 class="rp-sec__title">Batch 4: what to order, one batch at a time</h2>
+    <div class="rp-tablewrap">
+      <table class="rp-table rp-table--order" data-source="batch4" data-row-key="line,flavour" aria-label="Batch 4 order by flavour">
+        <thead>
+          <tr>
+            <th scope="col" data-field="line">Line</th>
+            <th scope="col" data-field="flavour">Flavour</th>
+            <th scope="col" data-field="pieces">Pieces</th>
+            <th scope="col" data-field="cost">At cost</th>
+            <th scope="col" data-field="note">Note</th>
+          </tr>
+        </thead>
+        <tbody data-draw="b4-rows"></tbody>
+      </table>
+    </div>
+    <p class="rp-total">In all <b data-draw="b4-pcs" data-source="batch4_total" data-field="pieces" data-row="0" class="dash-skeleton">—</b> pieces
+      (<span data-draw="b4-pods" data-source="batch4_total" data-field="pods" data-row="0">—</span> pods,
+      <span data-draw="b4-dev" data-source="batch4_total" data-field="devices" data-row="0">—</span> devices):
+      <span data-draw="b4-goods" data-source="batch4_total" data-field="goods" data-row="0">—</span> of goods +
+      <span data-draw="b4-fees" data-source="batch4_total" data-field="fees" data-row="0">—</span> fees =
+      <b data-draw="b4-total" data-source="batch4_total" data-field="total" data-row="0">—</b>. No Black TEO (its batch sold slowest) and no XBLACK MAX yet (its test goes in Batch 5).</p>
+    <ul class="rp-factors">
+      <li class="rp-factor" id="b4-money">
+        <h3>Money sets the size</h3>
+        <p>The fund holds <b data-draw="b4-fund" data-source="batch4_total" data-field="fund_now" data-row="0">—</b> today, which buys
+          <b data-draw="b4-atorder" data-source="batch4_total" data-field="at_order_pieces" data-row="0">—</b> pieces. By pick-up, about
+          <span data-draw="b4-pickup" data-source="batch4_total" data-field="pickup_day" data-row="0">—</span>, buyers paying what they owe lifts it to at least
+          <b data-draw="b4-p20" data-source="batch4_total" data-field="fund_pickup_p20" data-row="0">—</b> four times in five. This order is short 1 time in 5
+          (<b data-draw="b4-pshort" data-source="batch4_total" data-field="p_short_pct" data-row="0">—</b>%), by a median
+          <b data-draw="b4-topup" data-source="batch4_total" data-field="topup_p50" data-row="0">—</b>. Paying when you order instead needs
+          <b data-draw="b4-atorder-topup" data-source="batch4_total" data-field="at_order_topup" data-row="0">—</b> of owner money.</p>
+      </li>
+      <li class="rp-factor" id="b4-need">
+        <h3>A full batch would be bigger</h3>
+        <p>To last until the next batch (<b data-draw="b4-rhythm" data-source="batch4_total" data-field="rhythm_days" data-row="0">—</b> days apart so far), serve the buyers who waited through the empty days and keep spare stock for the
+          <b data-draw="b4-delivery" data-source="batch4_total" data-field="delivery_days" data-row="0">—</b>-day delivery, one batch needs about
+          <b data-draw="b4-need" data-source="batch4_total" data-field="need_pieces" data-row="0">—</b> pieces
+          (<b data-draw="b4-needcost" data-source="batch4_total" data-field="need_cost" data-row="0">—</b>). The fund can't pay that yet, so order smaller and more often.</p>
+      </li>
+      <li class="rp-factor" id="b4-pace">
+        <h3>It uses the steady pace, not the first-day rush</h3>
+        <p>About <b data-draw="b4-pods-pace" data-source="batch4_total" data-field="pods_pace" data-row="0">—</b> pods and
+          <b data-draw="b4-dev-pace" data-source="batch4_total" data-field="devices_pace" data-row="0">—</b> devices a day, from how Batches 1 to 3 sold out.
+          The Restock tab uses <b data-draw="b4-rush-pods" data-source="batch4_total" data-field="rush_pods_pace" data-row="0">—</b> and
+          <b data-draw="b4-rush-dev" data-source="batch4_total" data-field="rush_devices_pace" data-row="0">—</b>, the rush after the shelf had been empty.</p>
+      </li>
+      <li class="rp-factor" id="b4-next">
+        <h3>Order Batch 5 by about <span data-draw="b4-b5" data-source="batch4_total" data-field="batch5_by" data-row="0">—</span></h3>
+        <p>Batch 4's pods last about <b data-draw="b4-last" data-source="batch4_total" data-field="pods_last_days" data-row="0">—</b> days at the steady pace.
+          Size Batch 5 the same way, from what the fund can pay. If the 13 pods on the shelf are gone before Thu 3 Dec, the pace is higher: order Batch 5 that day.</p>
+      </li>
+    </ul>
+    <p class="rp-note">Plan one batch at a time until Batch <span data-draw="b4-switch" data-source="batch4_total" data-field="switch_batch" data-row="0">—</span> has sold out
+      (about <span data-draw="b4-switch-day" data-source="batch4_total" data-field="switch_day" data-row="0">—</span> at weekly batches), with every order and arrival day recorded.
+      By then the pace is known within about a quarter, and a plan by pace and days of stock can take over. Worked out by the consultant on 30 Nov; the file and its code are under Sources.</p>
+  </section>
+
+  <h2 class="rp-sec__title rp-sec__title--lead" id="tab-title">What the Restock tab suggests, and why it's too big</h2>
+  <section class="rp-kpis" id="kpis" aria-label="The Restock tab's suggestion">
+    <div class="rp-kpi" id="kpi-order">
+      <span class="rp-kpi__label">Suggested order</span>
+      <span class="rp-kpi__value"><span data-draw="k-pieces" data-source="summary" data-field="pieces" data-row="0" class="dash-skeleton">—</span> pcs</span>
+      <span class="rp-kpi__sub">about <span data-draw="k-cost" data-source="summary" data-field="cost" data-row="0">—</span> at cost, <span data-draw="k-products" data-source="summary" data-field="products" data-row="0">—</span> products</span>
+    </div>
+    <div class="rp-kpi" id="kpi-pace">
+      <span class="rp-kpi__label">Pace it assumes</span>
+      <span class="rp-kpi__value"><span data-draw="k-implied" data-source="summary" data-field="implied_pace" data-row="0" class="dash-skeleton">—</span> a day</span>
+      <span class="rp-kpi__sub">About <span data-draw="k-times" data-source="summary" data-field="pace_x" data-row="0">—</span> times the
+        <span data-draw="k-actual" data-source="summary" data-field="actual_pace" data-row="0">—</span> a day the shop sold in the last 28 days</span>
+    </div>
+    <div class="rp-kpi" id="kpi-fund">
+      <span class="rp-kpi__label">Company fund now</span>
+      <span class="rp-kpi__value" data-draw="k-fund" data-source="money" data-field="fund" data-row="0">—</span>
+      <span class="rp-kpi__sub"><span data-draw="k-fundshare" data-source="summary" data-field="fund_share" data-row="0">—</span>% of the suggested order. Buyers owe
+        <span data-draw="k-owed" data-source="money" data-field="owed_by_buyers" data-row="0">—</span>.</span>
+    </div>
+    <div class="rp-kpi" id="kpi-shelf">
+      <span class="rp-kpi__label">On the shelf now</span>
+      <span class="rp-kpi__value"><span data-draw="k-shelf" data-source="summary" data-field="shelf_pcs" data-row="0" class="dash-skeleton">—</span> pcs</span>
+      <span class="rp-kpi__sub"><span data-draw="k-shelf-products" data-source="summary" data-field="shelf_products" data-row="0">—</span> products in stock,
+        <span data-draw="k-way" data-source="summary" data-field="on_the_way" data-row="0">—</span> pcs on the way</span>
+    </div>
+  </section>
+
+  <section class="rp-sec" id="how">
+    <h2 class="rp-sec__title">How the Restock tab works out its number</h2>
+    <ol class="rp-steps">
+      <li><strong>Pace.</strong> For each product: pieces sold in the last 28 days ÷ days since it was first stocked (at most 28, at least 1).</li>
+      <li><strong>Reorder point.</strong> Pace × <span data-draw="s-rop-days" data-source="summary" data-field="rop_days" data-row="0">—</span> days:
+        <span data-draw="s-lead" data-source="summary" data-field="lead_days" data-row="0">—</span> for delivery and
+        <span data-draw="s-buffer" data-source="summary" data-field="buffer_days" data-row="0">—</span> spare, rounded up.</li>
+      <li><strong>Order up to.</strong> Pace × <span data-draw="s-days" data-source="summary" data-field="days_total" data-row="0">—</span> days: the same plus
+        <span data-draw="s-cover" data-source="summary" data-field="cover_days" data-row="0">—</span> days of cover, rounded up.</li>
+      <li><strong>Suggested.</strong> Order up to − in stock (on the shelf − reserved + on the way), for every product at its reorder point or reaching it within 7 days. The tile adds them all up.</li>
+    </ol>
+    <div class="rp-card" id="example">
+      <p class="rp-note">The biggest item in the suggestion, worked through:</p>
+      <div class="rp-example" data-draw="example"></div>
+    </div>
+  </section>
+
+  <section class="rp-sec" id="by-line">
+    <h2 class="rp-sec__title">Where the pesos go, by line</h2>
+    <div class="rp-chart" id="line-chart" data-draw="line-chart" data-source="bylines" role="img" aria-label="Suggested order at cost, by product line"></div>
+    <p class="rp-note">Bars are the suggested order at cost. Labels give pieces and pesos.</p>
+  </section>
+
+  <section class="rp-sec" id="why">
+    <h2 class="rp-sec__title">Why the suggestion is so big</h2>
+    <ul class="rp-factors">
+      <li class="rp-factor" id="f-new">
+        <h3>New products are judged on their first days</h3>
+        <p><b data-draw="f-new-n" data-source="summary" data-field="new_products" data-row="0">—</b> products in the order have been on the shelf only
+          <b data-draw="f-new-days" data-source="summary" data-field="min_days" data-row="0">—</b> days, so their pace comes from those days alone, right after the shelf had been empty.
+          They make up <b data-draw="f-new-pcs" data-source="summary" data-field="new_pieces" data-row="0">—</b> of the pieces and
+          <b data-draw="f-new-cost" data-source="summary" data-field="new_cost" data-row="0">—</b> of the cost.</p>
+      </li>
+      <li class="rp-factor" id="f-sum">
+        <h3>Each product's pace is added up on its own</h3>
+        <p>Together the products' paces say the shop sells <b data-draw="f-implied" data-source="summary" data-field="implied_pace" data-row="0">—</b> pieces a day.
+          In the last 28 days it sold <b data-draw="f-sold" data-source="summary" data-field="sold_28" data-row="0">—</b> pieces, or
+          <b data-draw="f-actual" data-source="summary" data-field="actual_pace" data-row="0">—</b> a day, with the shelf empty on some of those days.</p>
+      </li>
+      <li class="rp-factor" id="f-days">
+        <h3>It buys <span data-draw="f-days-h" data-source="summary" data-field="days_total" data-row="0">—</span> days of stock at once</h3>
+        <p><b data-draw="f-lead" data-source="summary" data-field="lead_days" data-row="0">—</b> days for delivery,
+          <b data-draw="f-buffer" data-source="summary" data-field="buffer_days" data-row="0">—</b> spare and
+          <b data-draw="f-cover" data-source="summary" data-field="cover_days" data-row="0">—</b> of cover, all at each product's own pace. These are the plan settings on the Restock tab.</p>
+      </li>
+      <li class="rp-factor" id="f-round">
+        <h3>Every product is rounded up</h3>
+        <p>Rounding each product up to a whole piece adds <b data-draw="f-round" data-source="summary" data-field="round_up" data-row="0">—</b> pieces.
+          A flavour that sold 3 in three weeks still gets 4.</p>
+      </li>
+      <li class="rp-factor" id="f-money">
+        <h3>It doesn't look at the money</h3>
+        <p>The company fund holds <b data-draw="f-fund" data-source="money" data-field="fund" data-row="0">—</b>, which pays
+          <b data-draw="f-fundshare" data-source="summary" data-field="fund_share" data-row="0">—</b>% of it. Buyers owe
+          <b data-draw="f-owed" data-source="money" data-field="owed_by_buyers" data-row="0">—</b>, and the owners want
+          <b data-draw="f-kept" data-source="money" data-field="kept_for_next_order" data-row="0">—</b> kept for the next order.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="rp-sec" id="bridge">
+    <h2 class="rp-sec__title">From the Restock tab's number to Batch 4, step by step</h2>
+    <div class="rp-tablewrap">
+      <table class="rp-table rp-table--bridge" data-source="bridge" data-row-key="step" aria-label="Steps from the Restock tab's suggestion to the Batch 4 order">
+        <thead>
+          <tr>
+            <th scope="col" data-field="step">Step</th>
+            <th scope="col" data-field="pieces">Pieces</th>
+            <th scope="col" data-field="cost">Goods at cost</th>
+          </tr>
+        </thead>
+        <tbody data-draw="bridge-rows"></tbody>
+      </table>
+    </div>
+    <p class="rp-note">Each step starts from the one before. The pace steps make most of the difference; spare stock adds some back; the money check sets the final size.</p>
+  </section>
+
+  <section class="rp-sec" id="products">
+    <h2 class="rp-sec__title">Every product, as the Restock tab sees it</h2>
+    <div class="rp-tablewrap">
+      <table class="rp-table" data-source="plan" data-row-key="line,flavour" aria-label="Reorder plan by product">
+        <thead>
+          <tr>
+            <th scope="col" data-field="line">Line</th>
+            <th scope="col" data-field="flavour">Product</th>
+            <th scope="col" data-field="suggested">Suggested</th>
+            <th scope="col" data-field="suggested_cost">At cost</th>
+            <th scope="col" data-field="status">Status</th>
+            <th scope="col" data-field="in_stock">In stock</th>
+            <th scope="col" data-field="sold">Sold, 28 days</th>
+            <th scope="col" data-field="pace_days">Days counted</th>
+            <th scope="col" data-field="per_day">Pace a day</th>
+            <th scope="col" data-field="reorder_point">Reorder at</th>
+            <th scope="col" data-field="order_up_to">Order up to</th>
+          </tr>
+        </thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+    <p class="rp-note">In stock is on the shelf, less reserved, plus on the way. Days counted is how many days of sales the pace is based on.</p>
+  </section>
+
+  <details class="rp-defs" id="defs">
+    <summary>What the words mean</summary>
+    <dl>
+      <dt>Pace</dt><dd>Pieces a product sells in a day: sold in the last 28 days ÷ the days it has been stocked, up to 28.</dd>
+      <dt>Reorder point</dt><dd>When in stock falls to this, the Restock tab says Order now: enough pieces to last the delivery time plus the spare days.</dd>
+      <dt>Order up to</dt><dd>The stock the plan wants after the order arrives: pace × delivery, spare and cover days.</dd>
+      <dt>Within a week</dt><dd>Still above the reorder point, but it reaches it within 7 days at its pace.</dd>
+      <dt>Company fund</dt><dd>The cash the shop holds, from Finance. The owners' amount kept for the next order is a decision, not extra cash.</dd>
+    </dl>
+  </details>
+</div>
+
+<script>
+  // Supabase answers a query with a sentence around the rows: the rows are the JSON array between its data tags.
+  function rowsFromSupabase({ answer }) {
+    if (answer && typeof answer === 'object' && !Array.isArray(answer)) {
+      if (answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : (answer.error.message || 'The query failed'));
+      if (typeof answer.result === 'string') answer = answer.result;
+    }
+    if (Array.isArray(answer)) return answer;
+    const text = String(answer ?? '');
+    // The tag is also named in the sentence before the rows, so the rows follow the last opening tag before the closing one.
+    const end = text.indexOf('</untrusted-data-');
+    if (end < 0) {
+      const t = text.trim();
+      if (t.startsWith('[')) return JSON.parse(t);
+      throw new Error(t.slice(0, 300) || 'Empty answer');
+    }
+    const open = text.lastIndexOf('<untrusted-data-', end);
+    const start = text.indexOf('>', open) + 1;
+    const rows = JSON.parse(text.slice(start, end).trim());
+    if (!Array.isArray(rows)) throw new Error('The answer held no rows');
+    return rows;
+  }
+  for (const id of ['plan', 'money']) {
+    dash.loader(id, { description: 'Takes the rows out of Supabase’s answer: the JSON array between its data tags.', fn: rowsFromSupabase });
+  }
+
+  const nf = d3.formatLocale({ decimal: '.', thousands: ',', grouping: [3], currency: ['₱', ''], minus: '-' }).format;
+  const f0 = nf(',.0f');
+  window.rp = {
+    peso: (v) => (v < 0 ? '-₱' : '₱') + f0(Math.abs(v)),
+    int: (v) => f0(v),
+    pace: (v) => (v === null || v === undefined ? '—' : v >= 10 ? nf(',.1f')(v) : v >= 1 ? nf('.1f')(v) : nf('.2f')(v)),
+    days: (v) => (v >= 10 ? nf('.0f')(v) : nf('.1f')(v)),
+    enc: (s) => String(s).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D'),
+    statusClass: { 'Order now': 'rp-bad', 'Within a week': 'rp-warn', 'Enough': 'rp-ok', 'No sales': 'rp-chip--muted' },
+    statusRank: { 'Order now': 0, 'Within a week': 1, 'Enough': 2, 'No sales': 3 },
+  };
+
+  // One row that sums up the plan: every number in the sentences above comes from here or from the two queries.
+  dash.calc('summary', {
+    title: 'Plan in total',
+    description: 'Totals of the Restock tab plan, the pace it assumes against what the shop sold, and the share the company fund would pay.',
+    inputs: ['plan', 'money'],
+    fn: (plan, money) => {
+      if (!Array.isArray(plan) || !plan.length) return [];
+      const m = money[0] || {};
+      const ordered = plan.filter((r) => r.suggested > 0);
+      const isNew = (r) => r.pace_days < 7;
+      const sum = (rows, k) => rows.reduce((n, r) => n + (Number(r[k]) || 0), 0);
+      const pieces = sum(ordered, 'suggested');
+      const cost = sum(ordered, 'suggested_cost');
+      const sold = sum(plan, 'sold');
+      const implied = sum(plan, 'per_day');
+      const actual = sold / 28;
+      const fresh = ordered.filter(isNew);
+      const first = plan[0];
+      const fund = Number(m.fund) || 0;
+      return [{
+        pieces, cost, products: ordered.length,
+        implied_pace: Math.round(implied * 10) / 10,
+        actual_pace: Math.round(actual * 10) / 10,
+        pace_x: actual > 0 ? Math.round(implied / actual) : null,
+        sold_28: sold,
+        new_products: fresh.length,
+        new_pieces: sum(fresh, 'suggested'),
+        new_cost: sum(fresh, 'suggested_cost'),
+        min_days: fresh.length ? Math.min(...fresh.map((r) => r.pace_days)) : null,
+        lead_days: first.lead_days, buffer_days: first.buffer_days, cover_days: first.cover_days,
+        rop_days: first.lead_days + first.buffer_days,
+        days_total: first.lead_days + first.buffer_days + first.cover_days,
+        round_up: Math.round(pieces - sum(ordered, 'before_rounding')),
+        fund_share: cost > 0 ? Math.round((fund / cost) * 1000) / 10 : null,
+        shelf_pcs: sum(plan, 'on_hand'),
+        shelf_products: plan.filter((r) => r.on_hand > 0).length,
+        on_the_way: sum(plan, 'on_the_way'),
+      }];
+    },
+  });
+
+  // The suggested order by product line, most pesos first.
+  dash.calc('bylines', {
+    title: 'Suggested order by line',
+    description: 'The Restock tab suggestion added up by product line: pieces and pesos at cost.',
+    inputs: ['plan'],
+    fn: (plan) => {
+      if (!Array.isArray(plan)) return [];
+      const by = d3.rollups(plan.filter((r) => r.suggested > 0), (v) => ({
+        pieces: d3.sum(v, (r) => r.suggested), cost: d3.sum(v, (r) => r.suggested_cost), products: v.length,
+      }), (r) => r.line);
+      return by.map(([line, v]) => ({ line, ...v })).sort((a, b) => b.cost - a.cost);
+    },
+  });
+
+  // Fill a single number from a source, with the dash back while it isn't ready.
+  function fill(name, id, field, format) {
+    dash.draw(name, (el) => {
+      const d = dash.data(id);
+      el.classList.toggle('dash-skeleton', d.status === 'loading');
+      const v = d.status === 'ok' && d.data[0] ? d.data[0][field] : null;
+      el.textContent = v === null || v === undefined ? '—' : format(v);
+    });
+  }
+  const P = rp.peso, I = rp.int, F = rp.pace;
+  const one = (v) => nf('.1f')(v);
+  [
+    ['pieces', 'summary', 'pieces', I], ['cost', 'summary', 'cost', P], ['implied', 'summary', 'implied_pace', one], ['actual', 'summary', 'actual_pace', one],
+    ['k-pieces', 'summary', 'pieces', I], ['k-cost', 'summary', 'cost', P], ['k-products', 'summary', 'products', I],
+    ['k-implied', 'summary', 'implied_pace', one], ['k-times', 'summary', 'pace_x', I], ['k-actual', 'summary', 'actual_pace', one],
+    ['k-fund', 'money', 'fund', P], ['k-fundshare', 'summary', 'fund_share', one], ['k-owed', 'money', 'owed_by_buyers', P],
+    ['k-shelf', 'summary', 'shelf_pcs', I], ['k-shelf-products', 'summary', 'shelf_products', I], ['k-way', 'summary', 'on_the_way', I],
+    ['s-rop-days', 'summary', 'rop_days', I], ['s-lead', 'summary', 'lead_days', I], ['s-buffer', 'summary', 'buffer_days', I],
+    ['s-days', 'summary', 'days_total', I], ['s-cover', 'summary', 'cover_days', I],
+    ['f-new-n', 'summary', 'new_products', I], ['f-new-days', 'summary', 'min_days', rp.days], ['f-new-pcs', 'summary', 'new_pieces', I], ['f-new-cost', 'summary', 'new_cost', P],
+    ['f-implied', 'summary', 'implied_pace', one], ['f-sold', 'summary', 'sold_28', I], ['f-actual', 'summary', 'actual_pace', one],
+    ['f-days-h', 'summary', 'days_total', I], ['f-lead', 'summary', 'lead_days', I], ['f-buffer', 'summary', 'buffer_days', I], ['f-cover', 'summary', 'cover_days', I],
+    ['f-round', 'summary', 'round_up', I],
+    ['f-fund', 'money', 'fund', P], ['f-fundshare', 'summary', 'fund_share', one], ['f-owed', 'money', 'owed_by_buyers', P], ['f-kept', 'money', 'kept_for_next_order', P],
+  ].forEach(([name, id, field, format]) => fill(name, id, field, format));
+
+  dash.draw('asof', (el) => {
+    const d = dash.data('plan');
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    const v = d.status === 'ok' && d.data[0] ? d.data[0].run_at : null;
+    el.textContent = v ? d3.utcFormat('%a %-d %b %Y, %H:%M')(d3.utcParse('%Y-%m-%dT%H:%M')(v)) : '—';
+  });
+
+  // Show the "new products" factor only when the order has some.
+  dash.onData(() => {
+    const s = dash.data('summary');
+    const n = s.status === 'ok' && s.data[0] ? s.data[0].new_products : null;
+    document.querySelectorAll('#f-new').forEach((el) => { el.hidden = !(n > 0); });
+  });
+
+  // The biggest line item, worked through with its own numbers.
+  dash.draw('example', (el) => {
+    const d = dash.data('plan');
+    el.replaceChildren();
+    if (d.status !== 'ok' || !Array.isArray(d.data)) { el.textContent = d.status === 'error' ? 'The plan did not load.' : '—'; return; }
+    const r = d.data.filter((x) => x.suggested > 0).sort((a, b) => b.suggested_cost - a.suggested_cost)[0];
+    if (!r) { el.textContent = 'Nothing to order right now.'; return; }
+    const where = 'line=' + rp.enc(r.line) + '&flavour=' + rp.enc(r.flavour);
+    const num = (field, text) => {
+      const s = document.createElement('span');
+      s.className = 'rp-num';
+      s.dataset.source = 'plan'; s.dataset.field = field; s.dataset.where = where;
+      s.textContent = text;
+      return s;
+    };
+    const p1 = document.createElement('p');
+    const name = document.createElement('span');
+    name.className = 'rp-example__name';
+    name.textContent = `${r.line} ${r.flavour}`;
+    p1.append(name, ': ', num('sold', I(r.sold)), ' sold in ', num('pace_days', rp.days(r.pace_days)),
+      ` day${r.pace_days === 1 ? '' : 's'} = `, num('per_day', nf('.2f')(r.per_day)), ' a day.');
+    const days = r.lead_days + r.buffer_days + r.cover_days;
+    const p2 = document.createElement('p');
+    p2.append(nf('.2f')(r.per_day), ` a day × ${days} days = ${nf(',.1f')(r.per_day * days)}, rounded up to `, num('order_up_to', I(r.order_up_to)), '. Less ',
+      num('in_stock', I(r.in_stock)), ' in stock = ', num('suggested', I(r.suggested)), ' to order, ',
+      num('suggested_cost', P(r.suggested_cost)), ' at ', num('unit_cost', P(r.unit_cost)), ' each.');
+    el.append(p1, p2);
+  });
+
+  // Bars: suggested order at cost by line, with pieces and pesos printed.
+  dash.draw('line-chart', (el) => {
+    const d = dash.data('bylines');
+    el.replaceChildren();
+    if (d.status === 'error') { const p = document.createElement('p'); p.className = 'rp-fail'; p.textContent = 'The plan did not load, so there is no chart.'; el.append(p); return; }
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const rows = d.data;
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'rp-fail'; p.textContent = 'Nothing to order right now.'; el.append(p); return; }
+    const W = Math.max(280, el.clientWidth || 600);
+    const bar = 26, gap = 18, top = 4;
+    const svg = d3.select(el).append('svg').attr('role', 'img')
+      .attr('aria-label', 'Suggested order at cost by line: ' + rows.map((r) => `${r.line} ${P(r.cost)}`).join(', '));
+    // Labels sit above each bar, so the bar can use the full width.
+    const labelW = W;
+    const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.cost)]).range([0, W - 4]);
+    const H = top + rows.length * (bar + gap + 18);
+    svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H);
+    const g = svg.selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${top + i * (bar + gap + 18)})`);
+    g.append('text').attr('x', 0).attr('y', 12).text((r) => r.line);
+    g.append('text').attr('class', 'rp-muted').attr('x', labelW).attr('y', 12).attr('text-anchor', 'end')
+      .text((r) => `${I(r.pieces)} pcs · ${P(r.cost)}`);
+    g.append('rect').attr('x', 0).attr('y', 18).attr('height', bar).attr('rx', 3)
+      .attr('width', (r) => Math.max(2, x(r.cost))).style('fill', dash.colors[0]);
+    const tip = document.createElement('div');
+    tip.className = 'rp-tip'; tip.hidden = true; el.append(tip);
+    g.on('pointerenter pointermove', (ev, r) => {
+      const [mx, my] = d3.pointer(ev, el);
+      tip.textContent = `${r.line}: ${I(r.pieces)} pcs, ${P(r.cost)} at cost, ${r.products} product${r.products === 1 ? '' : 's'}`;
+      tip.hidden = false;
+      const tw = tip.offsetWidth;
+      tip.style.left = Math.min(Math.max(0, mx - tw / 2), el.clientWidth - tw) + 'px';
+      tip.style.top = Math.max(0, my - 40) + 'px';
+    }).on('pointerleave', () => { tip.hidden = true; });
+  });
+
+  // The consultant's Batch 4 order (one JSON file): its order lines, its totals and the steps from the Restock tab's number.
+  dash.loader('batch4', { description: 'The order lines from the analysis file.',
+    fn: ({ answer }) => ({ data: answer.rows, columns: ['line', 'flavour', 'pieces', 'unit_cost', 'cost', 'note'], meta: answer.meta }) });
+  dash.loader('batch4_total', { description: 'The order totals and the figures behind them, from the analysis file.',
+    fn: ({ answer }) => ({ data: [answer.summary], columns: Object.keys(answer.summary), meta: answer.meta }) });
+  dash.loader('bridge', { description: 'The steps from the Restock tab number to the Batch 4 order, from the analysis file.',
+    fn: ({ answer }) => ({ data: answer.bridge, columns: ['step', 'pieces', 'cost'], meta: answer.meta }) });
+
+  const T = (v) => (v === null || v === undefined ? '—' : String(v));
+  [
+    ['l-b4-pcs', 'batch4_total', 'pieces', I], ['l-b4-total', 'batch4_total', 'total', P],
+    ['b4-pcs', 'batch4_total', 'pieces', I], ['b4-pods', 'batch4_total', 'pods', I], ['b4-dev', 'batch4_total', 'devices', I],
+    ['b4-goods', 'batch4_total', 'goods', P], ['b4-fees', 'batch4_total', 'fees', P], ['b4-total', 'batch4_total', 'total', P],
+    ['b4-fund', 'batch4_total', 'fund_now', P], ['b4-atorder', 'batch4_total', 'at_order_pieces', I], ['b4-pickup', 'batch4_total', 'pickup_day', T],
+    ['b4-p20', 'batch4_total', 'fund_pickup_p20', P], ['b4-pshort', 'batch4_total', 'p_short_pct', I], ['b4-topup', 'batch4_total', 'topup_p50', P],
+    ['b4-atorder-topup', 'batch4_total', 'at_order_topup', P],
+    ['b4-rhythm', 'batch4_total', 'rhythm_days', one], ['b4-delivery', 'batch4_total', 'delivery_days', I],
+    ['b4-need', 'batch4_total', 'need_pieces', I], ['b4-needcost', 'batch4_total', 'need_cost', P],
+    ['b4-pods-pace', 'batch4_total', 'pods_pace', (v) => nf('.2f')(v)], ['b4-dev-pace', 'batch4_total', 'devices_pace', (v) => nf('.2f')(v)],
+    ['b4-rush-pods', 'batch4_total', 'rush_pods_pace', (v) => nf('.2f')(v)], ['b4-rush-dev', 'batch4_total', 'rush_devices_pace', (v) => nf('.2f')(v)],
+    ['b4-b5', 'batch4_total', 'batch5_by', T], ['b4-last', 'batch4_total', 'pods_last_days', one],
+    ['b4-switch', 'batch4_total', 'switch_batch', I], ['b4-switch-day', 'batch4_total', 'switch_day', T],
+  ].forEach(([name, id, field, format]) => fill(name, id, field, format));
+
+  dash.draw('b4-rows', (tb) => {
+    const d = dash.data('batch4');
+    tb.replaceChildren();
+    if (d.status !== 'ok') {
+      const td = tb.insertRow().insertCell(); td.colSpan = 5;
+      td.textContent = d.status === 'error' ? 'The Batch 4 order did not load.' : '—';
+      return;
+    }
+    for (const r of d.data) {
+      const tr = tb.insertRow();
+      tr.dataset.key = rp.enc(r.line) + ',' + rp.enc(r.flavour);
+      const cell = (text, cls) => { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; };
+      cell(r.line); cell(r.flavour); cell(I(r.pieces), r.pieces > 0 ? 'rp-strong' : '');
+      cell(r.pieces > 0 ? P(r.cost) : '—'); cell(r.note || '');
+    }
+  });
+
+  dash.draw('bridge-rows', (tb) => {
+    const d = dash.data('bridge');
+    tb.replaceChildren();
+    if (d.status !== 'ok') {
+      const td = tb.insertRow().insertCell(); td.colSpan = 3;
+      td.textContent = d.status === 'error' ? 'The steps did not load.' : '—';
+      return;
+    }
+    d.data.forEach((r, i) => {
+      const tr = tb.insertRow();
+      tr.dataset.key = rp.enc(r.step);
+      if (i === d.data.length - 1) tr.className = 'rp-final';
+      const cell = (text) => { tr.insertCell().textContent = text; };
+      cell(r.step); cell(Number.isInteger(r.pieces) ? I(r.pieces) : nf(',.1f')(r.pieces)); cell(P(r.cost));
+    });
+  });
+
+  // Every product, most urgent and most pesos first.
+  dash.draw('rows', (tb) => {
+    const d = dash.data('plan');
+    tb.replaceChildren();
+    if (d.status !== 'ok' || !Array.isArray(d.data)) {
+      const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 11;
+      td.textContent = d.status === 'error' ? 'The plan did not load.' : '—';
+      return;
+    }
+    const rows = [...d.data].sort((a, b) => (rp.statusRank[a.status] - rp.statusRank[b.status]) || (b.suggested_cost - a.suggested_cost) || a.line.localeCompare(b.line) || a.flavour.localeCompare(b.flavour));
+    for (const r of rows) {
+      const tr = tb.insertRow();
+      tr.dataset.key = rp.enc(r.line) + ',' + rp.enc(r.flavour);
+      const cell = (text, cls) => { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; return td; };
+      cell(r.line);
+      cell(r.flavour);
+      cell(I(r.suggested), r.suggested > 0 ? 'rp-strong' : '');
+      cell(r.suggested > 0 ? P(r.suggested_cost) : '—');
+      const st = tr.insertCell();
+      const chip = document.createElement('span');
+      chip.className = 'rp-chip ' + (rp.statusClass[r.status] || 'rp-chip--muted');
+      chip.textContent = r.status;
+      st.append(chip);
+      cell(I(r.in_stock));
+      cell(I(r.sold));
+      cell(rp.days(r.pace_days));
+      cell(r.per_day === null ? '—' : F(r.per_day));
+      cell(r.reorder_point === null ? '—' : I(r.reorder_point));
+      cell(r.order_up_to === null ? '—' : I(r.order_up_to));
+    }
+  });
+</script>
