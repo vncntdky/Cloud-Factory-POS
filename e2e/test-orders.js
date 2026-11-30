@@ -204,7 +204,7 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
   await page.goto(moveUrl);
   await page.locator("#move").getByRole("button", { name: `Move to ${dm(today)}` }).click();
   await page.waitForURL(/paid=moved/, { waitUntil: "commit" });
-  await page.getByText("Payment updated.").waitFor();
+  await page.getByText("Payments moved to the arrival day.").waitFor();
   const hundred = (await mine()).find((p) => p.amount_cents === 10000);
   const mvd = await last("update_batch_payment");
   check("Move: the same payment, amount, whose money and note, on the day it arrived",
@@ -230,7 +230,7 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
   check("the offer for two payments", offer.includes(`2 payments, ₱600 in all, are dated ${dm(today)}.`) && offer.includes(`Paid on pick-up? Move them to ${dm(yesterday)}.`), offer);
   await mv.getByRole("button", { name: `Move to ${dm(yesterday)}` }).click();
   await page.waitForURL(/paid=moved/, { waitUntil: "commit" });
-  await page.getByText("Payment updated.").waitFor();
+  await page.getByText("Payments moved to the arrival day.").waitFor();
   check("Move: both payments now dated yesterday, the downpayment kept its order day",
     (await updates()) === before + 2 && (await mine()).filter((p) => p.paid_on === yesterday).length === 2
       && (await mine()).some((p) => p.amount_cents === 100000 && p.paid_on === iso(3)), JSON.stringify(await mine()));
