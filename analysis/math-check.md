@@ -3,6 +3,9 @@
 As of **Friday 27 Nov 2026, 09:20 Manila**. The live data hasn't changed since the 26 Nov 18:59 pull: 52 sales, 36 payments,
 81 stock movements, Batch 3 still on the way, cash ₱340.
 
+*30 Nov: the Batch 4 odds in this check are re-run on the current records in `analysis/batch4-odds.md` (marked
+below). The rest stands as written, on the 26 Nov data.*
+
 Every number below comes from `analysis/math-check.py`:
 
 - `python3 analysis/math-check.py` runs in about 25 seconds, with numpy and pandas only.
@@ -60,7 +63,9 @@ eight items must be fixed before the engine and the Planning page are built.**
   - **Money needed for a full shelf is understated by ₱3.8k.** It is about ₱14.7k when paying at order and ₱10.3k on
     pick-up. Both are above the ₱9,634 the owners have in the business.
   - **The Batch 4 shortfall is quoted for the order size the review rejected (₱6,224).** At the adopted ₱5,664, the
-    fund is short in 98% of trials, with a median owner top-up of ₱2,050 (not ₱2,598).
+    fund is short in 98% of trials, with a median owner top-up of ₱2,050 (not ₱2,598). *(Re-run 30 Nov on the
+    current records, `analysis/batch4-odds.md`: paying at order is ₱3,914 short today, a fact rather than a chance;
+    on pick-up the fund is short in 26.5% of trials; had the payout been held, 0%.)*
 
 **Decisions needed:**
 
@@ -282,9 +287,9 @@ is ₱174 + ₱2.25 a piece.
 | # | Where | Claim | Problem | Correct |
 |---|---|---|---|---|
 | i | §4.2; cash §4.7 and its script | A full shelf needs ₱10,903 paying at order, ₱6,566 on pick-up; equity is ₱9,634 | Working capital = landed COGS a day × (DSO + DIO + days prepaid). But DSO is measured against sales, so what buyers owe is valued at cost, about half its face value. On last month's history this formula gives ₱3,961, against the ₱5,884 really tied up; valuing receivables at sale price gives ₱5,878 | Full shelf: **₱14,678** paying at order and **₱10,342** on pick-up, both above equity. At plan pace: ₱8,132 / ₱5,729. Pick-up still frees ₱2.4k–4.3k (that part is right). So pick-up alone doesn't make a full shelf affordable; another ~₱0.7k must be kept back from profit |
-| ii | §1, §4.2, §4.6, §5 #3, card 10 | Batch 4: short in 100% of trials, median top-up ₱2,598, ₱1.2k–1.9k lost; credit holds back ₱2,155 | These runs use the rejected ₱6,224 order on 5–6 Dec | At the adopted ₱5,664 on 7 Dec, with the branches' own code: short in **98%** of trials, median top-up **₱2,050**, ₱953–1,551 lost. Credit holds back **₱3,141** on 7 Dec; the ₱1,588 loss is unchanged. The direction holds |
+| ii | §1, §4.2, §4.6, §5 #3, card 10 | Batch 4: short in 100% of trials, median top-up ₱2,598, ₱1.2k–1.9k lost; credit holds back ₱2,155 | These runs use the rejected ₱6,224 order on 5–6 Dec | At the adopted ₱5,664 on 7 Dec, with the branches' own code: short in **98%** of trials, median top-up **₱2,050**, ₱953–1,551 lost. Credit holds back **₱3,141** on 7 Dec; the ₱1,588 loss is unchanged. The direction holds. *30 Nov, on the current records: ₱3,914 short today at order (100%), 26.5% on pick-up with a median top-up of ₱960, 0% had the payout been held (`batch4-odds.md`)* |
 | iii | §1, §4.1, §4.7, §5 #1 | +₱4.0k a month; +₱3.2k–4.7k "in every test" | The middle figure (₱4,039) compares "pay out all" runs. The tests compare "keep the next order" runs, where the base gain is **₱3,727**. Every test also keeps the walk-away model. If thin shelves lose no sales and only fully empty days do, the gain is (3.82 − 0.84) × ₱354 = **₱1.1k a month**. The data partly back the review: Batch 2 sold 2.60 a day in both halves of its 7.7 full-shelf days, and the 15% switching fit is stable across seeds (loss 1.72 ± 0.10 against 2.11 ± 0.18 at 30%) | "+₱3.7k–4.0k in the base case, ₱3.2k–4.7k across switching and delivery tests; as low as ~₱1.1k if thin shelves don't lose sales." Batch 3 is the test (H1) |
-| iv | §1 decision 3, §5 #1, §7 | Order Batch 4 about 5–7 Dec | The date uses λ 2.01, a pace that includes thin-shelf days. The review's own full-shelf pace is 3.4–3.6. At 2.5 a day the date is 4 Dec; at 2.8 or more it is the arrival day (2 Dec). With a 29-day half-life, the engine reacts slowly: at 3.61 a day it first says Order now on 5 Dec | "Order between arrival (about 2 Dec) and 7 Dec. If Batch 3 sells more than about 2.5 a day in its first two days, order at once." Each day late with a full shelf costs ~₱576 |
+| iv | §1 decision 3, §5 #1, §7 | Order Batch 4 about 5–7 Dec | The date uses λ 2.01, a pace that includes thin-shelf days. The review's own full-shelf pace is 3.4–3.6. At 2.5 a day the date is 4 Dec; at 2.8 or more it is the arrival day (2 Dec). With a 29-day half-life, the engine reacts slowly: at 3.61 a day it first says Order now on 5 Dec | "Order between arrival (about 2 Dec) and 7 Dec. If Batch 3 sells more than about 2.5 a day in its first two days, order at once." Each day late with a full shelf costs ~₱576. *30 Nov: it sold 27 pieces in 1.6 days, and the reorder point passed on 29 Nov 09:50. Order at once* |
 | v | §4.7, §5 ranking (script §F) | ₱ a month for R3, R4, R6, R7, R8 and R13 | The middle values aren't derived from the cited figures. R7's own basis says "one-off cash, not profit", yet it enters ₱100–600 a month; ₱305–898 of cash is worth ₱9–27 a month at 3% a month. R4's and R8's highs are one-cycle Batch 4 losses put in a per-month column | Label them as judgements, and value R7 at its financing cost. The top two places don't change; R7 drops to the bottom, level with R12 |
 | vi | §5 must-do, risk table | At ₱10k a month of rent and pay, the 31 days were a ₱766 loss | ₱766 = gross profit − ₱10k × 31/30. That treats ₱10k as all running costs | Rent and pay of ₱10k on top of the recorded ₱740 give a **₱1,506** loss. Or say "₱10k a month of all running costs" |
 | vii | §4.1 | Payouts rise from ₱5.5k to ₱6.9k a month | ₱6.9k is the simulation's stricter rule, which keeps the full target (~₱9–10k) | The adopted rule: **₱7.8k** a month of payouts and +₱363 of gross profit. This error is in the shop's favour |
@@ -351,13 +356,14 @@ is ₱174 + ₱2.25 a piece.
 3. **Do buyers come in groups** (paydays, friends)? The burstiness suggests so. If they do, the shop needs more spare
    stock than the textbook formula gives.
 4. **Batch 3's pace in its first two days.** It decides whether Batch 4 is ordered on arrival (about 2 Dec) or around
-   5–7 Dec.
+   5–7 Dec. *Answered 30 Nov:* Batch 3 came on 28 Nov 18:45 and sold 27 of its 40 pieces in 1.57 days (17 pods and
+   all 10 devices). The reorder point passed on 29 Nov 09:50, so order at once.
 
 **Data gaps:**
 
 - 25 days with stock all day.
 - 11 repeat buys inside a line.
-- No order with both an order day and an arrival day.
+- No order with both an order day and an arrival day. *(30 Nov: Batch 3 has both, 21 to 28 Nov, 7 days.)*
 - No order-to-order gap.
 
 **Sources:**

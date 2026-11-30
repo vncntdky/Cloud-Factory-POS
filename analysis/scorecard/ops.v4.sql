@@ -4,11 +4,12 @@ set local role authenticated;
 with
 -- every row is read as of now(): rows entered after it are left out, and a batch counts as arrived only once its
 -- first restock is in by now (so a run with a fixed clock leaves out what came later). Edits and removals are not kept,
--- so a replay uses records as they are now: today's order, received and payment days and amounts, no payment that was
--- deleted since, and no arrival that was undone since (undo deletes its restocks). The one exception to as of now() is
--- Finance's profit a piece (fin below): finance_report() works by business day, so a run at a moment inside a day also
--- counts that day's later sales and voids. Days are exact at any moment; pesos are exact at the real now() and
--- approximate in a replay at a moment inside a day with later sales
+-- so a replay uses records as they are now: today's order, received and payment days and amounts, a batch's order lines
+-- as they are now, no payment that was deleted since, and no arrival that was undone since (undo deletes its restocks).
+-- The one exception to as of now() is Finance's profit a piece (gpp below): finance_report() works by business day, so
+-- its gross profit, and the pieces it is divided by, both take whole business days, the run's own day included. Days are
+-- exact at any moment; pesos are exact at the real now() and consistent in a replay (they include the whole business
+-- day's sales)
 t as (select public.manila_today() as today),
 fd as (select coalesce(least((select min(business_date) from public.sales where (status = 'completed' or voided_at > now()) and created_at <= now()),
                              (select min((created_at at time zone 'Asia/Manila')::date) from public.stock_movements where created_at <= now())),
@@ -72,13 +73,17 @@ sh as (select sum(cur_d) as cur_t, sum(cur_d * n) as cur_nt, sum(prev_d) as prev
 cp as (select coalesce(sum(pcs) filter (where full_), 0) as full_pcs, coalesce(sum(pcs) filter (where thin), 0) as thin_pcs,
               coalesce(sum(pcs) filter (where not full_), 0) as short_pcs
          from sn where cur),
--- landed gross profit a piece over the same 90 days (Finance's own report: cost plus restocking fees); worked out
--- once (materialized), or Postgres runs Finance's report again for every figure that uses it
+-- landed gross profit a piece over the same 90 days (Finance's own report: cost plus restocking fees). Finance works by
+-- business day, so it is divided by the pieces of the same business days (completed sales, or voided after now): both
+-- take whole days, the run's own day included. Worked out once (materialized), or Postgres runs Finance's report again
+-- for every figure that uses it
 fin as (select public.finance_report(greatest(q.e - 89, q.first_day), q.e) as r from q),
 gpp as materialized (select ((r->'end'->>'net')::numeric - (r->'start'->>'net')::numeric
                 - (r->'end'->>'cogs')::numeric + (r->'start'->>'cogs')::numeric) / 100
-               / nullif((select sum(pcs) from sn where recent), 0) as gp_per_pc
-          from fin),
+               / nullif((select sum(i.quantity) from public.sales s join public.sale_items i on i.sale_id = s.id
+                          where (s.status = 'completed' or s.voided_at > now())
+                            and s.business_date between greatest(q.e - 89, q.first_day) and q.e), 0) as gp_per_pc
+          from fin, q),
 -- pieces sold in the period (completed sales, by business day, as on the money side)
 pd as (select coalesce(sum(i.quantity), 0) as pcs from public.sales s join public.sale_items i on i.sale_id = s.id, q
         where (s.status = 'completed' or s.voided_at > now()) and s.created_at <= now() and s.business_date between q.f and q.e),
@@ -104,25 +109,38 @@ lo as (select sh.empty_t * rate.open_rate as low_pcs,
 -- when each batch first came onto the shelf
 arrival as (select m.batch_id, min(m.created_at) as at from public.stock_movements m
              where m.batch_id is not null and m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= now() group by m.batch_id),
--- each supplier payment and the moment it left the fund, the first that fits: dated the batch's arrival day (its received
--- day or the day of its first restock) once it has come: at the arrival (paid on pick-up, never ahead; the Arrived form
--- enters its payment a few ms before the restocks); else dated its order day and entered on another day: at the order
--- moment (as bo's o_at); else when entered, if entered on the day it is dated; else at the end of that day.
--- A payment whose moment is after now isn't paid yet.
-pe as (select z.* from (
-         select y.batch_id, y.amount_cents::numeric as cents, y.source,
-                case when a.at is not null and y.paid_on in ((a.at at time zone 'Asia/Manila')::date, b.received_on) then a.at
-                     when y.paid_on = b.ordered_on and (y.created_at at time zone 'Asia/Manila')::date <> y.paid_on
-                       then case when (b.created_at at time zone 'Asia/Manila')::date = b.ordered_on then b.created_at
-                                 else (b.ordered_on + time '12:00') at time zone 'Asia/Manila' end
-                     when (y.created_at at time zone 'Asia/Manila')::date = y.paid_on then y.created_at
-                     else ((y.paid_on + 1)::timestamp at time zone 'Asia/Manila') - interval '1 second' end as at
-           from public.batch_payments y join public.stock_batches b on b.id = y.batch_id
-                left join arrival a on a.batch_id = y.batch_id
-          where y.created_at <= now()) z
-        where z.at <= now()),
+-- each supplier payment entered by now, and the moment it leaves the fund, the first step that fits:
+-- 0. dated the batch's order day and entered with the order (the order form saves both at once, so the same entry
+--    time): at the order moment, even if the batch came that same day;
+-- 1. dated the batch's arrival day (its received day or the day of its first restock) once it has come: at the arrival
+--    (paid on pick-up, never ahead; the Arrived form enters its payment a few ms before the restocks);
+-- 2. dated its order day and entered on another day: at the order moment;
+-- 3. entered on the day it is dated: when entered;
+-- 4. else at the end of that day.
+-- The order moment is bo's o_at: the order's entry time if entered on its order day, else noon of the order day.
+-- known: whether that moment's time is recorded (false at the end of a day, and at noon of an order day)
+pm as (select z.batch_id, z.cents, z.source,
+              case z.step when 1 then z.arrived_at when 3 then z.created_at
+                          when 4 then ((z.paid_on + 1)::timestamp at time zone 'Asia/Manila') - interval '1 second'
+                          else z.o_at end as at,
+              case when z.step in (0, 2) then z.o_known else z.step <> 4 end as known
+         from (select y.batch_id, y.amount_cents::numeric as cents, y.source, y.paid_on, y.created_at, a.at as arrived_at,
+                      case when (b.created_at at time zone 'Asia/Manila')::date = b.ordered_on then b.created_at
+                           else (b.ordered_on + time '12:00') at time zone 'Asia/Manila' end as o_at,
+                      (b.created_at at time zone 'Asia/Manila')::date = b.ordered_on as o_known,
+                      case when y.paid_on = b.ordered_on and y.created_at = b.created_at then 0
+                           when a.at is not null and y.paid_on in ((a.at at time zone 'Asia/Manila')::date, b.received_on) then 1
+                           when y.paid_on = b.ordered_on and (y.created_at at time zone 'Asia/Manila')::date <> y.paid_on then 2
+                           when (y.created_at at time zone 'Asia/Manila')::date = y.paid_on then 3
+                           else 4 end as step
+                 from public.batch_payments y join public.stock_batches b on b.id = y.batch_id
+                      left join arrival a on a.batch_id = y.batch_id
+                where y.created_at <= now()) z),
+-- the payments made by now: a payment whose moment is after now isn't paid yet
+pe as (select pm.* from pm where pm.at <= now()),
 -- each batch: when it was ordered (its entry time if entered on its order day, else noon of the order day), when it came,
--- its full cost (restocking fees + the pieces at cost: those received once it came, else the order lines)
+-- its full cost (restocking fees + the pieces at cost: those received once it came, else the order lines it has now, for
+-- a batch entered by now; not by the lines' entry time, as "Put back on the way" enters them again with the restock time)
 bo as (select b.id as batch_id, b.batch_no, b.ordered_on, case when a.at is not null then b.received_on end as received_on, a.at as arrived_at,
               case when b.ordered_on is null then null
                    when (b.created_at at time zone 'Asia/Manila')::date = b.ordered_on then b.created_at
@@ -134,14 +152,17 @@ bo as (select b.id as batch_id, b.batch_no, b.ordered_on, case when a.at is not 
                      then (select sum(m.delta::bigint * coalesce(m.unit_cost_cents, 0)) from public.stock_movements m
                             where m.batch_id = b.id and m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= now())
                      else (select sum(l.qty::bigint * coalesce(l.unit_cost_cents, 0)) from public.batch_order_lines l
-                            where l.batch_id = b.id and l.created_at <= now()) end, 0) as cost
+                            where l.batch_id = b.id and b.created_at <= now()) end, 0) as cost
          from public.stock_batches b left join arrival a on a.batch_id = b.id
         where b.created_at <= now() or a.at is not null),
--- the part the company fund pays (full cost less the owners' and investors' payments), when Finance books it (ordered,
--- else arrived), and what the fund paid before it came (ahead, first paid at ahead_at; before now while on the way)
-bt as (select bo.*, bo.cost - coalesce((select sum(pe.cents) from pe where pe.batch_id = bo.batch_id and pe.source <> 'company'), 0) as company_due,
-              coalesce(bo.o_at, bo.arrived_at) as booked_at, coalesce(ah.cents, 0) as ahead, ah.at as ahead_at
-         from bo left join lateral (select sum(pe.cents) as cents, min(pe.at) as at from pe
+-- the part the company fund pays: the full cost less every owners' and investors' payment entered by now, whatever its
+-- moment (their money is never tested against the fund); when Finance books it (ordered, else arrived); and what the
+-- fund paid before it came (ahead, first paid at ahead_at, ahead_known = whether that moment's time is recorded; before
+-- now while on the way)
+bt as (select bo.*, bo.cost - coalesce((select sum(p.cents) from pm p where p.batch_id = bo.batch_id and p.source <> 'company'), 0) as company_due,
+              coalesce(bo.o_at, bo.arrived_at) as booked_at, coalesce(ah.cents, 0) as ahead, ah.at as ahead_at, ah.known as ahead_known
+         from bo left join lateral (select sum(pe.cents) as cents, min(pe.at) as at, (array_agg(pe.known order by pe.at, pe.known desc))[1] as known
+                                      from pe
                                      where pe.batch_id = bo.batch_id and pe.source = 'company'
                                        and pe.at < coalesce(bo.arrived_at, now())) ah on true),
 -- the rest, due on pick-up, and when the delivery clock starts: the order moment, or the first payment if later (paid at
@@ -193,7 +214,9 @@ avb as (select at, (sum(fund_d) over w) - (sum(owed_d) over w)
         window w as (order by at)),
 avm as (select at from avb),
 -- the stretches with nothing on the shelf; one that follows another with no batch restock in between (a void or a count
--- put a piece back) belongs to the same group, which ends at the next batch restock or is still open (empty now)
+-- put a piece back, and the shelf emptied again before the next batch restock) belongs to the same group. A group ends
+-- where its last stretch ends (at a batch restock, or at stock not from a batch when the next batch restock comes before
+-- the shelf empties again), or is still open (empty now)
 br as (select m.id, m.created_at as at, m.batch_id from public.stock_movements m
         where m.kind in ('opening', 'restock') and m.delta > 0 and m.batch_id is not null and m.created_at <= now()),
 es as (select st.s, st.e_ as e, lag(st.e_) over (order by st.s) as prev_e from st where st.n = 0 and st.e_ > st.s),
@@ -201,10 +224,12 @@ eg as (select es.s, es.e,
               sum(case when es.prev_e is null or exists (select 1 from br where br.at >= es.prev_e and br.at <= es.s) then 1 else 0 end)
                 over (order by es.s) as g_no
          from es),
--- each group's batch: the one whose restock ended it, else the earliest order on the way, else none (nothing on order)
+-- each group's batch: the one whose restock ended it; else (the group is open, or stock not from a batch ended it: a void
+-- or a count) the earliest by order moment of the batches on the way when it ended (ordered by then, not come by then;
+-- an open group ends at now); else none. A batch ordered after the group ended is never its batch
 gr0 as (select g_no, min(s) as g_s, max(e) as g_e, max(e) >= now() as g_open from eg group by g_no),
-gr1 as (select g.*, coalesce((select br.batch_id from br where br.at >= g.g_e order by br.at, br.id limit 1),
-                             (select x.batch_id from bx x where x.received_on is null and x.ordered_on is not null
+gr1 as (select g.*, coalesce((select br.batch_id from br where br.at = g.g_e order by br.id limit 1),
+                             (select x.batch_id from bx x where x.o_at <= g.g_e and (x.arrived_at is null or x.arrived_at > g.g_e)
                                order by x.o_at, x.batch_no limit 1)) as batch_id
           from gr0 g),
 -- the usual delivery for each group: the order-to-arrival days of the last 10 orders that came by the day it began
@@ -218,7 +243,7 @@ gr as (select g.*, ld.lead_d, ld.lead_guess, make_interval(secs => ld.lead_d * 8
                     order by b.received_on desc, b.batch_no desc limit 10) z) ld),
 -- the group with its batch's terms; latest on time = when the shelf emptied, less the usual delivery; last_cost = the full
 -- cost of the latest batch the company fund paid for (the yardstick when nothing is on order)
-gx as (select gr.*, x.batch_no, x.ordered_on, x.o_at, x.o_known, x.oe_at, x.arrived_at, x.company_due, x.ahead, x.ahead_at, x.pickup,
+gx as (select gr.*, x.batch_no, x.ordered_on, x.o_at, x.o_known, x.oe_at, x.arrived_at, x.company_due, x.ahead, x.ahead_at, x.ahead_known, x.pickup,
               gr.g_s - gr.lead_iv as t_on_time,
               (select l.cost from bx l where l.company_due > 0 order by l.booked_at desc nulls last, l.batch_no desc limit 1) as last_cost
          from gr left join bx x on x.batch_id = gr.batch_id),
@@ -231,7 +256,8 @@ av as (select gw.g_no, b.at,
               b.v + coalesce((select o.owed from ow o where o.batch_id = gw.batch_id and o.at <= b.at order by o.at desc limit 1), 0) as v
          from gw join avb b on b.at >= gw.w0 and b.at <= gw.w1),
 -- money enough: after the last moment from the latest on-time moment to the order with too little to pay what was paid
--- ahead, the next moment the money changed (no later than the order); days late = the order, less the later of the two
+-- ahead, the next moment the money changed (no later than the order); days late = the order, less the later of the two;
+-- due_at = when its batch was due: the start of the delivery clock + the usual delivery (not capped at now)
 me as (select gx.g_no,
               case when ls.at is not null
                    then greatest(gx.t_on_time, least(gx.oe_at, (select min(a.at) from avm a where a.at > ls.at))) end as money_enough_at
@@ -243,7 +269,8 @@ me as (select gx.g_no,
 mx as (select gx.*, me.money_enough_at,
               case when gx.oe_at is not null
                    then greatest(0, extract(epoch from gx.oe_at - greatest(gx.t_on_time, coalesce(me.money_enough_at, gx.t_on_time))) / 86400) end as days_late,
-              case when gx.g_open and gx.oe_at is not null then greatest(now(), gx.oe_at + gx.lead_iv) end as expected_at
+              case when gx.g_open and gx.oe_at is not null then greatest(now(), gx.oe_at + gx.lead_iv) end as expected_at,
+              gx.oe_at + gx.lead_iv as due_at
          from gx join me using (g_no)),
 -- the time to split: each empty stretch, and for the open group the time from now to when its batch is expected
 gs as (select eg.g_no, eg.s, eg.e, false as proj from eg
@@ -283,7 +310,7 @@ cd as (select c.cause, sum(greatest(0, extract(epoch from least(c.b, w.re) - gre
 cp2 as (select sum(d) filter (where cause = 'late') as late, sum(d) filter (where cause = 'money') as money,
                sum(d) filter (where cause = 'unknown') as unknown, sum(d) filter (where cause = 'supplier') as supplier from cd),
 -- the open group (empty now): so far, and to when its batch is expected
-nw as (select o.g_no, o.g_s, o.batch_no, o.ordered_on, o.o_at, o.o_known, o.oe_at, o.ahead, o.ahead_at, o.t_on_time, o.money_enough_at, o.days_late, o.lead_d, o.lead_guess, o.expected_at,
+nw as (select o.g_no, o.g_s, o.batch_no, o.ordered_on, o.o_at, o.o_known, o.oe_at, o.ahead, o.ahead_at, o.ahead_known, o.t_on_time, o.money_enough_at, o.days_late, o.lead_d, o.lead_guess, o.expected_at, o.due_at,
               (select sum(extract(epoch from c.b - c.a)) / 86400 from cause c where c.g_no = o.g_no and not c.proj) as so_far,
               (select sum(extract(epoch from c.b - c.a)) / 86400 from cause c where c.g_no = o.g_no and not c.proj and c.cause = 'late') as n_late,
               (select sum(extract(epoch from c.b - c.a)) / 86400 from cause c where c.g_no = o.g_no and not c.proj and c.cause = 'money') as n_money,
@@ -338,6 +365,8 @@ select q.f::text as period_from, q.e::text as period_to, q.days::int as days,
        nw.batch_no::int as now_batch_no, nw.ordered_on::text as now_ordered_on,
        case when nw.ahead > 0 and (nw.o_at is null or nw.ahead_at > nw.o_at)
             then to_char(nw.oe_at at time zone 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI') end as now_counted_from,
+       -- whether that payment's time is recorded (false at the end of its day, or at noon of an order day); null without it
+       case when nw.ahead > 0 and (nw.o_at is null or nw.ahead_at > nw.o_at) then nw.ahead_known end as now_counted_from_time_known,
        nw.o_known as now_order_time_known,
        to_char(nw.t_on_time at time zone 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI') as now_latest_on_time, to_char(nw.money_enough_at at time zone 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI') as now_money_enough_at,
        round(nw.days_late::numeric, 1)::float8 as now_days_late,
@@ -347,9 +376,13 @@ select q.f::text as period_from, q.e::text as period_to, q.days::int as days,
        case when nw.g_no is not null then (case when coalesce(nw.n_unknown, 0) = 0 then 0 else round((nw.n_unknown * rate.open_rate * gpp.gp_per_pc)::numeric) end)::float8 end as now_unknown_cost,
        case when nw.g_no is not null then (case when coalesce(nw.n_supplier, 0) = 0 then 0 else round((nw.n_supplier * rate.open_rate * gpp.gp_per_pc)::numeric) end)::float8 end as now_supplier_cost,
        to_char(nw.expected_at at time zone 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI') as expected_arrival,
+       -- when the batch was due (the delivery clock's start + the usual delivery, not capped at now)
+       to_char(nw.due_at at time zone 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI') as now_due_at,
        case when nw.expected_at is not null then (case when coalesce(nw.e_all, 0) = 0 then 0 else round((nw.e_all * rate.open_rate * gpp.gp_per_pc)::numeric) end)::float8 end as to_arrival_cost,
        case when nw.expected_at is not null then (case when coalesce(nw.e_late, 0) = 0 then 0 else round((nw.e_late * rate.open_rate * gpp.gp_per_pc)::numeric) end)::float8 end as to_arrival_late_cost,
        case when nw.expected_at is not null then (case when coalesce(nw.e_money, 0) = 0 then 0 else round((nw.e_money * rate.open_rate * gpp.gp_per_pc)::numeric) end)::float8 end as to_arrival_money_cost,
-       case when nw.expected_at is not null then (case when coalesce(nw.e_supplier, 0) = 0 then 0 else round((nw.e_supplier * rate.open_rate * gpp.gp_per_pc)::numeric) end)::float8 end as to_arrival_supplier_cost
+       case when nw.expected_at is not null then (case when coalesce(nw.e_supplier, 0) = 0 then 0 else round((nw.e_supplier * rate.open_rate * gpp.gp_per_pc)::numeric) end)::float8 end as to_arrival_supplier_cost,
+       -- the moment of this run
+       to_char(now() at time zone 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI') as run_at
   from q, rg, sh, cp, rate, gpp, pd, nowshelf, lt, cr, lo, cp2 left join nw on true;
 rollback;

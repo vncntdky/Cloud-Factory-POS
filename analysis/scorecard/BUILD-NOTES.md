@@ -604,7 +604,7 @@ No rule changed: the second recheck's 13 problems were implementation or wording
   time than its days), daily (the clock average) and owed (always one row). `store/index.json` is regenerated from
   `index.html`. The 8 filled-in copies `ops.v4.*.sql` and `gaps.v1.*.sql` are regenerated. Each file keeps its JSON
   style.
-- `harness/rows.json`: all seven datasets come from call C (30 Nov 04:28:52.816 Manila, month 0).
+- (Superseded by "Round 3 integration (30 Nov)" below: the live answer of 30 Nov 11:15:03.) `harness/rows.json`: all seven datasets come from call C (30 Nov 04:28:52.816 Manila, month 0).
   `harness/shot-390-light.png`, `shot-390-dark.png` and `shot-1100-light.png` are regenerated.
 
 ### Left open (after recheck 2)
@@ -617,3 +617,385 @@ No rule changed: the second recheck's 13 problems were implementation or wording
   owed tile isn't exact. The shelf part of daily is as of now().
 - **"0.0 of its usual N".** The lede now uses one decimal, as the title does, so a period with nothing on the shelf all the
   time reads "0.0 of its usual 11".
+
+## Fixes in round 3 (30 Nov): page
+
+The page side of the main session's decisions of 30 Nov (D1 to D8) and the page findings of recheck 2. Only
+`index.html` changed. The SQL agent's section covers ops, gaps and the store descriptions.
+
+- **Files.** `index.html` is made by `../fix-work/fix3-page/patch_page.py` from `pre-fix3/index.html` (the round 2 page,
+  md5 142f09c3), 59 exact edits, each matching once. Work, variants and renders are in `../fix-work/fix3-page/`.
+  The page is md5 2630194c (was 142f09c3). `fix3-page/index.json` is the store copy of the new page (`{"text": …}`, as `update_store.py` writes it); `store/` was
+  not touched.
+- **New fields (D6).** The page reads `gaps.run_at`, `gaps.due_at` and `gaps.counted_from_time_known` when a row has
+  them, and `ops.run_at` when the gaps rows have no `run_at`. Without them (older rows) it works as before: the page's
+  clock and the due moment worked out from the rows. `ops.now_due_at` and `ops.now_counted_from_time_known` are not
+  shown: the page draws the open stretch from its gaps row, as before.
+
+| # | Problem | What changed |
+|---|---|---|
+| a | The period before had trading days but no sales: the bridge drew 0s and the title said "mostly from lower expenses (+₱0)"; the lede said "nothing earlier to compare" while the period line said "compared with October" | One test, `cmpOf`, for the lede, the period line, the tiles and the profit section: no trading days before (the shop's first period), trading days but nothing sold (`prev_pcs` 0 or `bridge_volume` null), sales but no profit before (`profit_change_pct` null), or a change. Nothing sold: the bridge is hidden; the title reads "Net profit was ₱300 on ₱600 of sales: 50.0% of each peso was left after the cost of the stock. Nothing sold in October, so there is no profit to compare with."; the lede "Net profit was ₱300 over 30 days of trading; nothing sold in October to compare it with."; the period line "· nothing sold in October (1 Oct to 31 Oct, 7 days of trading)"; the money tiles "Nothing sold in October". A loss before: the lede reads "Net profit was ₱8,851, or ₱295 a day, against -₱100 a day in October." and the profit tile "Against -₱100 a day in October" (before, the lede said there was nothing earlier to compare with) |
+| b | "Never empty" keyed on pesos: a one-minute stretch listed while the tiles said never empty; profit a piece below 0 gave "about -₱1,598" | One test, `emptyLevel`, for the tiles, the facts, the shelf title, the lede, the opportunity box, the next moves and the list: a gaps row that rounds to 0 days and ₱0 is left out; "none" when no row shows and the reasons' days add up to 0; "about an hour or less" under 0.05 day; else the days. Profit a piece 0 or less (`atCost`): lost profit shows ₱0 ("pieces sold at or below cost"), the lede says "The shelf had nothing to sell for 6.9 days, but pieces sold at or below cost, so the empty shelf cost no profit.", the box's peso lines give way to "Pieces sold at or below their landed cost over the last 90 days (-₱350 of profit a piece), so an empty shelf cost no profit.", the stretches give their days only, and no figure below ₱0 is shown as lost |
+| c | End-of-day payment moments shown as times ("paid ahead on Sat 28 Nov 23:59", "comes about Sat 5 Dec 23:59"); overdue, due today and the on-and-off span judged by the page's clock | `counted_from_time_known` false: "paid ahead on Sat 28 Nov (its time isn't recorded)", and the expected arrival as its day only. With `due_at` and `run_at`: overdue when the run is past the due moment (its day, for a day-only order); due today on the due day ("if it comes now" once past it, else "if it comes today"); "due Fri 27 Nov 10:00" when the time is known; the on-and-off span of an open stretch runs to `run_at` |
+| d | "Counted from when the money was there" for a 55-minute gap | Only when `money_enough_at` is at least 0.05 day (72 minutes, the threshold for a reason to be shown) after `latest_on_time`; else the money sentence stays where it was ("The money for it was there from Thu 19 Nov 12:11.") |
+| e | "₱2,070, ₱2,056 of it from ordering late" left ₱14 unexplained | A part too small to name is "the rest": "₱2,070, ₱2,056 of it from ordering late and the rest waiting for money." "All of it" when one part is the only one |
+| f | Definitions | The void/count sentence as the SQL ("…joins the empty spells before and after it into one stretch if the shelf empties again before the next batch; if the shelf stays stocked, the stretch ends there."); rule B per D2 ("When no batch ended it (the shelf is still empty, or a void or a count ended it), it is the batch ordered first among those on the way when the stretch ended, or now while the shelf is still empty. A batch ordered later is never its batch, and with nothing on the way the stretch has no batch."); payment moment step 0 per D1 ("A payment dated the order day and saved with the order (paid in the order form) counts at the order, even if the batch comes that same day."); Waiting for money per D3 ("What the owners or an investor paid towards the batch doesn't come from the fund, so it isn't needed from it."); "3. No order day" and the opportunity line say "the stretch's batch" / "the batch of those days", not "the batch that ended" |
+| g | One-day running period | "Mon 30 Nov 2026 (so far; the week ends Sun 6 Dec) · compared with last week (…)", and the lede has no ", or ₱X a day" when the period has one day |
+| h | Flavour out under an hour showed "—"; tiny samples crowned | "under an hour out" in the "A day" column (muted, one line), no bar, and a hint line under the table. Titles (D8): a leader only among flavours and lines with at least 3 flavour-days on the shelf (`RANK_MIN`); else "No flavour was on the shelf for 3 days or more in this period, too few to rank them." Live now: "BLXCK Signature 88000 earned ₱385 a day for each flavour on the shelf, against ₱101 for Black TEO…" (Device, 1.4 flavour-days, is no longer named) |
+| i | Dark-mode chart colours | The real runtime palette, read from the Data type's own files (`artifact-type/app.js`, `app.css`, via the Artifact tool on the scorecard): `dash.colors` is `var(--cds-chart-categorical-1…8)`; light 1 blue #2a78d6, 2 orange #eb6834, 3 aqua #1baf7a, 4 yellow #eda100; dark #3987e5, #d95926, #199e70, #c98500. The pieces bars (colour 1, blue) and shelf bars (colour 2, orange) were already different hues there (the harness stand-in had three blues); the shelf bars and their swatch lose the 0.55 opacity, so the orange is full in both themes. `seriesColor(i)` goes past the end of `dash.colors` with the next chart token, so 4 (or more) lines get distinct colours |
+| + | Negative amounts read "₱−700", "−175.0%" | Numbers use a plain minus (`d3.formatLocale` with `minus: '-'`), and the peso sign is inside the drawn amount where it can be below 0 (gross profit, profit a day, cash, spare cash): "-₱700" |
+
+- **D7** (undo / date edits): no page change; recorded for the planning-engine design by the main session.
+
+- **Tests** (`../fix-work/fix3-page/`).
+  - `build_v.py` makes 129 variants: the 78 of round 2 (`fix2r2/variants`: `rr_`, `f2_`, `syn3_`), the 29 of recheck 2
+    (`recheck2-page/v3`, as `rc2_`), all old rows without the new fields, and 22 new `fx3_` rows. The new rows add the D6
+    fields by hand to existing rows (live month 0 and quarter 0, the one-day week, paid ahead by an end-of-day payment and
+    by a timed one, due today, run_at against a page clock a day out, overdue with a known time, not yet due, on and off
+    while open, a 55-minute money gap, the rest of a projection, nothing sold before (month and an earlier week), a loss
+    before, a one-minute stretch, profit a piece -₱350 closed and open, profit a piece ₱0, a flavour out under an hour,
+    and no item with 3 flavour-days).
+  - `harness/render.js` (recheck 2's renderer with the real palette, the tokens per theme, and the bar and swatch colours
+    reported) at 390 light, 390 dark and 1100 light, in 4 parallel shards (`par_render.py`): 0 console errors, no
+    sideways scroll, nothing outside, cut off or sticking out, no SVG text outside its chart, no dash placeholders, in all
+    129 × 3 views. In every view the shelf and pieces bars and their swatches are two different colours at full opacity,
+    and each product line has its own colour.
+  - `harness/check.py` (round 2's, plus bans for "a day a day", a negative "about -₱", U+2212 and two false positives
+    fixed): 0 problems; 11,600 marked numbers equal their cells. "23:59" shows only in the three old rows without
+    `counted_from_time_known` (the fallback, as before).
+  - `textdiff.py` compares each old variant's page text with round 2's renders: the only changes are the intended ones
+    (definitions; the D8 titles, live now "BLXCK Signature 88000 earned ₱385…"; "under an hour out"; the money gap;
+    "and the rest"; nothing sold before; the one-day week; the one-minute stretch; the synthetic lost-profit-0 row now
+    says the shelf was empty 5.4 days, as its days do).
+  - Texts read for every `fx3_` variant; section shots of the flavour table, the profit section and the opportunity box.
+
+### Left open (after round 3, page)
+
+- `store/index.json` is not updated here: `fix3-page/index.json` is the copy to drop in when the store is published.
+- `ops.now_due_at` and `ops.now_counted_from_time_known` are not shown: the page draws an open stretch from its gaps row.
+- A stretch's days and the period's empty days are rounded on their own: 6.85 days reads "6.8" in the list and the
+  period's 6.852 reads "6.9" (as before).
+- In a one-day period the tiles still give "₱690 a day" beside the total.
+- The line table's colour key still sits above a long one-word line name at 390 px ("TRANSPARENT V2 PODS"), as before.
+- D7 (dates after "Put back on the way" or a date edit) is an app item for the planning engine, not a page change.
+
+## Fixes in round 3 (30 Nov): SQL
+
+The SQL side of the main session's decisions of 30 Nov (D1 to D6; D7 is recorded below, D8 is the page's). Nothing was
+committed, pushed or published. The live query was read-only, inside `begin … rollback`, as the owner. Backups of every
+file touched: `pre-fix3/` (`ops.v4.sql`, `gaps.v1.sql`, `queries.json`, `store/dataset-{ops,gaps}.json`, `filled/`).
+Step log: `FIX3-SQL-PROGRESS.md`. Work files: `../fix-work/fix3/`.
+
+### SQL (ops.v4.sql and gaps.v1.sql; every CTE both files have is the same text)
+
+`../fix-work/fix3/apply_fix3.py` makes both files from the pre-fix3 copies (each edit matches once). md5: ops.v4
+`d3caa501`, gaps.v1 `a2f0724b`.
+
+| # | Decision | Where |
+|---|---|---|
+| D1 | Payment step 0, before steps 1 to 4: dated the batch's order day and entered with the order (`y.created_at = b.created_at`, as `order_batch` saves both in one transaction) counts at the order moment O, even when the batch arrives that day | New CTE `pm`: each payment entered by now with its step (0 to 4), its moment and `known`. `pe` = `pm` where the moment is by now |
+| D2 | The group's batch: the batch whose restock is at the group's end (`br.at = g_e`); else the earliest by order moment of the batches on the way at the group's end (`o_at <= g_e`, not arrived by then; an open group ends at now); else none | `gr1`. It replaces "the first batch restock after the group's end once one has come" for void- or count-ended groups |
+| D3 | Company due = full cost − every owner or investment payment entered by now, whatever its moment | `bt.company_due` sums `pm` (entered), not `pe` (paid by now). `pe` still drives the fund, paid ahead and `ow` |
+| D4 | Profit a piece = Finance's gross profit ÷ the pieces of the same business days (completed, or voided after now; `business_date` from greatest(e − 89, first_day) to e) | `gpp`. Header comment: rule C now reads "days exact at any moment; pesos exact at the real now and consistent in a replay (they include the whole business day's sales)" |
+| D5 | On the way, the order lines a batch has now, for a batch entered by now (`b.created_at <= now()`), not lines filtered by their own entry time | `bo` (undo_batch_arrival re-enters the lines with the restock time) |
+| D6 | `ops.run_at`, `gaps.run_at` (now(), `YYYY-MM-DD"T"HH24:MI` Manila); `gaps.due_at`, `ops.now_due_at` (O_eff + L, not capped); `gaps.counted_from_time_known`, `ops.now_counted_from_time_known` | `mx.due_at`; `bt.ahead_known` = the `known` flag of the first payment ahead (true when it counts from its entry or the arrival; false at the end of its day, or at noon of an order day); null without `counted_from` |
+
+- `due_at` is null exactly when O_eff is: no batch, or a batch with no order day and no payment ahead. A batch with no order
+  day that was paid ahead gets O_eff = the first payment ahead (as before), so it has a `due_at` too, the same moment the
+  expected arrival is built from (`expected_arrival` = the later of `due_at` and now). The decision's "null without a
+  batch or order day" reads this way so the page never has an expected arrival without its due moment.
+- `counted_from_time_known` "from O under the noon rule" can't happen: `counted_from` is set only when the first payment
+  ahead is later than O, so it never comes from O. The `known` flag handles it anyway (steps 0 and 2 carry O's flag).
+- The joining rule in the comments and descriptions was checked against `eg`: two empty stretches are one group unless a
+  batch restock falls between the end of one and the start of the next. So a void or a count that puts a piece back joins
+  the spells before and after it only if the shelf empties again before the next batch restock; if the batch comes first,
+  the stretch ends at the void or count.
+
+### Tests (local `esc_audit`)
+
+| Check | Result |
+|---|---|
+| `../fix-work/fix3/harness_v4d.py` (39: harness_v4c's 31, RB-1..3, D1-SD, D3-a, D3-b, D5-a, D5-b) | new SQL 39 of 39 (`hv4d_run2.txt`); the previous SQL 34 of 39, judged on the fields it has: fails RB-2, RB-3, D1-SD, D3-a, D5-b |
+| `harness_v4.py` (18 cases) | 18 of 18, output byte for byte the earlier rounds' (md5 47630875) |
+| `../fix-work/fix3/replay_fix3.py` (rawE, 35 runs at 24 moments) | 105 checks, 0 failing: days equal on all rows and on the as-of copy in all 35; oracle == SQL on every field on both copies |
+
+- No expectation of the 31 earlier cases changed: none of them has a payment entered with its order and dated an arrival
+  day that is also the order day, a void- or count-ended group, an owner payment that counts after the run, or an undo.
+  The oracle's profit a piece now divides by the business-day pieces (D4); in every case these equal the clock pieces.
+- Every case also checks the D6 fields: `run_at` = the run's moment in ops and in every gaps row;
+  `counted_from_time_known` null exactly when `counted_from` is; `expected_arrival` = the later of `run_at` and `due_at`;
+  the ops `now_` copies equal the open row; hand values of `due_at` and `counted_from_time_known` for E1, E3, E10, N4, P-a′,
+  P-b, P-c, the 9 earlier RPC flows and all the new cases (true for E10: paid ahead, entered on its day; false for E3,
+  P-b, AF-4b and AF-4c: end of the day).
+- Oracle: `../fix-work/fix3/oracle5.py` and `fields5.py` (oracle3 and fields3 with D1 to D6, written from the decisions).
+
+| Case | What | New SQL (= oracle = hand) | Previous SQL |
+|---|---|---|---|
+| RB-1 | Count-ended group (11 → 12 Dec); Batch 2, ordered 6 Dec, on the way, arrives 15 Dec | Batch 2, late 1.0, 2.0 days late, due 13 Dec 00:00 | the same |
+| RB-2 | Count-ended; nothing on the way; Batch 2 ordered 13 Dec, after the group | No batch, late 1.0, no days late | FAIL: Batch 2, 9.0 days late |
+| RB-3 | Count-ended; Batch 2 (ordered 6 Dec) and Batch 3 (9 Dec) on the way; Batch 3 comes first | Batch 2, 2.0 days late | FAIL: Batch 3, 5 days late |
+| D1-SD | `order_batch` today with a payment at order, then `arrive_batch` the same day (recheck2 F-D) | Step 0: paid ahead at the order; money 5.0, late 2.87, 9.9 days late, money enough 20 Nov 10:00, due 7 Dec 06:54 | FAIL: paid on pick-up, all 7.87 days ordered late, 14.9 days late |
+| D3-a | On the way; the owners' P10,000 (entered with the order) re-dated to today by `update_batch_payment` (counts at the end of today) | Company due 0: late 5.96, supplier 1.95, 6.0 days late, due 28 Nov 09:00 | FAIL: money 5.96 (the owners' money tested against the fund) |
+| D3-b | `order_batch` dated 21 Nov entered today, Arrived, then an investment payment dated the order day | Late 6.08, supplier 1.79, 6.1 days late, due 28 Nov 12:00 | the same (step 2 counts it at O, before now) |
+| D5-a | Arrived, then "Put back on the way"; read now | Money 5.96, supplier 1.95 (P10,000 due on pick-up, fund P9,000) | the same |
+| D5-b | The same rows replayed at 29 Nov 12:00, before the lines' new entry time | Money 5.96, supplier 1.13 | FAIL: cost = fees only, late 5.96 |
+
+- **Replay (pesos).** 26 of the 35 runs are byte for byte equal on all rows and on the as-of copy, pesos included. The 9
+  with sales later the same business day still differ on pesos only: profit a piece on all rows takes the whole business
+  day (both sides now), the as-of copy only the sales up to the moment. The gap is now small: 29 Nov 08:00 quarter
+  ₱159.61 against ₱159.45 (it was ₱215.5 against ₱159 before D4); 10 Nov 02:00 ₱155.16 against ₱152.03; 29 Nov 12:10
+  ₱159.61 against ₱159.70. So the pesos are consistent in a replay, as D4 says, but equal to the as-of copy only when
+  nothing was sold later that day.
+- **Voided after now.** Between a sale and its void (sale 22 Nov 07:54, voided 25 Nov 07:05; replays 23 Nov 20:00 and 24
+  Nov 12:00) the pieces keep the sale (D4: voided after now) but Finance's gross profit leaves it out, because
+  `finance_report` reads today's status: ₱156.50 on all rows against ₱153.56 on the as-of copy (₱159.19 if the pieces
+  also left it out). Days are equal.
+
+### Live (read-only, as the owner)
+
+- One statement (`../fix-work/fix3/mkcall_fix3.py` → `live/call.sql`, 42 KB) at **real now, 30 Nov 08:24:29.326584
+  Manila** (4.2 s): the new ops.v4 and gaps.v1 in one `with` (ops' CTEs plus gaps' three; each output checked locally to
+  equal its template run alone) and the published ops.v3, for month 0, week 0, quarter 0 and month 1; data checksums;
+  the rows entered after recheck2's rawE; each supplier payment's step; the sales whose business day isn't their clock day.
+- Data: 118 movements, 67 sales (one new since rawE: 08:14:05, 4 pieces, on credit), 3 supplier payments, nothing after
+  now. Every sale's business day is its Manila clock day. Batches 1, 2 and 3: each payment is dated its arrival day (step
+  1, at the arrival). Their `created_at` equals the batch's, but none is dated its order day, so step 0 never applies.
+- **v3 regression:** ops.v3's 34 fields equal ops.v4's in all four periods, none missing.
+- **Previous SQL:** compared locally on the same rows at the same moment (rawF = rawE + the live delta; the checksums equal
+  live), which keeps the live statement to one copy of each template. The local md5 of the new ops and gaps json equals
+  live in all four periods, so the rows and the SQL are the same; on those rows the previous ops.v4 and gaps.v1 equal the
+  new ones on every field they have, in all four periods. The oracle equals the SQL in all four.
+- **Timings:** ops and gaps together 269 ms (month 0), 236 (week 0), 255 (quarter 0), 229 (month 1); ops.v3 766 to 811 ms.
+- **D4 live:** 87 pieces by business day = 87 by the clock (the 90 days to 30 Nov), profit a piece ₱159.354: no change.
+
+**Month 0 at real now (30 Nov 08:24:29 Manila):** empty 5.4 days: ordered late 2.03 days ₱984, supplier 0.28 ₱137, no
+order day 3.06 ₱1,483, waiting for money 0. Profit lost about ₱2,604, up to ₱14,920; ordering on time would have saved
+₱984, up to ₱2,467; ₱485 a day (3.0 pieces a day × ₱159); ordering at sell-out ₱3,394; usual delivery 7.0 days, not a
+guess; the shelf is not empty now. Stretches: 6 Nov 18:31 to 9 Nov 19:55, Batch 2, no order day, `due_at` null; 26 Nov
+11:16 to 28 Nov 18:45, Batch 3, `due_at` 2026-11-28T12:00, `counted_from` and `counted_from_time_known` null; `run_at`
+2026-11-30T08:24. The days are round 2's; the pesos rose with the pace after the 08:14 sale.
+
+### Store and copies
+
+- `../fix-work/fix3/update_store_fix3.py` (idempotent, from `pre-fix3/`): `queries.json` ops and gaps = the files (the
+  other five unchanged, the same JSON style); `store/dataset-ops.json` and `dataset-gaps.json`: the new query and new
+  descriptions (D1 to D6 in plain words; days late from the latest on-time moment, or from when the money was enough if
+  later, to the order, or to the payment for an order paid ahead after it was placed; the usual delivery without today's
+  value or a changelog; the joining rule; edits and removals not kept). `store/index.json` and `index.html` are the page
+  agent's and were not touched.
+- The 8 filled-in copies `ops.v4.*.sql` and `gaps.v1.*.sql` are regenerated.
+- 29 stale copies moved to `pre-fix3/stale/`: the 26 Nov `daily.*`, `owed.*`, `money.*`, `ops.{full,month0,quarter1,week0}`,
+  `*_tail.sql`, `period.sql`, `shelf.sql`, `run-*.sql` (each differs from every queries.json entry), the 27 Nov
+  `ops.v3.month1/quarter0.sql`, and fix 1's `ops.v4.pre-fix.sql` and `gaps.v1.pre-fix.sql`. Kept: `ops.v3.sql` (the
+  published v3, the regression reference), `flavours.*.sql` and `lines.month0.sql` (they equal queries.json).
+
+### D7 (recorded, not built)
+
+Undo and date edits change no rule: the scorecard follows the records. Recheck2 flows F-K and F-Q (and F-G3): after "Put
+back on the way" and Arrived again later, or after the received or order day is edited, a pick-up or at-order payment
+keeps the old day, so it reads as paid ahead. App item for the planning-engine design: when Arrived is tapped again after
+"Put back on the way", or the received or order day is edited, offer to move company payments dated the old day to the
+new day. SOP line: "If you paid on pick-up, check the payment's day after you change the batch's dates."
+
+### Left open (after round 3, SQL)
+
+- **Replay pesos** equal the as-of copy only when nothing was sold later that business day (above). Exact replay pesos
+  still need `finance_report` with an as-of argument (the app RPC item).
+- **Voided after now** in D4's pieces against Finance's current status (above): a replay between a sale and its void
+  divides a gross profit without the sale by pieces with it. Counting only completed sales would match Finance there;
+  at the real now both are the same.
+- `due_at` for a batch with no order day but paid ahead is set (from the payment), as described above.
+
+## Round 3 integration (30 Nov)
+
+The SQL agent's ops.v4 and gaps.v1 (D1 to D6) and the page agent's page (a to i, D8) were run together, on rows the new SQL
+itself produced. Work files: `../fix-work/fix3-int/`; progress log `FIX3-INT-PROGRESS.md`. Nothing was published,
+committed or pushed. Every database call was read-only, as the owner, inside `begin … rollback`.
+
+### Live (read-only, as the owner)
+
+- **One statement** (`../fix-work/fix3-int/mkcall_int.py` → `live/call_int.sql`, 52 KB): every query of `queries.json`
+  (money, ops, daily, flavours, owed, lines, gaps), each template once, for month 0, week 0, quarter 0 and month 1 (ops and
+  gaps through fix 3's combined form). Per run and dataset it returns the md5 of the json text; month 0's seven texts come
+  back whole; plus the data checksums and the rows entered after rawF. Tested locally first on rawF at 08:24:29: all 28
+  md5s equal the templates run alone.
+- **Real now, 30 Nov 11:15:03.640552 Manila**, 20.7 s in all. Data: 118 movements, 67 sales (the last at 08:14:05), 39
+  sale payments, Batches 1 to 3 and their 3 supplier payments as before, nothing created after now, nothing new since
+  rawF.
+- **Transcription:** the seven month 0 texts were copied into `live/m0_texts.txt`. Each one's md5 equals live (7 of 7).
+- **Local rows:** rawG = rawF plus product names, lines, balances and set-asides (recheck2-page's `ext`), at the live
+  moment. Every template run alone gives the live md5 for all 28 (7 datasets × 4 periods). So the week 0, quarter 0 and
+  month 1 rows used below are the live rows.
+- **Oracle:** `check_oracle_live.py` (fix 3's check at this moment): oracle5 equals the SQL on every ops and gaps field in
+  all four periods. The previous SQL (`pre-fix3/`) equals the new one on its 62 ops fields and every gaps field it has.
+  Profit a piece is ₱159.354 (87 pieces by business day = 87 by the clock).
+- **Buyer names:** a second read-only statement returned only md5s of the 47 names in sales and reservations. `store/`
+  and `index.html` have 0 hits (every hit in `scorecard/` is in `harness/node_modules`). The hash file was deleted after
+  the scan.
+
+**Month 0 at real now (30 Nov 11:15:03 Manila; 1 to 30 Nov, 30 days):**
+
+- Net sales ₱21,400, 63 pieces; net profit ₱9,475, ₱316 a day, 57% less a day than October; gross margin 47.7%. Cash
+  ₱1,750; safe to distribute ₱0 (₱8,000 kept for the next order); ₱9,950 owed by 17 sales, ₱340 of it late (1 sale).
+- Empty 5.4 days: ordered late 2.03 days ₱980, supplier 0.28 ₱136, no order day 3.06 ₱1,477, waiting for money 0.
+- Profit lost about ₱2,593, up to ₱14,745. Ordering on time would have saved ₱980, up to ₱2,457. ₱483 a day (3.0 pieces
+  a day × ₱159). Ordering at sell-out ₱3,380. Usual delivery 7.0 days, not a guess. Full shelf 11; on average 4.5
+  flavours on the shelf (41%, 72% in October). The shelf is not empty now.
+- Stretches: 6 Nov 18:31 to 9 Nov 19:55, Batch 2, no order day, 3.06 days ₱1,477, `due_at` null. 26 Nov 11:16 to 28 Nov
+  18:45, Batch 3, ordered 21 Nov (time not recorded, counted from noon), latest on time 19 Nov 11:16, 2.0 days late, 2.31
+  days ₱1,116 (₱980 late + ₱136 supplier), `due_at` 2026-11-28T12:00, `counted_from` and `counted_from_time_known` null.
+  `run_at` 2026-11-30T11:15.
+- The days are the SQL agent's at 08:24. The pesos fell slightly (₱485 → ₱483 a day) because no sale came between 08:14
+  and 11:15 while the shelf was stocked, so the usual pace dropped.
+
+### Rows and renders
+
+- `harness/rows.json` = the live month 0 answer (md5 90ec5029). The round 2 rows and screenshots are kept in
+  `pre-fix3/harness/`.
+- **Variants** (`../fix-work/fix3-int/build_int_variants.py` → `variants/`, 137): the page agent's 129 as they are, plus
+  8 made by the new SQL: `int_live_m0/w0/q0/m1` (live, above) and the 27 Nov 12:04:45 replay for month 0 and week 0, on
+  all rows (`int_b3way_*`) and on the as-of copy (`int_b3way_asof_*`).
+- `harness/run.js` on the live rows: 0 errors, no sideways scroll, no "—" at 390 light, 390 dark and 1100 light.
+  `text.js` runs. The screenshots were regenerated and looked at in all three views.
+- **All 137 variants × 3 views** (`par_render_int.py`, the page agent's renderer with the real palette and each variant's
+  clock): 0 errors, `scrollWidth` 390 / 1100, nothing outside its box, cut off or sticking out, no SVG text outside, no
+  "—". Every view has 2 distinct bar fills at opacity 1, and the line swatches are distinct. `check.py`: 12,297 marked
+  numbers equal their cells; 0 problems. Notes only: "23:59" in the 3 old rows that lack `counted_from_time_known` (the
+  fallback), and "under an hour out" in `fx3_flav_under_d6` and the two 27 Nov week replays (Black TEO Blue Freeze, out
+  for minutes that week).
+- **Texts read** for the 8 new variants. Live month 0 is as above, with the D8 title "BLXCK Signature 88000 earned ₱366 a
+  day for each flavour on the shelf, against ₱101 for Black TEO" (Device has 1.6 flavour-days). Live week 0 is the
+  one-day week: "Mon 30 Nov 2026 (so far; the week ends Sun 6 Dec)", the lede without ", or ₱X a day", and the D8 plain
+  flavour title. Quarter 0 and month 1 say "nothing earlier to compare it with yet". The 27 Nov replay reads "Empty since
+  Thu 26 Nov 11:16: 1.0 day so far, about ₱366 … If Batch 3 comes about Sat 28 Nov, this empty stretch will have cost
+  about ₱719, all of it from ordering late". That is the day-only due day from `due_at` 28 Nov 12:00 (the noon rule) and
+  `run_at`. At that moment ops and gaps on all rows equal the as-of copy byte for byte. Money and owed do not: owed reads
+  today's ₱9,950 against ₱2,080 on the as-of copy (the known item: owed and money are not as of now()).
+- **Field names:** the page reads 98 snake_case fields. Every one exists in the new SQL's output. It uses `run_at`,
+  `due_at` and `counted_from_time_known`, but not `ops.now_due_at` or `ops.now_counted_from_time_known` (the open stretch
+  is drawn from its gaps row).
+
+### Integration fixes
+
+1. `harness/run.js` and `harness/text.js`: the stand-in palette (three blues on `--c0..2`) is replaced by the dashboard's
+   real chart tokens `--cds-chart-categorical-1..8` per theme, the values in the page agent's renderer. The page and its
+   screenshots now show orange shelf bars against blue pieces bars, and four distinct line colours, as the published
+   runtime does. Old copies are in `pre-fix3/harness/`.
+2. `store/index.json` regenerated from `index.html` (`{"text": page}`, ensure_ascii false; md5 9f5469f0, the same bytes as
+   the page agent's `fix3-page/index.json`).
+
+No page or SQL change was needed: names, formats (`YYYY-MM-DDTHH24:MI` text, booleans, nulls) and the fallbacks for rows
+without the D6 fields matched.
+
+### Store checks
+
+- The 7 `store/dataset-*.json` queries equal `queries.json` (7 of 7). `ops` and `gaps` equal `ops.v4.sql` and
+  `gaps.v1.sql`, and the 12 filled-in copies (`ops.v4.*`, `gaps.v1.*`, `flavours.{month0,week0,quarter1}`, `lines.month0`)
+  equal their templates. `store/index.json` text equals `index.html`.
+- No buyer names (above), emails or keys in `store/` or `index.html`. Each dataset's source args name the project id
+  only.
+
+### Left open (after the integration)
+
+- From the SQL agent: replay pesos are consistent but not equal to an as-of copy when there were later same-day sales
+  (needs `finance_report` with an as-of argument); the "voided after now" clause in D4's pieces; `due_at` set for a batch
+  with no order day that was paid ahead.
+- From the page agent: "₱X a day" tiles in a one-day period; the double rounding (a stretch 6.8, the period 6.9); the
+  line-table colour key above "TRANSPARENT V2 PODS" at 390 px; "Order before the shelf runs out" now shows for any
+  empty time.
+- Money, owed and daily are not as of now(), so a replay shows today's balances (above).
+- D7 is recorded above for the planning-engine design, not built.
+- The repo copy `analysis/scorecard` is not synced; the main session publishes, commits and pushes.
+
+## Fix 3, round 2 (30 Nov): the round 3 recheck's items
+
+The recheck's eleven items, none a rule change. Work files: `../fix-work/fix3r2/`; progress log `FIX3-R2-PROGRESS.md`;
+backups of everything changed in `pre-fix3r2/`. Nothing was published, committed or pushed. The one database call was
+read-only, as the owner, inside `begin … rollback`.
+
+### SQL
+
+| Item | Change |
+|---|---|
+| Lines rate on a few minutes of shelf time | `lines` final select: `net_per_flavour_day` and `pcs_per_flavour_day` only `when shelf_days > 0.04` (about an hour), as `flavours` does; null below. Dataset description says so. (`apply_lines.py`) |
+| A stretch ended by a count or void | New `gaps.ended_by`: `'batch'` (a restock of its batch at its end, the D2 case that keeps that batch), else the first movement that put a piece back at its end, by id: `'count'`, `'void'` or `'other'`; null while open. Field placed after `is_open`; description updated; the 4 filled copies refilled. (`apply_endedby.py`) |
+
+`ops.v4.sql` is unchanged. Real-now values are unchanged except the new field (below).
+
+**Tests.** `oracle5` (and `fields5`'s rows) give `ended_by` too, so every oracle comparison checks it. `harness_v4d.py`:
+`ended_by` checked on every case (null exactly while open, one of the four words), hand values for RB-1..3 (`count`), E12
+and E5 (`batch`), E1 (null); new case **EB-V** (as RB-1 with a voided sale instead of the count: `void`, Batch 2); new
+case **D3-c** (an investment payment entered with the order, re-dated to today with `update_batch_payment`, batch on the
+way: step 4, counted at the end of today, after the run). A payment dated after the day it is entered can't be added
+(`batch_pay` refuses a day after today), so a re-date is the app's only path to a payment entered by the run but counted
+after it. **D3-b checks the investment path only**: a step-2 payment counts at the order moment, which is before the run
+once it is entered, so the previous SQL passes it too; D3-a (owner) and D3-c (investment) are the cases that tell D3 from
+the old rule. Results:
+
+- `harness_v4d.py`: new SQL **41 of 41**; previous SQL (pre-fix3) 35 of 41 (fails RB-2, RB-3, D1-SD, D3-a, D3-c, D5-b; EB-V
+  passes, as the old rule also took Batch 2 there). Output `fix3r2/hv4d_full2.txt`.
+- `harness_v4.py`: 18 of 18, output byte-identical to round 3 (md5 911087a1).
+- Replay (`fix3r2/replay_fix3r2.py` = `replay_fix3.py` with `ended_by` in the compared gaps fields): 105 checks, 0 failing;
+  the same 9 peso-only runs as round 3 (later sales the same business day, the known D4 point).
+
+**Live (read-only, as the owner).** One statement (`fix3r2/live/call_r2.sql`: the integration's `mkcall_int.py` on the
+round 2 SQL; every dataset of `queries.json` for month 0, week 0, quarter 0 and month 1, md5s, month 0 texts, checksums,
+the delta pull). Tested locally first on rawG at 11:15:03 (28 md5 = the templates; 26 of 28 equal the integration's live
+answer, the other two are m0/q0 gaps, which have the new field). Sent at **real now 30 Nov 14:49:35.350416 Manila**,
+20.8 s. Nothing new since rawF (118 movements, 67 sales, the last at 08:14:05; after now 0). rawG at that moment gives
+the live md5 for **all 28**; the round 3 SQL on the same rows equals the round 2 rows on all 28 (gaps without
+`ended_by`; no line had under an hour of shelf time); `oracle5` equals ops and gaps in all four periods; profit a piece
+₱159.354 (87 = 87 pieces). Month 0 at 14:49: net ₱21,400, profit ₱9,475; empty 5.4 days: late 2.03 ₱975, supplier
+0.28 ₱135, no order day 3.06 ₱1,469; lost about ₱2,580, up to ₱14,529; ordering on time ₱975 to ₱2,444; ₱480 a day;
+both stretches `ended_by` `batch`; lines Device ₱2,241, BLXCK Signature 88000 ₱338 (17.1 flavour-days), TRANSPARENT ₱128,
+Black TEO ₱101. The pesos moved a little since 11:15 because no sale came while the shelf was stocked (the usual pace
+fell). `harness/rows.json` = this month 0 answer (md5 bc6b8f55).
+
+### Page (`fix3r2/patch_page_r2.py`, 40 edits; `index.html` md5 ff99977e, `store/index.json` be03b46d)
+
+| Item | Change |
+|---|---|
+| Lines table | A line with no rate and under 0.05 day out shows "under an hour out" across the two rate columns (muted), and the hint line (now "the flavour, or every flavour of the line together") shows. The 390 px table fits its card (r3_count_onoff, light and dark). D8 already keeps such lines out of the title. |
+| No sales this period | One test, `noSales` (pieces 0 or net 0). Gross margin tile: "No sales yet" ("No sales" for a past period), in body type, and its "after the cost of stock" line hidden. Price a piece: the value hidden, the small line "No sales yet; ₱342 before". Customers note: "No sales this period yet." The lede: "Nothing sold yet this week[, so net profit is -₱740 after expenses]." plus "Last week net profit was ₱446 a day." (or "Nothing sold last week either."). Profit title, when there is no change to explain (first period, or nothing sold before): "With nothing sold yet, net profit is ₱0[: the week's expenses]." With sales before, the bridge title stays ("Net profit fell ₱446 against last week's pace, mostly from selling fewer pieces a day"). |
+| Collect the late money | Uses `late_total`. `owed.late_sales` already counts both late buckets in the SQL (`age > late_after`), so the count was right; the recheck's `hand_vlate_only_m0` had `late_sales` 0 by hand, which the SQL can't give with ₱340 very late (set to 1 in round 2's copy). r3_owedlate now reads "₱1,360 is owed by 3 sales older than 26 days", matching the tile. |
+| One-day period tiles | With `money.days` 1 and the period holding today, the three "a day" lines read "Today so far"; a past one-day period shows none. The tree's pieces line drops "a day now" then. |
+| Cash title | Names every flow that moved, in whole pesos, so they add up to the end: "Cash went from ₱2,240 to ₱1,750: ₱16,890 came in; ₱12,408 went to stock, ₱740 to expenses and ₱4,232 to payouts." Owners' money: "₱5,000 was put in by the owners"; other changes signed; nothing moved: "Cash stayed at ₱6,170: no cash came in or went out yet." Chart note now explains Owners in and Expenses. |
+| Stretch ended by a count or void | With `ended_by` count / void / other: "A count put stock back then; Batch 3 hadn't come yet." ("A voided sale put stock back then", "Stock not from a batch came back then"; no batch: just the first part). Rows without the field say nothing. |
+| Wording | "17 sales not paid yet"; "83% of this period's sales were sold on credit (rung up as Not paid yet)." (credit_pct is the share rung up as Not paid yet, paid since or not); "₱340 owed more than 11 days"; "31 points" ("1 point"); the line title "sold ₱366 a day for each flavour on the shelf … the faster line sells more from the same shelf space"; the "Why the shelf was empty" heading is hidden when no stretch shows (the line above already says the shelf was never empty). |
+| Stock title | "Sales follow the shelf: this period, 5.1 pieces a day with a full shelf, 1.0 with a thin one." |
+| Untimed payment ahead | days_late under 0.05 with the money there after the latest on-time moment: ", so it went in about an hour or less after the money was there". A supplier part whose clock starts at an end-of-day payment: "…on the usual 7-day delivery, counting its payment from the end of Sat 28 Nov, but it hadn't come yet." |
+| Small text | One period-line form: "(so far; the month ends Thu 31 Dec)" for every running period. Shelf empty all period: "The shelf was empty all month so far." (lede) and "The shelf was empty all month so far: 5.4 days with nothing to sell." (stock title); the lede's empty-shelf sentence then doesn't repeat it. Line colours: by name (the lines of both tables in name order), not by the ranking, so a line keeps its colour whenever the period has the same lines; the flavour legend lists only the lines in its table. |
+
+### Variants and renders
+
+- `fix3r2/r3p_build_r2.py` (recheck 3's flows on the round 2 SQL, DB `esc_r3p2`) rebuilt the 30 r3_ variants (forms at the
+  real clock, 13:52) and added **r3_void_closed** (the sale that emptied the shelf on 26 Nov voided today, Batch 3 on the
+  way: `ended_by` void). `assemble_variants.py` added the integration's 137 and `hand_vlate_only_m0`; int_live_* replaced
+  by the 14:49 live rows: **168 variants**.
+- All 168 × 390 light, 390 dark, 1100 light (`fix3r2/par_render.py`): 0 errors, `scrollWidth` 390 / 1100, nothing outside,
+  cut or sticking out, no SVG text outside, no "—". `check.py` (round 2 copy: the "nothing to sell for 0" ban no longer
+  matches "0.6 days", which gave 4 false hits): 14,830 marked numbers equal their cells, 0 problems; notes only "under an
+  hour out" (9) and "23:59" (3 old rows without `counted_from_time_known`).
+- Text regression against the round 3 page (`fix3r2/textdiff_r2.py`, `textdiff_r2.txt`): only the changes above, plus
+  numbers in the rebuilt r3_ and int_live variants. Texts read for the recheck's failing cases (r3_known_7dec_w0/m0,
+  r3_known_8dec_m0, r3_ahead_eod_6dec_m0, r3_count_closed/onoff/void_closed, r3_tiny_now_w0, int_live_w0/m0/m1,
+  hand_vlate_only_m0, r3_owedlate_25dec_m0, r3_oneflav_m0, r3_gpneg_w0, r3_gpzero_w0, r3_prevnosales_2dec_w0).
+- `harness/run.js` on the live rows: 0 errors, no sideways scroll, no "—" in 3 views; screenshots regenerated
+  (`harness/shot-*.png`); element shots in `../fix-work/fix3r2/el/`.
+
+### Store checks
+
+The 7 `store/dataset-*.json` queries equal `queries.json`; `ops` and `gaps` equal `ops.v4.sql` and `gaps.v1.sql`; the 12
+filled copies equal their templates; `store/index.json` text equals `index.html`. No query reads customer names.
+
+### Left open (after round 2)
+
+- Unchanged from round 3: replay pesos are consistent but not equal to an as-of copy when there were later same-day
+  sales; the "voided after now" clause in D4's pieces; `due_at` for a batch with no order day paid ahead; money, owed and
+  daily are not as of now(); D7 (recorded, not built).
+- Line colours are fixed by name among the period's lines: a period with fewer lines (month 1 has one) can still give a
+  line another colour. A truly fixed colour per line needs every line listed whatever the period (a lines query change).
+- The recheck's earlier page notes stay: the double rounding (a stretch 6.8, the period 6.9); the line-table colour key
+  above "TRANSPARENT V2 PODS" at 390 px; "Order before the shelf runs out" for any empty time. "This period it averaged
+  19.0" in a one-day period's next move is left as it is.
+- The repo copy `analysis/scorecard` is not synced; the main session publishes, commits and pushes.

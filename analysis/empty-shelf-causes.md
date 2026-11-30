@@ -83,8 +83,15 @@ ordered late 1.03 days (₱366), not 1.0 day (₱352); waiting for money ₱0, n
     held ₱7,214 after the payout, and ₱7,554 from 26 Nov 11:16:44.
 11. **"Still empty" and "empty now"** (bottom line, §3.2, §8, the final rules' example). The shelf has had stock again
     since 28 Nov 18:45. §10's first step, tapping Arrived on Batch 3, is done.
-12. **The Batch 4 odds** (98.4% short when paying at order, 7.2% on pick-up) were worked out on the old records. They
-    were not re-run for this note.
+12. **The Batch 4 odds** (98.4% short when paying at order, 7.2% on pick-up, 0.1% had the payout been held) were
+    worked out on the old records. *Re-run 30 Nov at 08:24 on the current records* (`analysis/batch4-odds.md`):
+    - paying at order is no longer a chance: the fund holds ₱1,750 against ₱5,664, so it is ₱3,914 short today;
+    - on pick-up, about 7 Dec, the fund is short in 26.5% of trials, about 1 in 4 (median top-up ₱960);
+    - had the payout been held, the fund would hold ₱5,982 and pay the order today: 0%.
+
+    Pick-up got worse because Batch 3 sold 27 of its 40 pieces in 1.6 days, 93% on credit. So the reorder point came
+    on 29 Nov 09:50, before the money for those sales comes in. By 7 Dec, ₱4,062 must come in: 41% of the ₱9,950
+    buyers owe.
 
 **The bottom line still holds: two named numbers.** Show about (₱2,411) as the profit lost to empty shelves. Show about
 (₱911), 2.0 days, as what ordering on time would have saved, up to (₱2,284) with the hours that have no order day. The
@@ -125,7 +132,7 @@ to (₱8,275) if thin shelves lose sales too". The rules are in
 | # | Correction | Why |
 |---|---|---|
 | 1 | **Pick-up terms** (§4, and recommendation 5 in §7). On pick-up terms a 13–14 Nov order was affordable only with about a 7-day delivery. On the plan's own 5 days, the fund was about ₱1,300 to ₱2,700 short on 17–18 Nov. Pick-up terms alone would not have rescued the plan's date. | The old claim used the app's 7-day guess. The plan itself said a 12–14 Nov order "arrives 17–19 Nov". |
-| 2 | **Batch 4's chance of being short** (§7 #5), at the adopted ₱5,664: 98.4% when paying at order, 7.2% on pick-up. | The old "100% to 17%" was quoted at the rejected ₱6,224. |
+| 2 | **Batch 4's chance of being short** (§7 #5), at the adopted ₱5,664: 98.4% when paying at order, 7.2% on pick-up. *Re-run 30 Nov on the current records: ₱3,914 short today when paying at order (a fact, not a chance), 26.5% on pick-up* (`analysis/batch4-odds.md`). | The old "100% to 17%" was quoted at the rejected ₱6,224. |
 | 3 | **Had Batch 2 been paid at order**, the fund held ₱2,240 to ₱3,840 five to seven days before its arrival, not ₱1,600 to ₱3,840. §3.1 already says this; the slip was only in this analysis's structured summary. | ₱1,600 was the fund on 30 Oct, ten days before the arrival. |
 | 4 | **"The supplier isn't late"** (bottom line, §3.2) now says "on the 7-day starting guess". | No delivery has been measured yet. On the owner's 5 days, a 2 Dec arrival would make (₱708) the supplier's. |
 | 5 | **"6–9 Nov: ₱1,083 either way"** (§7 #5) now says: no order day on the recorded terms, waiting for money if Batch 2 was paid at order. | Neither reading is planning, and "either way" suggested both were. |
@@ -166,7 +173,8 @@ minutes to the second. Amounts are pesos (₱). Lost profit is shown in brackets
 ## Bottom line
 
 *(Updated 27 Nov to the final decision. 29 Nov: the Batch 3 parts below use its placeholder dates; see
-[Batch 3's real dates](#batch-3s-real-dates-29-nov). The two numbers stand.)*
+[Batch 3's real dates](#batch-3s-real-dates-29-nov). The two numbers stand. 30 Nov: the Batch 4 odds are re-run on the
+current records.)*
 
 **Yes for judging the ordering, no for the shop's cost.** Show two numbers side by side.
 
@@ -192,9 +200,14 @@ minutes to the second. Amounts are pesos (₱). Lost profit is shown in brackets
   - The supplier isn't late on the 7-day starting guess. On your own 5 days, a 2 Dec arrival would make 2 of those
     days, (₱708), the supplier's.
 - **Why the shop's cost counts every cause.** The total is the price of being out of stock, and the next gap may not
-  be planning. The 25 Nov payout emptied the fund. At the adopted ₱5,664, the fund is short of Batch 4's money in
-  98.4% of the math check's trials when paying at order, against 0.1% had the payout been held (7.2% on pick-up
-  terms). A planning-only number would show that gap as ₱0. Keep the next order's money before any payout (§7 #4).
+  be planning. The 25 Nov payout emptied the fund.
+  - *Re-run 30 Nov 08:24 on the current records* (`analysis/batch4-odds.md`). Paying Batch 4's adopted ₱5,664 at
+    order is ₱3,914 short today: the fund holds ₱1,750. Had the payout been held, it would hold ₱5,982 and pay it
+    today.
+  - On pick-up terms the fund is short in about 1 in 4 trials (26.5%), and collections decide it.
+  - *Was:* 98.4% when paying at order, 0.1% had the payout been held, 7.2% on pick-up.
+
+  A planning-only number would show that gap as ₱0. Keep the next order's money before any payout (§7 #4).
 
 **Decisions needed:**
 
@@ -501,8 +514,8 @@ Ranked by peso impact × feasibility.
 | 1 | **Keep the total as the headline, and add the five-part split** to the scorecard: KPI line, opportunity-cost box, definitions. *(Superseded 27 Nov: two numbers and one line per empty stretch instead, in [Final rules for the scorecard](#final-rules-for-the-scorecard).)* | It names the current gap's (₱2,056) as the plan's and the (₱1,083) as unknown, at no data cost | Engineering | Before the next scorecard publish | Add the tested SQL (§8) to `ops.v3.sql` | Parts add up to "at least" exactly; share with a known cause |
 | 2 | **Judge the reorder plan, and whoever orders, on "Ordered late"**, as a range (at most = + Not recorded), at the monthly review | The lever behind it, ordering by the reorder point, is worth +₱3.7k to ₱4.0k a month of gross profit in the base case. It could be as low as about ₱1.1k if thin shelves lose nothing (stock branch; math check) | Owner | Monthly, from the December review | Read the plan line on the scorecard | Ordered-late days a month (target 0) |
 | 3 | **Record an order day for every batch.** Fill in Batches 1 and 2 if you remember them; Receive batch should ask "When did you order it?" | Turns (₱1,083), 75% of this month's empty-shelf cost, into a known cause. It also gives the first two delivery times: each day of error in delivery time is about ₱354 a cycle | Owner or manager; engineering for Receive batch | Now (batch page, Edit); Receive batch with the planning engine | Enter Batch 2's order day | Share with a known cause 90% or more; every order has both dates |
-| 4 | **Show "Waiting for money" next to the payout**, with the next order's money check | Batch 4 at ₱5,664: the fund is short in 98% of trials, with (₱953 to ₱1,551) of profit at risk (math check). The 25 Nov payout is why | Owner decides; engineering shows it | Before the next payout | Keep the next order's money before paying out (cash branch) | Waiting-for-money days per order (target 0) |
-| 5 | **Record each order's payment terms, and ask the supplier for payment on pick-up** | The terms decide whether a gap is money or planning. 6–9 Nov (₱1,083) is no order day on the recorded terms, and waiting for money if Batch 2 was paid at order; neither is planning. Pick-up terms alone would not have saved the plan's 12–14 Nov date: on its own 5-day delivery the fund was about ₱1,300 to ₱2,700 short on 17–18 Nov (§4). At the adopted ₱5,664, they cut Batch 4's chance of being short from 98.4% to 7.2% (math check) *(corrected 27 Nov)* | Owner (supplier); engineering (field) | With the Batch 4 order | One message to the supplier | Days paid before arrival |
+| 4 | **Show "Waiting for money" next to the payout**, with the next order's money check | Batch 4 at ₱5,664: paying at order is ₱3,914 short today (the fund holds ₱1,750). Waiting for the money puts about (₱2,953 to ₱5,223) of profit at risk. Had the 25 Nov payout been held, the fund would pay it today *(re-run 30 Nov, `batch4-odds.md`; was 98% of trials and (₱953 to ₱1,551))* | Owner decides; engineering shows it | Before the next payout | Keep the next order's money before paying out (cash branch) | Waiting-for-money days per order (target 0) |
+| 5 | **Record each order's payment terms, and ask the supplier for payment on pick-up** | The terms decide whether a gap is money or planning. 6–9 Nov (₱1,083) is no order day on the recorded terms, and waiting for money if Batch 2 was paid at order; neither is planning. Pick-up terms alone would not have saved the plan's 12–14 Nov date: on its own 5-day delivery the fund was about ₱1,300 to ₱2,700 short on 17–18 Nov (§4). At the adopted ₱5,664, they cut Batch 4's chance of being short from certain (₱3,914 short today, paying at order) to 26.5%, and to 0% if buyers pay twice as fast *(re-run 30 Nov, `batch4-odds.md`; was 98.4% to 7.2%, corrected 27 Nov)* | Owner (supplier); engineering (field) | With the Batch 4 order | One message to the supplier | Days paid before arrival |
 | 6 | **Keep a daily copy of the plan's order-by date** and that day's money check | Lets the plan be judged in days late against what it said at the time. No pesos by itself | Engineering | With the planning engine (task 23) | Add the daily snapshot | Days from the plan's date to the real order |
 | 7 | **Dated owner notes** for "by choice" (closed, paused, stopped carrying) and "supplier can't take orders", made at the time | ₱0 today. It keeps chosen gaps and supplier holds out of Ordered late without opening a door to excuses | Engineering | After 1 to 6 | Owner-only record with a date range | Notes made before the gap began |
 
@@ -573,7 +586,9 @@ these change the answer.
   - Enter Batches 1 and 2's order days if known.
   - Add the split to the scorecard.
   - Keep the next order's money before any payout.
-  - Order Batch 4 by the plan's date (about 2 to 7 Dec), on pick-up terms if the supplier agrees.
+  - Order Batch 4 by the plan's date (about 2 to 7 Dec), on pick-up terms if the supplier agrees. *(30 Nov: the
+    reorder point passed on 29 Nov 09:50, with 13 pods left and the devices sold out. Order now, on pick-up terms,
+    and chase the ₱8,590 of credit from 29–30 Nov: `batch4-odds.md`.)*
 - **60 days (to 25 Jan)**
   - At the first monthly review, read Ordered late (target 0 days) and the share with a known cause (90% or more).
   - Payment terms and the daily plan copy are live with the planning engine.
@@ -612,7 +627,9 @@ these change the answer.
   - `stock-and-ordering.md` §4.2 (reorder point 22.6) and §4.3 (sales lost 1.42 to 0.59 a day; +₱3.7k to ₱4.0k);
   - `cash-and-capital.md` §4.4 and its simulator. Its pick-up figure, 17%, was at the rejected ₱6,224; the math check
     re-ran it at ₱5,664: 7.2% on pick-up *(corrected 27 Nov)*;
-  - `math-check.md` §4.1 and §4.3 ii and iii (Batch 4 at ₱5,664: 98%, ₱953 to ₱1,551; as low as ₱1.1k);
+  - `math-check.md` §4.1 and §4.3 ii and iii (Batch 4 at ₱5,664: 98%, ₱953 to ₱1,551; as low as ₱1.1k).
+    *Superseded 30 Nov* by `analysis/batch4-odds.md` and `.py`: the same simulator on the records of 30 Nov 08:24
+    (₱3,914 short today at order, 26.5% on pick-up, 0% had the payout been held);
   - the products branch (₱88 / ₱50).
 - **The math check and the review of this analysis** (27 Nov)
   - `analysis/empty-shelf-causes-check.md` and `.py`: §4.1 (pick-up terms on the plan's 5 days), §4.2 (Batch 4 at
@@ -694,6 +711,12 @@ these win. Changed 29 Nov, after Batch 3's real dates: the payment moment, chang
 app's Arrived and order forms. Also added on 29 Nov: every record is read as of the moment of the run, with a caveat
 for pesos; the group's batch when a void or a count ends a group; and four fields. Each is marked below.)*
 
+*(Changed 30 Nov, by the main session's decisions D1 to D8: a payment entered with its order counts at the order
+(step 0); the group's batch, made exact; the part the company fund pays; profit a piece over the same business days;
+an on-the-way batch's cost after an undo; six new fields; and ranking titles. The app item D7 is under
+[For the app (not built)](#for-the-app-not-built). Each change is marked (30 Nov). The tests named below must pass
+before the scorecard is published; this note doesn't report their results.)*
+
 **What the page shows**
 
 - **Profit lost to empty shelves**, called "about" (`lost_profit_low`, worked out as before): every hour with nothing
@@ -703,6 +726,9 @@ for pesos; the group's batch when a void or a count ends a group; and four field
 - **"Up to … if thin shelves lose sales too"** (`lost_profit_high`, unchanged).
 - **One plain line per empty stretch** saying why the shelf was empty (the new `gaps` dataset). A cause under
   0.05 day (about an hour) is left out of the sentences, but still counted in the totals.
+- **Ranking titles** *(30 Nov, D8, page only)*. The Flavours and Lines titles name a leader only among items with at
+  least 3 flavour-days on the shelf in the period. If none has 3, the title stays plain.
+  - *Why:* a flavour that was out for a few hours and sold one piece shouldn't be called the best.
 
 **Why the tested SQL was replaced.** The waterfall SQL tested with this analysis gave today's numbers to the second.
 But it and its spec had the seven edge-case defects listed in the math check (its §1 and §5), which future records
@@ -731,11 +757,22 @@ would hit. Each is fixed by a rule below:
   from a batch separates them: a void or a count that put a piece back (defect 6). A group ends at the first batch
   restock (an opening or restock movement of a batch), or it is open: empty now. It can also end with stock not from
   a batch, when the shelf doesn't empty again before the next batch restock.
-- **The group's batch** is the batch of that restock. For an open group, or a group whose last stretch ended with
-  stock not from a batch (a void or a count), it is the earliest batch on the way, by order moment. If nothing is on
-  order, there is none. *(Amended 29 Nov. The scorecard SQL already did this; before, the rule named a batch only for
-  an open group, and none for a group ended by a void. The scorecard verifier's case A8 tests it. It doesn't happen on
-  today's data.)*
+- **The group's batch** *(made exact 30 Nov, D2)*:
+  - a group ended by a batch restock keeps that batch;
+  - any other group (still open, or its last stretch ended with stock not from a batch: a void or a count) gets the
+    earliest batch, by order moment, of those on the way at the group's end. For an open group, its end is the moment
+    of the run. On the way means ordered by then and not arrived by then;
+  - if none was on the way, the group has no batch. A batch ordered after the group ended is never its batch.
+  - *Why:* for a group ended by a void or a count, the SQL took the first batch restock after the group's end, once
+    one had come, so it could blame a gap on an order placed after it.
+  - Cases that must pass, each with a group ended by a count:
+    - **RB-1:** the batch on the way then arrives later: that batch;
+    - **RB-2:** nothing on the way, and a batch ordered later: no batch;
+    - **RB-3:** two batches on the way: the one ordered first.
+  - Nothing changes on today's records: both groups ended with a batch restock (Batch 2 on 9 Nov, Batch 3 on 28 Nov).
+  - *(Amended 29 Nov; replaced by the above.)* The 29 Nov rule said "the earliest batch on the way, by order
+    moment", tested by the scorecard verifier's case A8. The SQL differed from it for a group ended by a void or a
+    count.
 
 **The moments the rules use**
 
@@ -751,8 +788,16 @@ would hit. Each is fixed by a rule below:
 - **Order moment** of a batch: when it was entered, if that was on its order day; otherwise noon of its order day.
   None if it has no order day. Batch 3 was ordered on 21 Nov and entered on 25 Nov, so it counts from noon on 21 Nov.
 - **Arrival**: the moment of its first restock; none if it hasn't come.
-- **Payment moment** *(changed 29 Nov, changed again 29 Nov)*. Each supplier payment leaves the fund at the first of
-  these that applies:
+- **Payment moment** *(changed 29 Nov, changed again 29 Nov; step 0 added 30 Nov)*. Each supplier payment leaves the
+  fund at the first of these that applies:
+  0. **Dated the batch's order day and entered together with the order: at the order moment** *(30 Nov, D1)*.
+     Together means its entry time is the batch's entry time: the order form saves both in one step. This holds even
+     if the batch arrives that same day.
+     - *Why:* without it, an order paid when placed and picked up the same day reads "paid ahead" until the stock is
+       in, then "paid on pick-up" (recheck2 flow F-D).
+     - Nothing changes on today's records (the 30 Nov 08:24 pull). Batch 3's payment was entered with its order, on
+       25 Nov at 07:34:58, but it is dated 28 Nov, not its order day (21 Nov). Batches 1 and 2 have no order day. All
+       three payments are dated their arrival days, so they still count at their arrivals.
   1. **Dated the batch's arrival day, and the batch has arrived by the moment of the run: at the arrival** (its first
      restock). Paid on pick-up, never ahead. The arrival day is the batch's received day or the Manila date of its
      first restock; either counts. When the payment was entered doesn't matter.
@@ -794,6 +839,9 @@ would hit. Each is fixed by a rule below:
       - **OL-1:** an order recorded after its order day and paid in full at order. The order form dates that
         payment on the order day. It must count at the order moment, noon of the order day. So the clock counts from
         the order, with no `counted_from`, and no half day moves from supplier to ordered late.
+      - **D1-SD** *(30 Nov)*: an order entered on its order day and paid in full on the order form, then picked up
+        the same day. The payment must count at the order moment, paid ahead, both before and after the stock is
+        in.
       - Any further cases the fix adds, run the same way.
 
     The morning's rule fails P-c's new expectation, AF-1, AF-2 and OL-1. The rule before it fails P-a, P-a′ and
@@ -803,7 +851,22 @@ would hit. Each is fixed by a rule below:
     hasn't come). The first of them is the *first payment ahead*;
   - *full cost*: the batch's fees (shipping, tax, MOOE, other) + its pieces at cost, as received, or as ordered if it
     hasn't come;
-  - *company due*: the full cost − payments from the owner's money or an investment;
+    - *(30 Nov, D5)* "As ordered" means the order lines the batch has now, for a batch entered by the moment of the
+      run, whatever the lines' own entry times. "Put back on the way" (`undo_batch_arrival`) enters them again with
+      the restock's time.
+    - *Why:* going by the lines' entry times made a batch that was put back on the way look free in a replay of a
+      moment before its first arrival.
+    - Case that must pass: an order, Arrived, then Put back on the way; a replay of a moment between the order and
+      the first arrival shows the batch on the way at its full ordered cost.
+  - *company due* *(made exact 30 Nov, D3)*: the full cost less every payment from the owner's money or an
+    investment entered by the moment of the run, whatever its payment moment. The owners' and investors' money is
+    never tested against the fund. *Paid ahead*, and what is owed on other batches, still go by payment moments.
+    - *Why:* an owner payment re-dated to a later day, or an investment entered after the order, could otherwise
+      leave its part looking like the fund's to pay, and show up as waiting for money.
+    - Cases that must pass: an owner payment re-dated to today with `update_batch_payment`; and an investment
+      payment dated the order day but entered later. In both, the company due leaves out that payment from the
+      moment it is entered.
+    - Nothing changes on today's records: Batch 1's owner payment (₱5,039) is its whole cost either way.
   - *due on pick-up*: company due − paid ahead, never below 0.
 - **Effective order moment**:
   - with an order day and a payment ahead, the later of the order moment and the first payment ahead, because on
@@ -857,12 +920,20 @@ the plan's (open question 2 in §11) *(corrected 29 Nov: it said 25 Nov and 5.8 
   `ops` and `gaps`.)*
 - *(Added 29 Nov.)* Every record is read as of the moment of the run: records entered later are left out, and a batch
   counts as arrived only once its first restock is in. So a run with a fixed clock replays the shop as it was then.
-  - *Except profit a piece (29 Nov).* It comes from Finance's report, which works by business day. So a replay at a
-    moment inside a day counts that day's later sales and voids. Days are exact at any moment. Pesos are exact at the
-    real now, but only approximate in a replay inside a day with later sales. For example, a replay of 29 Nov 08:00
-    read ₱210 of profit a piece, against ₱159 on the records as they were then.
-  - To compare pesos, replay at a moment with no later sales that day. The 27 Nov replays in this analysis are fine:
-    the shelf was empty all that day, so nothing was sold.
+  - *Except profit a piece (29 Nov; tightened 30 Nov, D4, rule C).* It is Finance's landed gross profit over the 90
+    days to the period's last day, divided by the pieces sold on the same business days: completed sales, or sales
+    voided after the moment of the run, with a business day from the later of (last day − 89) and the first day, to
+    the last day. Both take whole business days, the run's own day included.
+    - So **days are exact at any moment. Pesos are exact at the real now, and consistent in a replay**: they include
+      the whole business day's sales.
+    - *Why:* before, a whole day's profit was divided by only the pieces sold by the moment of the run. So a replay
+      of 29 Nov 08:00 read ₱210 a piece, against ₱159 on the records as they were then.
+    - Values at the real now must not change, and must be checked live. On the 30 Nov 08:24 pull, both ways count
+      the same 87 pieces (every sale was entered on its own business day, and none was voided after now): ₱159.35 a
+      piece.
+  - A replay still includes that day's later sales, so it isn't the records as they were then. To compare pesos with
+    an earlier run, replay at a moment with no later sales that day. The 27 Nov replays in this analysis are fine: the
+    shelf was empty all that day, so nothing was sold.
   - Open item for the app's version: work out net sales and landed cost from the sales entered up to the moment, or
     give `finance_report` an as-of argument. Not built.
 
@@ -921,6 +992,16 @@ A new dataset, `gaps`, has one row per group that overlaps the period, in order 
   recorded, its line says so: "Supplier slower than usual (0.3 days, ₱126): Batch 3 took longer than the usual 7-day
   delivery, counting its order from noon on Sat 21 Nov (its time isn't recorded)."
 
+*Added 30 Nov (D6)*, so the page needs no guessing:
+
+- `run_at`, in `ops` and in `gaps`: the moment of the run (now()), written like the other times.
+- `due_at` (`gaps`) and `now_due_at` (`ops`): when the batch was due. That is the delivery clock's start (the
+  effective order moment) + the usual delivery time, not capped at now. Empty without a batch or an order day.
+- `counted_from_time_known` (`gaps`) and `now_counted_from_time_known` (`ops`): whether the clock start's time is
+  recorded. Empty when `counted_from` is empty. False when `counted_from` comes from a payment counted at the end of
+  its day (step 4), or from the order moment under the noon rule. Otherwise true.
+- *Why:* the page then shows the run's moment, the due time and "its time isn't recorded" straight from the data.
+
 Times are Manila time, written 2026-11-19T12:11; order days are written 2026-11-21.
 
 **On today's data** (27 Nov 12:04:45 Manila, November). These are the analysis's own numbers, reproduced by two
@@ -968,3 +1049,16 @@ SQL, replayed at 27 Nov 12:04:45 live as the owner, and an independent script wr
   - Expected arrival 28 Nov 12:00, on the 7-day guess: (₱719) by then, all ordered late.
 - At 15:42:36 the same day: ordered late 1.18 days, (₱419), and the headline about (₱1,502).
 - Batch 3 then came on 28 Nov 18:45, 6¾ hours after that expected arrival.
+
+### For the app (not built)
+
+- *(29 Nov)* Profit a piece as of the moment: work out net sales and landed cost from the sales entered up to the
+  moment, or give `finance_report` an as-of argument (under "Exact to the minute, and fast", above).
+- *(30 Nov, D7)* **Undo and date edits.** No rule change: the scorecard follows the records.
+  - The case: "Put back on the way", then Arrived again on a later day; or the received day or the order day edited.
+    A payment made on pick-up, or at order, keeps the old day. So it can read as paid ahead (recheck2 flows F-K and
+    F-Q).
+  - For the planning engine's design: when Arrived is tapped again after "Put back on the way", or a batch's received
+    or order day is edited, offer to move the company payments dated the old day to the new day.
+  - One SOP line: "If you paid on pick-up, check the payment's day after you change the batch's dates."
+  - Recorded here, not built.
