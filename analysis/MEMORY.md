@@ -1,7 +1,7 @@
 # Memory: Cloud Factory engagement
 
-Last updated: 30 Nov 2026 (Batch 4's order size, and the owner's per-batch decision; before that Batch 4's money odds
-and the scorecard's final rules D1 to D8).
+Last updated: 30 Nov 2026, 18:45 (the Opportunity cost and Risk pages and the per-batch plan as SQL; before that
+Batch 4's order size and the owner's per-batch decision).
 Keep this file short. No personal data: buyers and staff are never named here.
 
 ## Company profile
@@ -106,7 +106,6 @@ plan." Size each batch from what it can sell before the next batch arrives, then
   - One plain line per empty stretch says why. Each empty minute takes the first cause that applies: supplier slower
     than usual, waiting for money, no order day, ordered late. The rules are the last section of
     `empty-shelf-causes.md`.
-- **November to 27 Nov 12:04** (superseded by the 29 Nov live figures below): 4.09 empty days, about ₱1,449.
 - **Open questions for the owner:** when was Batch 2 ordered? Could the supplier have taken the Batch 3 order on
   19 Nov? *(29 Nov: the Batch 3 half is answered, below. 30 Nov: Batch 2's order day is left unknown, by the owner.)*
 - **Scorecard approved (30 Nov):** the owner confirmed the live scorecard's figures and causes ("That's correct").
@@ -130,8 +129,6 @@ plan." Size each batch from what it can sell before the next batch arrives, then
   - It had to be ordered by 19 Nov 11:16, so it went in 2.0 days late: ordered late ₱911 (2.03 days).
   - Then the supplier took 6¾ hours past the usual 7 days (₱126), only because the order counts from noon.
   - No waiting for money: paid on pick-up, and the fund held exactly the ₱7,214 bill when the shelf emptied.
-- **29 Nov, no longer true:** the 25 Nov placeholder dates (5.8 days late, ₱2,070). The two named numbers still hold;
-  `empty-shelf-causes.py` and its metrics stay a 27 Nov snapshot.
 - **30 Nov 08:24, Batch 4's money** (`batch4-odds.md`, `.py`: the cash branch's simulator from today's records).
   - Fund ₱1,750; buyers owe ₱9,950 (₱8,590 from 29–30 Nov); reserve ₱8,000 (a decision, not money). Pace 3.04 a
     day with stock, ₱159.35 a piece: an empty day ₱485.
@@ -152,6 +149,13 @@ plan." Size each batch from what it can sell before the next batch arrives, then
     up (−12) and no money check (−54). Its 24 days are one ~2-week batch, not a month, and were not the problem.
   - Steady pace: 3.06 pods and 1.09 devices a day; one batch needs 85 pieces (₱15,145).
   - The fund pays ₱5,667 on pick-up 4 times in 5. Order Batch 5 about 4–5 Dec; weekly while the fund is thin.
+
+- **30 Nov 18:45, the two owner pages** (`risk-and-opportunity.md`, `.py`, 60 checks; live scorecard re-run, no Monte Carlo):
+  - Opportunity cost since opening: about ₱2,565 (5.37 days × ₱478); on time would have saved ₱970 (top end ₱2,430);
+    supplier ₱135; money ₱0; up to ₱14,608. Register of 7 risks, ₱2,992 expected; top: Batch 4 not ordered (₱1,305,
+    +₱478 a day). Money odds now exact in SQL (Poisson-binomial DP): 23.8% short on pick-up at ₱5,639 (sim 20–26.5%).
+  - Per-batch rule in SQL: 30 pieces ₱5,472 vs 31 / ₱5,639 (one Mango pod; the money cap ₱5,508 vs ₱5,667). Batch 5
+    by Sat 5 Dec. Use collection_stats v3 (9 / 11 / 18): the ₱340 at 20 days is Very late (the scorecard says Late).
 
 ## Open questions
 
@@ -188,3 +192,5 @@ plan." Size each batch from what it can sell before the next batch arrives, then
   embedded, checked against Finance).
 - `analysis/batch4-order-size.md`, `.py`, `_metrics.json`: Batch 4's size, per batch, at 30 Nov 17:28 (39 checks),
   with "One batch or a month?" and the switch rule.
+- `analysis/risk-and-opportunity.md`, `.py`, `_metrics.json`: the Opportunity cost and Risk pages, the per-batch plan as
+  SQL and the scorecard in the app (30 Nov 18:45).
