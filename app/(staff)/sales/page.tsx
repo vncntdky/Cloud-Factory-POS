@@ -6,6 +6,7 @@ import { Kpi, KpiGrid } from "@/components/Kpi";
 import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { Topbar } from "@/components/Topbar";
+import { SalesNav } from "@/components/sales/SalesNav";
 import { fetchAll, parseSalesRange } from "@/components/sales/data";
 import { requireActiveStaff } from "@/lib/auth";
 import { friendlyError } from "@/lib/db-errors";
@@ -110,17 +111,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       <Main>
         <div className="stack stack-6">
           {can(profile, "seeCosts") && (
-            <nav className="segmented" aria-label="Sales">
-              <Link className="segmented__option" href="/sales" aria-current="page">
-                Daily sales
-              </Link>
-              <Link className="segmented__option" href="/sales/dashboard">
-                Dashboard
-              </Link>
-              <Link className="segmented__option" href="/sales/pnl">
-                Finance
-              </Link>
-            </nav>
+            <SalesNav current="daily" />
           )}
           {sp.deleted === "1" && (
             <div className="notice notice--success" role="status">

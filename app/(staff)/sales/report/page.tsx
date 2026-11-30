@@ -16,7 +16,9 @@ import { Topbar } from "@/components/Topbar";
 import { DayLines } from "@/components/report/DayLines";
 import { PartsBars, type PartsRow } from "@/components/report/PartsBars";
 import { BatchDateForm } from "@/components/finance/EditForms";
+import { FinanceNav } from "@/components/finance/FinanceNav";
 import { ReportPicker } from "@/components/report/ReportPicker";
+import { SalesNav } from "@/components/sales/SalesNav";
 import { requireActiveStaff } from "@/lib/auth";
 import {
   batchFigures,
@@ -42,14 +44,6 @@ type SP = { batch?: string; vs?: string; date?: string };
 type RealBatch = Batch & { id: string; batch_no: number; received_on: string };
 
 const isReal = (b: Batch): b is RealBatch => b.id !== null && b.batch_no !== null && b.received_on !== null;
-
-const FIN_VIEWS = [
-  { href: "/sales/pnl", label: "Overview" },
-  { href: "/sales/pnl?view=pl", label: "Profit & loss" },
-  { href: "/sales/pnl?view=cash", label: "Cash flow" },
-  { href: "/sales/pnl?view=balance", label: "Balance" },
-  { href: "/sales/pnl?view=batches", label: "Batches" },
-];
 
 /** "9 Nov", kept on one line. */
 function dayMonth(iso: string) {
@@ -166,27 +160,8 @@ export default async function BatchReportPage({ searchParams }: { searchParams: 
       <Topbar title="Batch report" />
       <Main>
         <div className="stack stack-6 fin rpt">
-          <nav className="segmented" aria-label="Sales">
-            <Link className="segmented__option" href="/sales">
-              Daily sales
-            </Link>
-            <Link className="segmented__option" href="/sales/dashboard">
-              Dashboard
-            </Link>
-            <Link className="segmented__option" href="/sales/pnl" aria-current="page">
-              Finance
-            </Link>
-          </nav>
-          <nav className="filter-row fin-views" aria-label="Finance">
-            {FIN_VIEWS.map((v) => (
-              <Link key={v.href} className="filter-chip" href={v.href}>
-                {v.label}
-              </Link>
-            ))}
-            <Link className="filter-chip" href="/sales/report" aria-current="page">
-              Report
-            </Link>
-          </nav>
+          <SalesNav current="finance" />
+          <FinanceNav current="report" profile={profile} />
           {current && (
             <ReportPicker
               batches={batches.map((b) => ({ id: b.id, label: `Batch ${b.batch_no}` }))}

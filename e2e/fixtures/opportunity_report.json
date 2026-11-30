@@ -1,0 +1,69 @@
+{
+  "run_at": "2026-11-30T18:45:00+08:00",
+  "period": {
+    "kind": "quarter", "back": 0, "today": "2026-11-30", "first_day": "2026-10-27",
+    "from": "2026-10-01", "last": "2026-12-31", "to": "2026-11-30", "days": 35,
+    "prev_from": "2026-07-01", "prev_to": "2026-09-30", "prev_days": 0, "window_from": "2026-10-27"
+  },
+  "shelf": {
+    "full_shelf": 11, "on_shelf_avg": 5.02, "shelf_pct": 46, "prev_shelf_pct": null,
+    "empty_days": 5.37, "thin_days": 7.10, "full_days": 12.32,
+    "pace_open": 3.00, "pace_full": 5.19, "full_pcs_per_day": 5.19, "thin_pcs_per_day": 0.99,
+    "pcs": 87, "credit_share": 0.7954,
+    "gp_per_pc_cents": 15935, "empty_day_cents": 47764, "full_day_cents": 82776,
+    "lead_days": 7.00, "lead_guess": false, "measured_deliveries": 1
+  },
+  "lost": {
+    "low_pcs": 16.10, "high_pcs": 91.67, "low_sales_cents": 538041, "high_sales_cents": 3064100,
+    "low_cents": 256495,
+    "high_cents": 1460800,
+    "saved_low_cents": 96965,
+    "saved_high_cents": 243040,
+    "sellout_cents": 334347
+  },
+  "causes": {
+    "late": { "days": 2.03, "cents": 96965 },
+    "supplier": { "days": 0.28, "cents": 13453 },
+    "money": { "days": 0, "cents": 0 },
+    "unknown": { "days": 3.06, "cents": 146075 }
+  },
+  "empty_now": null,
+  "stretches": [
+    {
+      "started_at": "2026-11-06T18:31:00+08:00", "ended_at": "2026-11-09T19:55:00+08:00", "is_open": false, "ended_by": "batch",
+      "batch_no": 2, "ordered_on": null, "order_time_known": null,
+      "counted_from": null, "counted_from_time_known": null,
+      "latest_on_time": "2026-10-30T18:31:00+08:00", "money_enough_at": null, "days_late": null,
+      "lead_days": 7.00, "lead_guess": true,
+      "days": 3.06, "cents": 146075,
+      "causes": {
+        "late": { "days": 0, "cents": 0 },
+        "supplier": { "days": 0, "cents": 0 },
+        "money": { "days": 0, "cents": 0 },
+        "unknown": { "days": 3.06, "cents": 146075 }
+      },
+      "due_at": null, "expected_arrival": null, "to_arrival": null
+    },
+    {
+      "started_at": "2026-11-26T11:16:00+08:00", "ended_at": "2026-11-28T18:45:00+08:00", "is_open": false, "ended_by": "batch",
+      "batch_no": 3, "ordered_on": "2026-11-21", "order_time_known": false,
+      "counted_from": null, "counted_from_time_known": null,
+      "latest_on_time": "2026-11-19T11:16:00+08:00", "money_enough_at": null, "days_late": 2.0,
+      "lead_days": 7.00, "lead_guess": true,
+      "days": 2.31, "cents": 110418,
+      "causes": {
+        "late": { "days": 2.03, "cents": 96965 },
+        "supplier": { "days": 0.28, "cents": 13453 },
+        "money": { "days": 0, "cents": 0 },
+        "unknown": { "days": 0, "cents": 0 }
+      },
+      "due_at": "2026-11-28T12:00:00+08:00", "expected_arrival": null, "to_arrival": null
+    }
+  ],
+  "other": {
+    "owed_now_cents": 995000, "owed_avg_30d_cents": 409500, "owed_avg_cost_month_cents": 12285,
+    "owed_now_cost_month_cents": 29850, "stock_cents": 223080, "stock_cost_month_cents": 6692, "money_rate_pct_month": 3,
+    "payout": { "uncovered_cents": 372150, "released_cents": 423200, "released_on": "2026-11-25", "next_batch_cents": 547150, "fund_cents": 175000 }
+  },
+  "status": { "lost": "red", "saved": "red", "late": "red", "supplier": "green", "money": "green", "unknown": "amber", "payout": "red", "empty_now": "green" }
+}

@@ -13,6 +13,7 @@ import { AddToBatchForm } from "@/components/restock/AddToBatchForm";
 import { BatchDetailsForm } from "@/components/finance/EditForms";
 import { BatchPnlCard } from "@/components/restock/BatchPnlCard";
 import { MakeBatchForm } from "@/components/restock/MakeBatchForm";
+import { MovePayments } from "@/components/restock/MovePayments";
 import { ArriveForm, BatchPayments, DeleteOrder, UndoArrival } from "@/components/restock/OrderForms";
 import { BatchCostsForm } from "@/components/restock/BatchCostsForm";
 import { requireActiveStaff } from "@/lib/auth";
@@ -21,7 +22,7 @@ import { pesos, productLabel, saleNo } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { can } from "@/lib/permissions";
 import { paceLabel } from "@/lib/restock";
-import { addDays, formatManilaDate, manilaToday } from "@/lib/time";
+import { addDays, formatManilaDate, isIsoDate, manilaToday } from "@/lib/time";
 import {
   batchStatement,
   batchTitle,
@@ -64,6 +65,25 @@ function moveLine(m: Move) {
   }
 }
 
+/**
+ * ?move=OLD:NEW, after Arrived or a change of the day it arrived: the batch's payments still dated OLD, while the batch
+ * still arrived on NEW. null when there is nothing to offer (so a stale or hand-made link shows nothing).
+ */
+function pickupMove(raw: string | undefined, receivedOn: string | null, payments: BatchPayment[]) {
+  const m = /^(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/.exec(raw ?? "");
+  if (!m || !isIsoDate(m[1]) || !isIsoDate(m[2]) || m[1] === m[2] || m[2] !== receivedOn) return null;
+  const on = payments.filter((p) => p.paid_on === m[1]);
+  return on.length > 0 ? { from: m[1], to: m[2], payments: on.map((p) => ({ id: p.id, amount_cents: p.amount_cents })) } : null;
+}
+
+/** This page's link without ?move (Keep the day). */
+function withoutMove(id: string, sp: Record<string, string | undefined>) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) if (k !== "move" && typeof v === "string") q.set(k, v);
+  const s = q.toString();
+  return `/restock/batches/${id}${s ? `?${s}` : ""}`;
+}
+
 function soldLine(r: BatchRow) {
   if (r.sold === 0) return "Not sold yet";
   if (r.sold >= r.received && r.last_sold_at) {
@@ -91,6 +111,10 @@ export default async function BatchPage({
     arrived?: string;
     back?: string;
     paid?: string;
+    /** OLD:NEW: the day it arrived changed; offer to move payments dated OLD to NEW. */
+    move?: string;
+    /** After "Put back on the way": the day it had arrived. */
+    was?: string;
   }>;
 }) {
   const { id } = await params;
@@ -192,6 +216,7 @@ export default async function BatchPage({
   const untouched = t.sold === 0 && ![...moves.values()].flat().some((m) => m.kind === "count" || m.kind === "waste");
   const st = batchStatement(statements.get(batch.id ?? ""), batch, expenses, taxRateBp);
   const buyers = new Set(owedSales.map((s) => (s.customer_name ?? "").trim().toLowerCase())).size;
+  const move = batch.id !== null ? pickupMove(sp.move, batch.received_on, payments) : null;
 
   return (
     <>
@@ -275,6 +300,9 @@ export default async function BatchPage({
                 </p>
               </div>
             </div>
+          )}
+          {move && batch.id !== null && (
+            <MovePayments batchId={batch.id} from={move.from} to={move.to} payments={move.payments} keepHref={withoutMove(id, sp)} />
           )}
 
           <p className="t-sm muted">
@@ -499,10 +527,12 @@ function OrderPage({
   lines: (OrderLine & { label: string })[];
   payments: BatchPayment[];
   money: { goods: number; fees: number; cost: number; paid: number; owed: number; uncosted: number };
-  sp: { ordered?: string; back?: string; paid?: string; details?: string; costs?: string };
+  sp: { ordered?: string; back?: string; paid?: string; details?: string; costs?: string; was?: string };
 }) {
   const title = batchTitle(batch);
   const today = manilaToday();
+  // Back on the way: payments dated the day it had arrived keep that day (paid on pick-up? moved when it arrives again).
+  const was = sp.back === "1" && isIsoDate(sp.was) && payments.some((p) => p.paid_on === sp.was) ? sp.was : null;
   const pieces = lines.reduce((n, l) => n + l.qty, 0);
   const since = batch.ordered_on ? Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${batch.ordered_on}T00:00:00Z`)) / DAY_MS)) : null;
   return (
@@ -535,6 +565,12 @@ function OrderPage({
               <div>
                 <p className="notice__title">{title} is back on the way.</p>
                 <p>Its pieces are off the shelf until you tap Arrived.</p>
+                {was && (
+                  <p>
+                    Payments dated {formatManilaDate(was).replace(/ /g, "\u00a0")} stay on that day. If you paid on pick-up, change their day when it
+                    arrives again.
+                  </p>
+                )}
               </div>
             </div>
           )}

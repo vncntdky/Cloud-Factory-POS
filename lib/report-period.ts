@@ -32,3 +32,18 @@ export function parsePeriod(sp: SearchParams): { period: PeriodKind; back: 0 | 1
 export function periodLabel(period: PeriodKind, back: number): string {
   return `${back ? "Last" : "This"} ${period}`;
 }
+
+/**
+ * The link for a period: `${basePath}?period=week&back=1`. Both values are always written, so the URL says what
+ * is on screen. `extra` adds other query values (left out when empty).
+ */
+export function periodHref(
+  basePath: string,
+  period: PeriodKind,
+  back: number,
+  extra?: Record<string, string | null | undefined>,
+): string {
+  const q = new URLSearchParams({ period, back: back ? "1" : "0" });
+  for (const [k, v] of Object.entries(extra ?? {})) if (v) q.set(k, v);
+  return `${basePath}?${q.toString()}`;
+}

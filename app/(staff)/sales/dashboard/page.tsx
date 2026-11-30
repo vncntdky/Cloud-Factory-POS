@@ -13,6 +13,7 @@ import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
 import { Topbar } from "@/components/Topbar";
 import { CategoryFilter } from "@/components/dashboard/CategoryFilter";
+import { SalesNav } from "@/components/sales/SalesNav";
 import { requireActiveStaff } from "@/lib/auth";
 import { friendlyError } from "@/lib/db-errors";
 import { pesos } from "@/lib/format";
@@ -150,17 +151,7 @@ export default async function DashboardPage({
 
   const header = (
     <>
-      <nav className="segmented" aria-label="Sales">
-        <Link className="segmented__option" href="/sales">
-          Daily sales
-        </Link>
-        <Link className="segmented__option" href="/sales/dashboard" aria-current="page">
-          Dashboard
-        </Link>
-        <Link className="segmented__option" href="/sales/pnl">
-          Finance
-        </Link>
-      </nav>
+      <SalesNav current="dashboard" />
       <div className="filter-row" role="toolbar" aria-label="Range">
         {RANGES.map((r) => (
           <Link

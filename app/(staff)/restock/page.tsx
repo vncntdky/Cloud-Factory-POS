@@ -1,20 +1,22 @@
-// Restock: what to order and when, from how fast each product sells (Reorder), and how each
-// delivery batch has sold (Batches, ?view=batches). Owners and managers.
+// Restock: what to order and when (Reorder: the Next batch card from the per-batch plan, then each product's stock),
+// and how each delivery batch has sold (Batches, ?view=batches). Owners and managers.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { Kpi, KpiGrid } from "@/components/Kpi";
+import { LinkPending } from "@/components/LinkPending";
 import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
 import { Topbar } from "@/components/Topbar";
-import { CopyOrder } from "@/components/restock/CopyOrder";
+import { NextBatchCard } from "@/components/restock/NextBatchCard";
 import { PlanForm } from "@/components/restock/PlanForm";
 import { ExpenseForm } from "@/components/restock/PnlForms";
 import { requireActiveStaff, type ServerSupabase } from "@/lib/auth";
+import { paceRuleTag, paceRuleTitle } from "@/lib/batch-plan";
 import { friendlyError } from "@/lib/db-errors";
-import { productLabel } from "@/lib/format";
+import { pesos, productLabel } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { photoThumb } from "@/lib/photos";
 import { splitProfit } from "@/lib/pnl";
@@ -24,6 +26,7 @@ import { applyLeadDays, applyReorderPoints } from "./actions";
 import {
   batchStatement,
   batchTitle,
+  loadBatchPlan,
   loadBatchStatements,
   loadBatches,
   loadReorderPlan,
@@ -172,7 +175,7 @@ function ProductRow({ p, thumbs }: { p: RestockProduct; thumbs: boolean }) {
         </span>
         <span className="list-row__trail stock-count">
           <span className={`num-lg${p.on_hand <= 0 ? " num--danger" : ""}`}>{p.on_hand}</span>
-          <span className="t-caption muted">{plan.suggest > 0 ? `order ${plan.suggest}` : "pcs"}</span>
+          <span className="t-caption muted">pcs</span>
         </span>
       </Link>
     </li>
@@ -180,9 +183,10 @@ function ProductRow({ p, thumbs }: { p: RestockProduct; thumbs: boolean }) {
 }
 
 async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
-  const [{ products, plan, onTheWay, lead, error }, shop] = await Promise.all([
+  const [{ products, plan, onTheWay, lead, error }, shop, batchPlan] = await Promise.all([
     loadReorderPlan(supabase),
     supabase.from("settings").select("business_name").maybeSingle(),
+    loadBatchPlan(supabase),
   ]);
   if (error) {
     return (
@@ -199,6 +203,7 @@ async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
     return <EmptyState title="No products yet." text="Add products in Inventory; the reorder plan starts once they sell." />;
   }
 
+  // The pace-based plan (pace × days − in stock, per product): kept for after the per-batch rule, folded away.
   const toOrder = products.filter((p) => p.plan.suggest > 0);
   const orderNow = products.filter((p) => p.plan.status === "order").length;
   const soon = products.filter((p) => p.plan.status === "soon").length;
@@ -209,15 +214,17 @@ async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
   const shortest = Math.min(...products.filter((p) => p.plan.status !== "idle").map((p) => p.plan.basedOnDays), Infinity);
   const thumbs = products.some((p) => p.photo_path);
   const shopName = (shop.data as { business_name?: string } | null)?.business_name ?? "";
-  const orderText = [
-    `Order${shopName ? ` for ${shopName}` : ""} (${formatManilaDate(new Date())})`,
-    ...toOrder.map((p) => `• ${productLabel(p)} × ${p.plan.suggest}`),
-    `Total: ${pieces} pcs`,
-  ].join("\n");
+  const paceTotal =
+    pieces === 0 ? "Nothing to order by pace" : `${pieces} pcs${costKnown ? `, about ${pesos(orderCost, 0)} at cost` : ""}`;
 
   return (
     <>
-      <KpiGrid aria-label="Reorder">
+      <NextBatchCard plan={batchPlan.plan} error={batchPlan.error} shopName={shopName} />
+
+      <h2 className="plan__title plan__title--rule" id="stock-t">
+        Stock by product
+      </h2>
+      <KpiGrid aria-label="Stock by product">
         <Kpi
           variant={orderNow > 0 ? "alert" : undefined}
           label="Order now"
@@ -227,71 +234,14 @@ async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
         <Kpi label="Within a week" value={<span className="num">{soon}</span>} meta={soon === 1 ? "product" : "products"} />
         {onTheWay.length > 0 && (
           <Kpi
+            wide
             label="On the way"
             value={<span className="num">{onTheWay.reduce((n, b) => n + b.pieces, 0)} pcs</span>}
             meta={`${onTheWay.length} order${onTheWay.length === 1 ? "" : "s"} · counted as in stock`}
             href="#coming-t"
           />
         )}
-        <Kpi
-          wide
-          label="Suggested order"
-          value={<span className="num">{pieces} pcs</span>}
-          meta={
-            pieces === 0 ? (
-              "Nothing to order yet"
-            ) : costKnown ? (
-              <>
-                about <Money cents={orderCost} /> at cost
-              </>
-            ) : (
-              `${toOrder.length} products`
-            )
-          }
-        />
       </KpiGrid>
-
-      <section className="card stack" aria-labelledby="plan-t">
-        <div className="card__head">
-          <h2 className="card__title" id="plan-t">
-            How it&apos;s worked out
-          </h2>
-        </div>
-        <p className="t-sm">
-          Each product&apos;s pace is what it sold in the last {PACE_DAYS} days. Its <strong>reorder point</strong> is{" "}
-          {plan.lead + plan.buffer} days of sales: {plan.lead} for an order to arrive and {plan.buffer} spare. When its stock
-          (on the shelf plus already on the way) gets there, order enough for {plan.lead + plan.buffer + plan.cover} days.
-        </p>
-        {lead.gaps.length > 0 ? (
-          <div className="stack stack-2">
-            <p className="t-sm">
-              <strong>Order to arrival:</strong>{" "}
-              {lead.gaps.map((g) => `Batch ${g.batchNo} took ${g.days} day${g.days === 1 ? "" : "s"}`).join(", ")}
-              {lead.gaps.length > 1 && ` (${lead.average} on average)`}.
-              {lead.average !== null && lead.average !== plan.lead && ` The plan uses ${plan.lead}.`}
-            </p>
-            {lead.average !== null && lead.average !== plan.lead && lead.average <= 90 && (
-              <form action={applyLeadDays}>
-                <input type="hidden" name="lead" value={lead.average} />
-                <button type="submit" className="btn btn--secondary btn--sm">
-                  Use {lead.average} day{lead.average === 1 ? "" : "s"} for delivery
-                </button>
-              </form>
-            )}
-          </div>
-        ) : (
-          <p className="t-sm muted">
-            Order stock with Order stock and tap Arrived when it comes: the days in between show here, so the delivery time
-            matches your supplier.
-          </p>
-        )}
-        {shortest < 7 && (
-          <p className="t-sm muted">
-            Some products have under a week of sales, so their numbers are rough and will settle as more sales come in.
-          </p>
-        )}
-        <PlanForm plan={plan} />
-      </section>
 
       {onTheWay.length > 0 && (
         <section className="stack stack-2" aria-labelledby="coming-t">
@@ -334,32 +284,17 @@ async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
         </section>
       )}
 
-      {(toOrder.length > 0 || changes > 0) && (
+      {changes > 0 && (
         <div className="stack stack-2">
           <div className="btn-row">
-            {toOrder.length > 0 && (
-              <>
-                <Link className="btn btn--primary" href="/restock/order?suggested=1">
-                  <Icon name="box" />
-                  Order this
-                </Link>
-                <CopyOrder text={orderText} />
-              </>
-            )}
-            {changes > 0 && (
-              <form action={applyReorderPoints}>
-                <button type="submit" className="btn btn--secondary">
-                  <Icon name="bell" />
-                  Update low-stock alerts ({changes})
-                </button>
-              </form>
-            )}
+            <form action={applyReorderPoints}>
+              <button type="submit" className="btn btn--secondary">
+                <Icon name="bell" />
+                Update low-stock alerts ({changes})
+              </button>
+            </form>
           </div>
-          {changes > 0 && (
-            <p className="t-sm muted">
-              Sets each selling product&apos;s low-stock alert (the Inventory badge) to its reorder point.
-            </p>
-          )}
+          <p className="t-sm muted">Sets each selling product&apos;s low-stock alert (the Inventory badge) to its reorder point.</p>
         </div>
       )}
 
@@ -383,6 +318,74 @@ async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
           </section>
         );
       })}
+
+      <details className="cat plan-pace" id="pace-plan">
+        <summary className="cat__head">
+          <span className="cat__main">
+            <span className="cat__name">{paceRuleTitle(batchPlan.plan)}</span>
+            <span className="cat__meta">
+              {paceTotal} · {paceRuleTag(batchPlan.plan)}
+            </span>
+          </span>
+          <Icon name="chevron-down" className="cat__chevron" />
+        </summary>
+        <div className="plan-pace__body stack">
+          <p className="t-sm">
+            Each product&apos;s pace is what it sold in the last {PACE_DAYS} days. Its <strong>reorder point</strong> is{" "}
+            {plan.lead + plan.buffer} days of sales: {plan.lead} for an order to arrive and {plan.buffer} spare. When its
+            stock (on the shelf plus already on the way) gets there, order enough for {plan.lead + plan.buffer + plan.cover}{" "}
+            days. The Next batch card above sizes orders until then.
+          </p>
+          {lead.gaps.length > 0 ? (
+            <div className="stack stack-2">
+              <p className="t-sm">
+                <strong>Order to arrival:</strong>{" "}
+                {lead.gaps.map((g) => `Batch ${g.batchNo} took ${g.days} day${g.days === 1 ? "" : "s"}`).join(", ")}
+                {lead.gaps.length > 1 && ` (${lead.average} on average)`}.
+                {lead.average !== null && lead.average !== plan.lead && ` The plan uses ${plan.lead}.`}
+              </p>
+              {lead.average !== null && lead.average !== plan.lead && lead.average <= 90 && (
+                <form action={applyLeadDays}>
+                  <input type="hidden" name="lead" value={lead.average} />
+                  <button type="submit" className="btn btn--secondary btn--sm">
+                    Use {lead.average} day{lead.average === 1 ? "" : "s"} for delivery
+                  </button>
+                </form>
+              )}
+            </div>
+          ) : (
+            <p className="t-sm muted">
+              Order stock with Order stock and tap Arrived when it comes: the days in between show here, so the delivery time
+              matches your supplier.
+            </p>
+          )}
+          {shortest < 7 && (
+            <p className="t-sm muted">
+              Some products have under a week of sales, so their numbers are rough and will settle as more sales come in.
+            </p>
+          )}
+          <PlanForm plan={plan} />
+          {toOrder.length > 0 && (
+            <ul className="list list--plain plan-pace__list" role="list" aria-label="Pace-based order">
+              {toOrder.map((p) => (
+                <li key={p.id} className="plan-pace__row">
+                  <span>{productLabel(p)}</span>
+                  <span className="num">{p.plan.suggest}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {toOrder.length > 0 && (
+            <div>
+              <Link className="btn btn--secondary btn--sm" href="/restock/order?suggested=1">
+                <Icon name="box" />
+                Order the pace-based list
+                <LinkPending />
+              </Link>
+            </div>
+          )}
+        </div>
+      </details>
     </>
   );
 }

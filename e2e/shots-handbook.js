@@ -10,12 +10,18 @@ const MINT = "00000000-0000-4000-8000-000000000010";
 const B1 = "bbbbbbbb-0000-4000-8000-000000000001";
 
 // callouts: [{ loc, side }] numbered in order. side = where the badge sits: left|right|top|bottom.
-async function annotate(page, callouts) {
+// lenient: a callout that isn't found or isn't on screen is left out (and logged) but keeps its number, so the
+// numbers still match the steps in lib/help.ts PICTURES.
+async function annotate(page, callouts, { lenient = false } = {}) {
   const boxes = [];
+  const vh = page.viewportSize().height;
   for (const c of callouts) {
-    const b = await c.loc.boundingBox();
-    if (!b) throw new Error("no box for callout " + (boxes.length + 1));
-    boxes.push({ ...b, side: c.side || "left", dx: c.dx || 0, dy: c.dy || 0 });
+    const n = boxes.length + 1;
+    const b = lenient ? await c.loc.first().boundingBox({ timeout: 3000 }).catch(() => null) : await c.loc.boundingBox();
+    if (!b && !lenient) throw new Error("no box for callout " + n);
+    const keep = b && (!lenient || (b.y + b.height > 0 && b.y < vh));
+    if (!keep) console.log(`  callout ${n} left out: ${b ? "off screen" : "not found"}`);
+    boxes.push(keep ? { ...b, side: c.side || "left", dx: c.dx || 0, dy: c.dy || 0 } : null);
   }
   await page.evaluate((boxes) => {
     const W = innerWidth, H = innerHeight, RED = "#E5341B", P = 4, R = 14, GAP = 44;
@@ -25,6 +31,7 @@ async function annotate(page, callouts) {
     Object.assign(svg.style, { position: "fixed", inset: "0", zIndex: 2147483647, pointerEvents: "none" });
     svg.innerHTML = `<defs><marker id="hb-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="${RED}"/></marker></defs>`;
     boxes.forEach((b, i) => {
+      if (!b) return;
       const x = b.x - P, y = b.y - P, w = b.width + 2 * P, h = b.height + 2 * P;
       const rect = document.createElementNS(ns, "rect");
       Object.entries({ x, y, width: w, height: h, rx: 10, fill: "none", stroke: RED, "stroke-width": 3 }).forEach(([k, v]) => rect.setAttribute(k, v));
@@ -188,6 +195,65 @@ async function scrollTo(page, loc, offset = 90) {
     { loc: collect, side: "left", dy: 40 },
   ]);
   await shot("08-collect");
+
+  // 9-12. Planning and the owner's reports (lib/help.ts PICTURES next-batch, scorecard, opportunity, risk). The report
+  // RPCs answer from e2e/fixtures/*.json (Batch 4 not ordered yet, the shop on 30 Nov). Each page on its own, so one
+  // that fails still leaves the others.
+  const periodChips = () => page.locator(":has(> .filter-row + .filter-row)").or(page.locator(".filter-row")).first();
+  const report = async (name, route, ready, callouts) => {
+    try {
+      await page.goto(`${B}${route}`);
+      await ready().waitFor({ timeout: 60000 });
+      await callouts.scroll();
+      await annotate(page, callouts.list(), { lenient: true });
+      await shot(name);
+    } catch (e) {
+      console.log(`${name} skipped: ${e.message.split("\n")[0]}`);
+      await clear(page).catch(() => {});
+    }
+  };
+
+  // 9. Restock → Next batch
+  const card = () => page.locator("section, .card").filter({ hasText: "Next batch" }).filter({ has: page.getByRole("link", { name: /Order this/ }) }).last();
+  await report("09-next-batch", "/restock", () => page.getByRole("link", { name: /Order this/ }).first(), {
+    scroll: () => scrollTo(page, card(), 70),
+    list: () => [
+      { loc: card().getByText(/^Order Batch \d+|is on the way/), side: "bottom", dx: 120 },
+      { loc: card().locator(".kpi", { hasText: "Order by" }), side: "right", dx: -30 },
+      { loc: card().locator("table, ul, ol").filter({ hasNotText: "Order by" }), side: "left", dy: -40 },
+      { loc: card().getByRole("link", { name: /Order this/ }), side: "top", dx: 60 },
+    ],
+  });
+
+  // 10. Sales → Finance → Scorecard
+  await report("10-scorecard", "/sales/scorecard", () => page.getByText("Bottom line").first(), {
+    scroll: () => scrollTo(page, periodChips(), 70),
+    list: () => [
+      { loc: periodChips(), side: "bottom", dx: 130 },
+      { loc: page.locator("section, .card").filter({ hasText: "Bottom line" }).last(), side: "top", dx: 130 },
+      { loc: page.locator("section, .card").filter({ has: page.getByRole("heading", { name: /^Profit/ }) }).locator(".kpi-grid"), side: "top", dx: 130 },
+    ],
+  });
+
+  // 11. Sales → Finance → Opportunity cost
+  await report("11-opportunity", "/sales/opportunity", () => page.getByText("Profit lost to empty shelves").first(), {
+    scroll: () => scrollTo(page, periodChips(), 70),
+    list: () => [
+      { loc: periodChips(), side: "bottom", dx: 130 },
+      { loc: page.locator(".kpi", { hasText: "Profit lost to empty shelves" }), side: "bottom", dx: 120 },
+      { loc: page.locator("section, .card").filter({ has: page.getByRole("heading", { name: /Why the shelf was empty/ }) }).last(), side: "top", dx: 130 },
+    ],
+  });
+
+  // 12. Sales → Finance → Risk
+  await report("12-risk", "/sales/risk", () => page.getByText(/^Top risk/).first(), {
+    scroll: () => scrollTo(page, page.getByText(/^Top risk/).first(), 90),
+    list: () => [
+      { loc: page.getByText(/^Top risk/), side: "bottom", dx: 120 },
+      { loc: page.locator(".kpi-grid"), side: "right", dx: -30 },
+      { loc: page.locator("#register").or(page.locator("section, .card").filter({ hasText: "Risks this week" })), side: "top", dx: 130 },
+    ],
+  });
 
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

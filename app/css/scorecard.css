@@ -1,1 +1,65 @@
-/* scorecard page styles. Owner: its page package. */
+/* Scorecard (Sales → Finance → Scorecard, app/(staff)/sales/scorecard/page.tsx). Owner: package P7.
+   Colours are the app's tokens only; a status always has words (chip--success / chip--warn / chip--danger). */
+
+/* Owed now: Usual / Late / Very late (PartsBars parts). Late and Very late also carry a warning icon in the legend. */
+.rpt-part--sc-usual { background: var(--rpt-paid); color: var(--rpt-paid-ink); }
+.rpt-part--sc-late { background: var(--warn); color: var(--surface); }
+.rpt-part--sc-very-late { background: var(--danger-bg); color: var(--on-danger); }
+.sc .rpt-bars__row { grid-template-columns: 5rem minmax(0, 1fr); }
+
+.sc-caption { margin: 0; }
+
+/* A section: its title (and a status chip when it has one), then the finding in one sentence. */
+.sc-section__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.sc-lead { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.sc-h3 { margin: var(--space-2) 0 0; font-size: 15px; line-height: 22px; font-weight: 600; }
+.sc-none { margin: 0; }
+
+/* Bottom line: up to three sentences, each with its status in words. */
+.sc-bottom { display: grid; margin: 0; padding: 0; list-style: none; }
+.sc-bottom__item { display: grid; gap: 6px; justify-items: start; padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.sc-bottom__item:first-child { border-top: 0; padding-top: 0; }
+.sc-bottom__item:last-child { padding-bottom: 0; }
+.sc-bottom__text { margin: 0; font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
+
+/* "→ Opportunity cost", "→ Risk": a text link with a tap area, its pending bar under it. */
+.sc-go { position: relative; display: inline-block; font-weight: 600; white-space: nowrap; color: var(--brand); text-decoration: none;
+  padding: 6px 0; margin: -6px 0; }
+.sc-go:hover { text-decoration: underline; }
+.sc-goline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px var(--space-2); margin: 0; padding-top: var(--space-3);
+  border-top: 1px solid var(--line); font-size: 15px; line-height: 22px; }
+.sc-goline__chip { flex: none; }
+.sc-goline__text { flex: 1 1 14rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* Tiles: the line under the figure, then the change against the period before, each on its own line. */
+.sc .sc-tile .kpi__meta { display: grid; gap: 2px; }
+.sc-delta { font-size: 13px; line-height: 18px; }
+.sc-note { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+
+/* Statements: the profit tree and Safe to distribute / reserve / owner capital. */
+.sc-tree, .sc-now { margin: 0; }
+
+/* Products: ranked rows wrap long product names instead of cutting them. */
+.sc .rank__label { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.sc .rank__value { white-space: nowrap; }
+
+/* Lines and flavours with too few days on the shelf to rank: folded under one line. */
+.sc-toofew { display: grid; gap: var(--space-2); border-top: 1px solid var(--line); padding-top: var(--space-2); }
+.sc-toofew > p { margin: 0; }
+.sc-toofew__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px;
+  cursor: pointer; list-style: none; font-size: 15px; line-height: 22px; }
+.sc-toofew__head::-webkit-details-marker { display: none; }
+.sc-toofew__title { font-weight: 600; }
+.sc-toofew__chevron { flex: none; color: var(--ink-muted); transition: transform var(--dur-sheet) ease; }
+.sc-toofew[open] .sc-toofew__chevron { transform: rotate(180deg); }
+.sc-toofew__head:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.sc-toofew__list { display: grid; margin: 0; padding: 0; list-style: none; }
+.sc-toofew__list li { display: grid; gap: 2px; padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.sc-toofew__list li:first-child { border-top: 0; }
+.sc-toofew__name { font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.sc-toofew__text { font-size: 13px; line-height: 18px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .sc-toofew__chevron { transition: none; } }
+
+/* How it's worked out */
+.sc-how .cat__name { font-size: 15px; }
+.sc-how__list { padding: var(--space-4) var(--space-4) var(--space-4) calc(var(--space-4) + 18px); }

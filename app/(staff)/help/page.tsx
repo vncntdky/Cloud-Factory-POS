@@ -1,11 +1,26 @@
-// Help: the app handbook (screens in pictures, words, what to do when something looks wrong) and the
-// shop's SOPs. Everyone; staff only see what applies to them. Content lives in lib/help.ts.
+// Help: the app handbook (screens in pictures, words, what to do when something looks wrong), the shop's SOPs,
+// and Planning (owner and manager: how the app plans the next batch and reads what empty shelves and risks
+// cost). Everyone; staff only see what applies to them. Content lives in lib/help.ts.
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
+import { LinkPending } from "@/components/LinkPending";
 import { Main } from "@/components/Main";
 import { Topbar } from "@/components/Topbar";
 import { requireActiveStaff } from "@/lib/auth";
-import { GOLDEN_RULES, PICTURES, PROBLEMS, SCREENS, SOPS, WHO_DOES_WHAT, WORDS, type Sop, type Step } from "@/lib/help";
+import {
+  GOLDEN_RULES,
+  PICTURES,
+  PLANNING,
+  PROBLEMS,
+  SCREENS,
+  SOPS,
+  WHO_DOES_WHAT,
+  WORDS,
+  type PlanPart,
+  type Sop,
+  type Step,
+} from "@/lib/help";
+import { ragChipClass, ragLabel, type Rag } from "@/lib/report-status";
 
 export const dynamic = "force-dynamic";
 
@@ -30,18 +45,61 @@ function Steps({ steps }: { steps: Step[] }) {
   );
 }
 
+/** One part of a Planning topic: its paragraphs, steps and table, in that order. */
+function PlanPartView({ part }: { part: PlanPart }) {
+  const head = part.table?.head ?? [];
+  return (
+    <div className="stack stack-2">
+      {part.title && <h3 className="help-sop__part">{part.title}</h3>}
+      {part.text?.map((t) => <p key={t}>{t}</p>)}
+      {part.steps && <Steps steps={part.steps} />}
+      {part.table && (
+        <div className="table-wrap">
+          <table className="table table--stack" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                {head.map((h, i) => (
+                  <th key={h} scope="col" role="columnheader">
+                    {i === 0 ? h : <span className={ragChipClass(RAGS[i - 1])}>{h}</span>}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {part.table.rows.map((r) => (
+                <tr key={r[0]} role="row">
+                  {r.map((c, i) => (
+                    <td key={i} role="cell" data-label={i === 0 ? "" : head[i]} className={i === 0 ? "cell-primary" : undefined}>
+                      {c}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The Colours table's columns after "What": green, amber, red. */
+const RAGS: Rag[] = ["green", "amber", "red"];
+
 function roleChip(sop: Sop) {
   if (sop.roles.length === 3) return "Everyone";
   if (sop.roles.length === 1) return "Owner";
   return "Owner & manager";
 }
 
-export default async function HelpPage({ searchParams }: { searchParams: Promise<{ tab?: string; sop?: string }> }) {
+export default async function HelpPage({ searchParams }: { searchParams: Promise<{ tab?: string; sop?: string; topic?: string }> }) {
   const { profile } = await requireActiveStaff();
   const sp = await searchParams;
-  const tab = sp.tab === "sops" ? "sops" : "guide";
   const manager = profile.role !== "cashier";
+  // Planning is for owners and managers; staff asking for it get the handbook.
+  const tab = sp.tab === "sops" ? "sops" : sp.tab === "planning" && manager ? "planning" : "guide";
   const openSop = Number(sp.sop) || null;
+  const openTopic = sp.topic ?? null;
   // Managers see every procedure (owner-only ones are marked Owner); staff see the ones they do.
   const sops = manager ? SOPS : SOPS.filter((s) => s.roles.includes(profile.role));
   const sopHref = (no: number) => `/help?tab=sops&sop=${no}#sop-${no}`;
@@ -53,19 +111,83 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       <Main>
         <div className="stack stack-6 narrow help">
           <nav className="segmented" aria-label="Help">
-            <Link className="segmented__option" href="/help" aria-current={tab === "guide" ? "page" : undefined}>
+            <Link className="segmented__option" style={{ position: "relative" }} href="/help" aria-current={tab === "guide" ? "page" : undefined}>
               Handbook
+              <LinkPending />
             </Link>
-            <Link className="segmented__option" href="/help?tab=sops" aria-current={tab === "sops" ? "page" : undefined}>
+            <Link className="segmented__option" style={{ position: "relative" }} href="/help?tab=sops" aria-current={tab === "sops" ? "page" : undefined}>
               SOPs
+              <LinkPending />
             </Link>
+            {manager && (
+              <Link
+                className="segmented__option"
+                style={{ position: "relative" }}
+                href="/help?tab=planning"
+                aria-current={tab === "planning" ? "page" : undefined}
+              >
+                Planning
+                <LinkPending />
+              </Link>
+            )}
           </nav>
 
-          {tab === "guide" ? (
+          {tab === "planning" ? (
+            <>
+              <p className="t-sm muted">
+                How the app plans the next batch, and how to read what empty shelves and risks cost: Restock → Next batch, and
+                Sales → Finance → Scorecard, Opportunity cost and Risk. Figures dated 30 Nov 2026 are examples; the pages show
+                today&apos;s.
+              </p>
+              <section className="stack stack-2" aria-labelledby="plan-t">
+                <h2 className="eyebrow" id="plan-t">
+                  Planning and risk
+                </h2>
+                {PLANNING.map((t) => (
+                  <details key={t.id} className="cat" id={t.id} open={openTopic === t.id}>
+                    <summary className="cat__head">
+                      <span className="cat__main">
+                        <span className="cat__name">{t.title}</span>
+                      </span>
+                      <Icon name="chevron-down" className="cat__chevron" />
+                    </summary>
+                    <div className="help-sop stack">
+                      {t.id === "plan-colours" && (
+                        <p className="cluster" aria-label="The three statuses">
+                          {RAGS.map((r) => (
+                            <span key={r} className={ragChipClass(r)}>
+                              {ragLabel(r)}
+                            </span>
+                          ))}
+                        </p>
+                      )}
+                      {t.parts.map((p, i) => (
+                        <PlanPartView key={i} part={p} />
+                      ))}
+                      {t.href && (
+                        <Link className="text-btn" style={{ position: "relative" }} href={t.href}>
+                          {t.open}
+                          <Icon name="chevron-right" />
+                          <LinkPending />
+                        </Link>
+                      )}
+                    </div>
+                  </details>
+                ))}
+              </section>
+            </>
+          ) : tab === "guide" ? (
             <>
               <p className="t-sm muted">
                 What each screen is for, the words the app uses, and what to do when something looks wrong. Step-by-step tasks
-                are under <Link href="/help?tab=sops">SOPs</Link>.
+                are under <Link href="/help?tab=sops">SOPs</Link>
+                {manager ? (
+                  <>
+                    ; how the app plans the next batch and reads risks is under <Link href="/help?tab=planning">Planning</Link>.
+                  </>
+                ) : (
+                  "."
+                )}
               </p>
 
               <section className="stack stack-2" aria-labelledby="pics-t">

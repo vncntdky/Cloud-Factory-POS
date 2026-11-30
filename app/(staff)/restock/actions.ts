@@ -5,7 +5,7 @@
 // role too.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireActiveStaff } from "@/lib/auth";
+import { requireActiveStaff, type ServerSupabase } from "@/lib/auth";
 import { friendlyError, type DbError } from "@/lib/db-errors";
 import { toCents } from "@/lib/format";
 import { UUID_RE } from "@/lib/ids";
@@ -248,7 +248,16 @@ export async function arriveBatch(batchId: string, _prev: RestockFormState, fd: 
   });
   if (error) return { error: friendlyError(error as DbError) };
   afterStockChange();
-  redirect(`/restock/batches/${batchId}?arrived=1`);
+  // Paid on pick-up the first time it arrived, then put back on the way? Offer to move those payments to this day.
+  const { batch, payments } = await batchDays(staff.supabase, batchId);
+  const old = batch
+    ? payments
+        .map((p) => p.paid_on)
+        .filter((d) => (!batch.ordered_on || d > batch.ordered_on) && d < date)
+        .sort()
+        .at(-1)
+    : undefined;
+  redirect(`/restock/batches/${batchId}?arrived=1${old ? `&move=${old}:${date}` : ""}`);
 }
 
 /** Tapped Arrived by mistake: the pieces come off the shelf and the batch is an order on the way again. */
@@ -256,10 +265,12 @@ export async function undoArrival(batchId: string, _prev: RestockFormState, _fd:
   if (!UUID_RE.test(batchId)) return { error: "That batch no longer exists." };
   const staff = await manager();
   if ("error" in staff) return { error: staff.error };
+  // The day it had arrived: its payments keep their days, and the batch page says so.
+  const { batch } = await batchDays(staff.supabase, batchId, false);
   const { error } = await staff.supabase.rpc("undo_batch_arrival", { p_batch: batchId });
   if (error) return { error: friendlyError(error as DbError) };
   afterStockChange();
-  redirect(`/restock/batches/${batchId}?back=1`);
+  redirect(`/restock/batches/${batchId}?back=1${batch?.received_on ? `&was=${batch.received_on}` : ""}`);
 }
 
 /** An order that was cancelled: removed with its lines (only when nothing is paid on it). */
@@ -321,6 +332,74 @@ export async function deleteBatchPayment(fd: FormData): Promise<void> {
   revalidatePath("/restock", "layout");
   revalidatePath("/sales/pnl");
   redirect(`/restock/batches/${batchId}?paid=${error ? "error" : "removed"}#payments`);
+}
+
+type DayPayment = { id: string; batch_id: string; amount_cents: number; paid_on: string; source: string; note: string | null };
+
+/**
+ * A batch's order and arrival days and its payments to the supplier, read fresh. Used to offer moving pick-up
+ * payments when the day it arrived changes (Arrived again, or a date edit). Filtered here by id as well.
+ */
+async function batchDays(supabase: ServerSupabase, batchId: string, withPayments = true) {
+  try {
+    const [b, p] = await Promise.all([
+      supabase.from("stock_batches").select("id, ordered_on, received_on").eq("id", batchId),
+      withPayments
+        ? supabase.from("batch_payments").select("id, batch_id, amount_cents, paid_on, source, note").eq("batch_id", batchId).order("paid_on")
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    const batch = ((b.data ?? []) as { id: string; ordered_on: string | null; received_on: string | null }[]).find((x) => x.id === batchId) ?? null;
+    const payments = ((p.data ?? []) as DayPayment[]).filter((x) => x.batch_id === batchId);
+    return { batch, payments, failed: !!(b.error || p.error) };
+  } catch {
+    return { batch: null, payments: [] as DayPayment[], failed: true };
+  }
+}
+
+/** "&move=OLD:NEW" when the arrival day changed and payments are still dated the old day; "" otherwise. */
+function moveAfterDateChange(old: string | null | undefined, now: string, payments: DayPayment[]) {
+  return old && old !== now && payments.some((p) => p.paid_on === old) ? `${old}:${now}` : "";
+}
+
+/**
+ * Paid on pick-up, and the day the batch arrived changed: move its payments dated `from` (the ids shown on the page,
+ * each checked again here) to `to`, the day it arrived now. Each keeps its amount, whose money and note.
+ */
+export async function movePickupPayments(
+  batchId: string,
+  from: string,
+  to: string,
+  _prev: RestockFormState,
+  fd: FormData,
+): Promise<RestockFormState> {
+  if (!UUID_RE.test(batchId) || !isIsoDate(from) || !isIsoDate(to) || from === to) return { error: "That batch no longer exists." };
+  const staff = await manager();
+  if ("error" in staff) return { error: staff.error };
+  const ids = fd
+    .getAll("id")
+    .map(String)
+    .filter((id) => UUID_RE.test(id));
+  const { batch, payments, failed } = await batchDays(staff.supabase, batchId);
+  if (failed) return { error: "Couldn't load this batch's payments. Try again." };
+  if (!batch) return { error: "That batch no longer exists." };
+  if (batch.received_on !== to) return { error: "The day it arrived was changed again. Open the batch again to check its payments." };
+  const moving = payments.filter((p) => ids.includes(p.id) && p.paid_on === from);
+  if (moving.length === 0) return { error: "Those payments were changed or removed. Check them below." };
+  for (const p of moving) {
+    const { error } = await staff.supabase.rpc("update_batch_payment", {
+      p_id: p.id,
+      p: { amount_cents: p.amount_cents, source: p.source, paid_on: to, note: p.note ?? "" },
+    });
+    if (error) {
+      revalidatePath("/restock", "layout");
+      revalidatePath("/sales/pnl");
+      return { error: friendlyError(error as DbError) };
+    }
+  }
+  revalidatePath("/restock", "layout");
+  revalidatePath("/sales/pnl");
+  revalidatePath("/sales/report");
+  redirect(`/restock/batches/${batchId}?paid=moved#payments`);
 }
 
 /** Where the P&L and expense forms send you back to. */
@@ -594,6 +673,8 @@ export async function setBatchReceivedOn(batchId: string, compare: string, _prev
   if ("error" in staff) return { error: staff.error };
   const date = text(fd, "received_on", 10);
   if (!isIsoDate(date)) return { error: "Pick the date it arrived.", field: "received_on" };
+  // The day it arrived until now: payments dated that day may have been paid on pick-up.
+  const before = await batchDays(staff.supabase, batchId);
   const { error } = await staff.supabase.rpc("set_batch_received_on", { p_batch: batchId, p_date: date });
   if (error) return { error: friendlyError(error as DbError), field: "received_on" };
   revalidatePath("/restock", "layout");
@@ -602,6 +683,8 @@ export async function setBatchReceivedOn(batchId: string, compare: string, _prev
   const q = new URLSearchParams({ batch: batchId });
   if (compare === "all" || compare === "none" || UUID_RE.test(compare)) q.set("vs", compare);
   q.set("date", "saved");
+  const move = moveAfterDateChange(before.batch?.received_on, date, before.payments);
+  if (move) q.set("move", move);
   redirect(`/sales/report?${q.toString()}`);
 }
 
@@ -619,6 +702,8 @@ export async function updateBatchDetails(batchId: string, _prev: RestockFormStat
   const ordered = text(fd, "ordered_on", 10);
   if (ordered && !isIsoDate(ordered)) return { error: "Pick the date it was ordered.", field: "ordered_on" };
   if (!arrived && !ordered) return { error: "Pick the date it was ordered.", field: "ordered_on" };
+  // The day it arrived until now: payments dated that day may have been paid on pick-up.
+  const before = arrived ? await batchDays(staff.supabase, batchId) : null;
   const { error } = await staff.supabase.rpc("update_batch_details", {
     p_batch: batchId,
     p: { supplier: text(fd, "supplier", 60), ...(arrived ? { received_on: date } : {}), ordered_on: ordered, note: text(fd, "note") },
@@ -626,5 +711,6 @@ export async function updateBatchDetails(batchId: string, _prev: RestockFormStat
   if (error) return { error: friendlyError(error as DbError), field: /order/i.test(error.message) ? "ordered_on" : undefined };
   revalidatePath("/restock", "layout");
   revalidatePath("/sales/pnl");
-  redirect(`/restock/batches/${batchId}?details=saved`);
+  const move = before ? moveAfterDateChange(before.batch?.received_on, date, before.payments) : "";
+  redirect(`/restock/batches/${batchId}?details=saved${move ? `&move=${move}` : ""}`);
 }

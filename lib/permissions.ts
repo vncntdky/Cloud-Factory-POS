@@ -14,7 +14,8 @@ export type Capability =
   | "editSettings"
   | "manageStaff" // roles, activate, deactivate
   | "deleteRecords" // permanently delete test sales and products (owner only)
-  | "seeReports"; // the batch report on Sales → Finance → Report (owner only)
+  | "seeReports" // the batch report on Sales → Finance → Report (owner only)
+  | "reviewRisks"; // set how likely a risk is on Sales → Finance → Risk (owner only; review_risk)
 
 const MANAGER: Capability[] = [
   "seeCosts",

@@ -1,6 +1,7 @@
 // Data for the Restock tab, shared by its pages and actions. Owners and managers only (the
 // database functions return nothing to anyone else).
 import type { ServerSupabase } from "@/lib/auth";
+import type { BatchPlan } from "@/lib/batch-plan";
 import type { PaymentSource } from "@/lib/supplier-payments";
 import { DEFAULT_PLAN, PACE_DAYS, leadTimes, planProduct, type Pace, type ProductPlan, type RestockPlan } from "@/lib/restock";
 
@@ -81,6 +82,15 @@ export async function loadReorderPlan(supabase: ServerSupabase) {
     // Without the orders, pieces already on the way would be suggested again.
     error: products.error ?? pace.error ?? batches.error ?? lines.error ?? null,
   };
+}
+
+/**
+ * The per-batch plan for the Next batch card and Order stock ?plan=1: batch_plan() (owners and managers; the
+ * database checks). Its own error, so the rest of the Reorder view still shows when it fails.
+ */
+export async function loadBatchPlan(supabase: ServerSupabase) {
+  const { data, error } = await supabase.rpc("batch_plan");
+  return { plan: error || !data ? null : (data as BatchPlan), error: error ?? (data ? null : { message: "The plan came back empty." }) };
 }
 
 type OrderBatch = { id: string; batch_no: number; supplier: string | null; ordered_on: string | null; received_on: string | null };

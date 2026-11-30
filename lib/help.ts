@@ -1,6 +1,7 @@
-// Help: the app handbook and the shop's standard operating procedures (SOPs), shown on /help.
-// Kept in step with the "Cloud Factory POS — Standard Operating Procedures" doc (link in CLAUDE.md). Change both
-// together: `node docs/sop-doc.js` prints this file as the doc's markdown sections.
+// Help: the app handbook, the shop's standard operating procedures (SOPs) and how the app plans (Planning), shown on
+// /help. Kept in step with the "Cloud Factory POS — Standard Operating Procedures" doc (link in CLAUDE.md; tabs SOPs,
+// App handbook, Planning and risk). Change both together: `node docs/sop-doc.js` prints this file as the doc's
+// markdown sections.
 import type { StaffRole } from "@/lib/auth";
 
 /** A step, optionally with sub-points. */
@@ -26,7 +27,7 @@ export const GOLDEN_RULES = [
   "Every count and loss names the batch the pieces came from.",
   "Ring up every sale in the app at the moment it happens, even when the buyer pays later.",
   "Wrong entry? Use Fix, Edit or Void on that entry (undo for a distribution). Don't enter an opposite entry to cancel it out.",
-  "Order stock in the app the day you order it, and tap Arrived on it the day it comes in.",
+  "Order stock in the app the day you order it, right after you send the order, and tap Arrived on it the day it comes in.",
   "Money only leaves the business three ways, each entered in the app: a payment to a supplier on its batch (the day it was paid), an expense, or an owner distribution (owner only). Money the owners put in is recorded as owner capital, never as a sale.",
 ];
 
@@ -39,6 +40,8 @@ export const WHO_DOES_WHAT: { task: string; owner: boolean; manager: boolean; st
   { task: "Void a sale, see past days", owner: true, manager: true, staff: false },
   { task: "Expenses, dashboard, Finance (view)", owner: true, manager: true, staff: false },
   { task: "Set the inventory reserve for the next restock", owner: true, manager: true, staff: false },
+  { task: "Scorecard, Opportunity cost, Risk (view)", owner: true, manager: true, staff: false },
+  { task: "Set assumed risk likelihoods", owner: true, manager: false, staff: false },
   { task: "Batch report, owner distributions, owner capital, tax rate, profit split", owner: true, manager: false, staff: false },
   { task: "Delete test sales or products, shop settings, staff accounts", owner: true, manager: false, staff: false },
 ];
@@ -158,20 +161,22 @@ export const SOPS: Sop[] = [
     no: 3,
     title: "Order stock, and tap Arrived when it comes",
     who: "Owner or manager.",
-    when: "The day you order from a supplier, and the day the order comes in, before any of it is sold.",
+    when: "The day you order from a supplier (by the Order-by day on Restock → Next batch), and the day the order comes in, before any of it is sold.",
     roles: MGR,
     parts: [
       {
         title: "Order",
         steps: [
-          "Go to Restock and tap Order stock. Ordering the suggested order? On Reorder, tap Order this instead: each product starts at the pieces suggested.",
+          "Go to Restock. On Reorder, the Next batch card says what to order and by when (SOP 14). Tap Order this: each flavour starts at the card's pieces. (Order stock opens an empty order.)",
           "Enter the Supplier, Ordered on (the day you ordered, up to 60 days back) and a Note (for example the order number).",
           "For each product you ordered, enter the pieces and the cost per piece. Use the category chips or Find a product to get to it faster.",
           "A product that isn't listed: if it's new, add it first with SOP 2 (0 pieces). If it's under Not for sale in Inventory, tick For sale on its page first (SOP 2).",
           "Under Restock costs, tap Add and enter the shipping, tax, MOOE and other fees you already know. You can add the rest when it arrives.",
+          "Ask the supplier to accept payment on pick-up. The company fund then has the days until pick-up to collect what buyers owe: Risk → Money for the next batch shows how likely it is to be enough.",
           "Under Payment, pick how it was paid: Paid in full, Downpayment (enter the amount paid now) or Cash on pick-up (nothing paid yet).",
           "Then pick Whose money paid: Company fund (what sales brought in), Owner's money or Investment. Owner's money and investment count as owner capital, not as the shop's cash.",
-          "Tap Save order. It shows under Restock → Batches with On the way. Its pieces are not on the shelf yet and can't be sold, but the reorder plan counts them so they aren't ordered twice.",
+          "Tap Save order right after you send the order to the supplier. The time you save it is the order's time (one saved on a later day counts from noon of its order day). That time decides whether an empty shelf counts as Ordered late or Supplier slower than usual (Sales → Finance → Opportunity cost).",
+          "The order shows under Restock → Batches with On the way. Its pieces are not on the shelf yet and can't be sold. Next batch counts them and plans the batch after this one, so nothing is ordered twice.",
           "If the company fund paid or will pay for it, tap “decide what to keep for the next restock” on its page (or go to Sales → Finance) and set the inventory reserve (SOP 14).",
         ],
       },
@@ -234,6 +239,8 @@ export const SOPS: Sop[] = [
           "Paid the rest later (on pick-up or after)? On the batch page, under Paid to the supplier, tap Record a payment. The amount starts at what is still to pay. Enter the day it was paid, whose money paid and a note, then tap Save payment.",
           "Wrong amount, day or whose money? Tap Edit next to the payment. Entered by mistake? Tap the bin next to it.",
           "The app refuses a payment above what is still to pay. If the pieces or costs were fixed after it was paid, check the payments again.",
+          "If you paid on pick-up, check the payment's day after you change the batch's dates. After Arrived on a new day, or a new arrival date, the batch page asks “Paid on pick-up? Move it to …”: tap Move to … to give the payment the new day, or Keep the day.",
+          "After Not here yet? Put it back on the way, payments stay on their day. If you paid on pick-up, move them when it arrives again.",
         ],
       },
       {
@@ -248,6 +255,7 @@ export const SOPS: Sop[] = [
         steps: [
           "On the batch page, tap Edit supplier, dates or note (Edit supplier, order date or note while it is on the way). Change the Supplier, Ordered on, Arrived on or Note, then tap Save changes.",
           "The arrival day can be changed any time, to any day from the day it was ordered to today. Owner: it can also be changed on the batch's report (Sales → Finance → Report): tap Change the date it arrived, pick the day, then Save changes.",
+          "Paid on pick-up? After a new arrival day, check the payment's day (Payments to the supplier, above).",
         ],
       },
     ],
@@ -412,7 +420,7 @@ export const SOPS: Sop[] = [
         ],
       },
     ],
-    check: "The buyer's balance went down, and paid-in-full sales leave the list. Follow up on anyone who owes for more than 7 days.",
+    check: "The buyer's balance went down, and paid-in-full sales leave the list. Owner or manager: chase from the Late day (Sales → Finance → Risk → Credit; 11 days on 30 Nov). Very late (18 days on 30 Nov): no new credit for that buyer until it is paid.",
   },
   {
     no: 10,
@@ -499,12 +507,23 @@ export const SOPS: Sop[] = [
   },
   {
     no: 13,
-    title: "Weekly review: Dashboard and Finance",
-    who: "Owner and manager together.",
-    when: "Once a week, same day each week.",
+    title: "Weekly review: Scorecard, Risk and Finance",
+    who: "Owner and manager together. Setting how likely a risk is: owner.",
+    when: "Every Monday (the same day each week).",
     roles: MGR,
     parts: [
       {
+        title: "Monday: Scorecard and Risk (10 minutes)",
+        steps: [
+          "Open Sales → Finance → Scorecard. Pick Week, then Last. Read the Bottom line: up to three things to act on first.",
+          "Open Opportunity cost, Week, Last. If the shelf was empty, read why and fix the largest reason. Each reason says what to do.",
+          "Open Risk. Read the top three risks under Risks this week, and act on every one marked Act now.",
+          "Owner: set how likely the three assumed risks are (R3 tax, R5 supplier can't supply, R6 a payout leaves the next order short). Pick the Likelihood, add a note, tap Save likelihood. Until you do, the page says “Not reviewed this week”.",
+          "First week of the month: Scorecard Month → Last. Each quarter, with the accountant: Quarter → Last (for the BIR 2551Q).",
+        ],
+      },
+      {
+        title: "Shelf, Dashboard and Finance",
         steps: [
           "Count the shelf for the products that sell most (SOP 5).",
           "Open Sales → Dashboard. Note net sales against the previous period, profit per piece, and still owed. Use the category filter to check each category.",
@@ -531,36 +550,40 @@ export const SOPS: Sop[] = [
         ],
       },
     ],
-    check: "You both agree on what to reorder (SOP 14) and whether to distribute profit (SOP 15).",
+    check: "You both agree on what to reorder (SOP 14) and whether to distribute profit (SOP 15), and every risk marked Act now has someone and a day to fix it.",
   },
   {
     no: 14,
-    title: "Plan the next restock and set the inventory reserve",
+    title: "Plan the next batch and set its reserve",
     who: "Owner or manager.",
-    when: "At the weekly review, when products show low stock, and right after you order.",
+    when: "At the weekly review, before the Order-by day on Restock → Next batch, and right after each pick-up.",
     roles: MGR,
     parts: [
       {
-        title: "Plan the order",
+        title: "Plan the order: Next batch",
         steps: [
-          "Go to Restock. Check the plan once: tap Change these days and set Batch arrives in, Spare days and Each order lasts, then tap Save plan.",
-          "Read the suggested order. It uses how fast each product sells, minus what's on the shelf (less what's reserved) and what's already on the way. On the way lists your open orders.",
-          "Under How it's worked out, Order to arrival shows how many days your recent orders took from ordering to Arrived. Tap Use N days for delivery to plan with that.",
-          "Adjust for what you know (a flavour being discontinued, a promo coming), then tap Copy order list and paste it in your message to the supplier. Tap Order this to record the order (SOP 3).",
+          "Go to Restock. On Reorder, the Next batch card comes first. Its first line says which batch to order, how many pieces, about what it costs and by when. On 30 Nov it said “Order Batch 4 today: 30 pieces, about ₱5,472 (22 pods, 8 devices). Its order-by day was Sat 28 Nov.”",
+          "Order by the Order-by day. Its chip says On track (more than 3 days away), Watch (within 3 days) or Act now (passed, and nothing on the way). With a batch on the way, the card plans the one after it.",
+          "Read Pieces, Cost with fees and Money on pick-up. “4 times in 5: ₱X” is what the company fund will hold on pick-up day in 4 cases out of 5. The card never plans more than that.",
+          "If it says “The fund can pay for N of the M pieces one batch needs”, collect what's owed, or ask the supplier to accept payment on pick-up, to order more.",
+          "Check the list by flavour. The fastest sellers get the most, less what is still on the shelf. Adjust for what you know (a flavour the supplier is out of, a promo coming). A product line with nothing on the shelf, such as one you want to try, is left to you.",
+          "Tap Copy order list and paste it in your message to the supplier. Then tap Order this to record the order with the card's pieces (SOP 3), right after you send it.",
           "If you see Update low-stock alerts (with a number), tap it. It sets each selling product's low-stock alert to its reorder point, so the badge comes on at the right time.",
+          "How it's worked out, at the bottom of the card, shows the pace, the delivery days, what one batch needs and the money cap (Help → Planning). The old pace-based plan is folded under Pace-based plan (used after Batch 7 has sold out): it is not used yet.",
         ],
       },
       {
-        title: "Set the inventory reserve",
+        title: "Set the next batch's reserve right after the pick-up",
         steps: [
+          "When you pay for a batch from the company fund (at order or on pick-up), the payment uses up the inventory reserve and Finance asks again. Set the next batch's reserve that same day, before any payout: a payout made first can leave the next order short.",
           "Go to Sales → Finance. On the Overview, find the Inventory reserve card. If it isn't asking you, tap Change the amount.",
-          "Pick a quick amount (Same as Batch N, All spare cash, Nothing) or type the expected cost of the order, including shipping. Restock shows the suggested order “about ₱X at cost” as a guide.",
-          "Read “Leaves ₱X of spare cash”, add a note (for example “Black TEO reorder”), and tap Keep this amount.",
+          "Pick a quick amount (Same as Batch N, All spare cash, Nothing) or type the next batch's cost with fees, from Restock → Next batch.",
+          "Read “Leaves ₱X of spare cash”, add a note (for example “Batch 5”), and tap Keep this amount.",
           "When you order (SOP 3), the part the company fund pays, now or on pick-up, comes off the reserve, and Finance asks you to decide again.",
         ],
       },
     ],
-    check: "The Inventory reserve shows your amount and the question is gone.",
+    check: "The Next batch card's order is recorded by its Order-by day. The Inventory reserve shows your amount and the question is gone; Risk → Payout shows Reserve against the next batch On track.",
   },
   {
     no: 15,
@@ -573,9 +596,10 @@ export const SOPS: Sop[] = [
         steps: [
           "Make sure the expenses are entered (SOP 11) and the inventory reserve is set (SOP 14).",
           "Go to Sales → Finance and read Safe to distribute. It is the lower of profit kept in the business and spare cash (cash minus the tax reserve, what is still owed to suppliers and the inventory reserve).",
-          "Tap Record distribution. The amount starts at the full safe amount. Change it if you pay out less. The app refuses more than Safe to distribute.",
+          "Open Risk → Payout and read Suggested payout. Pay out no more than Suggested payout: the app allows up to Safe to distribute, but the next order may need the difference (Hold for the next batch).",
+          "Tap Record distribution (on the Overview). The amount starts at the full safe amount: change it to the suggested payout or less. The app refuses more than Safe to distribute.",
           "Check the shares shown under the amount: “Owner gets ₱X, manager ₱Y”. They follow the profit split in Finance settings (SOP 16).",
-          "Add a note (for example “Batch 1 profit, week of 10 Nov”), then tap Distribute ₱X. It is dated today (change the date with Edit, step 7).",
+          "Add a note (for example “Batch 1 profit, week of 10 Nov”), then tap Distribute ₱X. It is dated today (change the date with Edit, step 8).",
           "Pay out the shares from the cash or bank the money is in, the same day.",
           "Wrong amount, date or note? Tap Edit next to it in the Distributed list. Entered by mistake? Tap undo.",
         ],
@@ -667,7 +691,28 @@ export const SCREENS: { screen: string; who: string; what: string; href: string;
     who: "Owner, manager",
     href: "/sales/pnl",
     managers: true,
-    what: "Overview (safe to distribute, what should be in the register, where the cash went, distributions, inventory reserve, who owes, and Finance settings: the owner's tax rate and split), Profit & loss, Cash flow, Balance with owner capital, stock on the way and what is owed to suppliers, and Batches: the running net profit with each batch's owner and manager share, and each batch's full statement. Owner: Report compares one batch with another, with charts by day, where each peso went, who still owes, each flavour and the two statements side by side.",
+    what: "Overview (safe to distribute, what should be in the register, where the cash went, distributions, inventory reserve, who owes, and Finance settings: the owner's tax rate and split), then Scorecard, Opportunity cost and Risk (below), Profit & loss, Cash flow, Balance with owner capital, stock on the way and what is owed to suppliers, and Batches: the running net profit with each batch's owner and manager share, and each batch's full statement. Owner: Report compares one batch with another, with charts by day, where each peso went, who still owes, each flavour and the two statements side by side.",
+  },
+  {
+    screen: "Sales → Finance → Scorecard",
+    who: "Owner, manager",
+    href: "/sales/scorecard",
+    managers: true,
+    what: "The report for a week, month or quarter (This or Last) in six sections: bottom line, profit, shelf, collections, cash and payouts, products. Each against the period before, per day open. Links to Opportunity cost and Risk.",
+  },
+  {
+    screen: "Sales → Finance → Opportunity cost",
+    who: "Owner, manager",
+    href: "/sales/opportunity",
+    managers: true,
+    what: "What empty shelves cost in profit, and why: ordered late, supplier slower than usual, waiting for money, no order day. One line per empty stretch, other costs of money tied up, and whether the shelf is empty now. Week, Month or Quarter, This or Last.",
+  },
+  {
+    screen: "Sales → Finance → Risk",
+    who: "Owner, manager; the owner sets the assumed likelihoods",
+    href: "/sales/risk",
+    managers: true,
+    what: "What could go wrong next, in pesos, and what to do: the risks ranked by expected loss, the money for the next batch (fund on pick-up, chance short), credit (Late, Very late), stock and the order-by day, payout (hold, suggested payout), supplier, product lines and tax. Always as of now.",
   },
   {
     screen: "Inventory",
@@ -680,7 +725,7 @@ export const SCREENS: { screen: string; who: string; what: string; href: string;
     who: "Owner, manager",
     href: "/restock",
     managers: true,
-    what: "Reorder: the suggested order (counting what's on the way), orders on the way, how many days orders took to arrive, with Order this, Copy order list and Update low-stock alerts. Order stock, and Receive batch for stock already here. Batches: orders on the way, each delivery's sales, what customers still owe, what is still to pay suppliers, and its net profit so far with the owner and manager shares; an order's page has Arrived and its payments; a batch's page has its payments, profit and loss, restock costs, expenses, and Fix for each product line. Expenses.",
+    what: "Reorder: Next batch: what to order now, by when, and what the fund can pay, with the list by flavour, Order this and Copy order list. Below it, each product's stock (Order now, Within a week, Enough stock), orders on the way, how many days orders took to arrive, Update low-stock alerts, and the pace-based plan for later (not used yet). Order stock, and Receive batch for stock already here. Batches: orders on the way, each delivery's sales, what customers still owe, what is still to pay suppliers, and its net profit so far with the owner and manager shares; an order's page has Arrived and its payments; a batch's page has its payments, profit and loss, restock costs, expenses, and Fix for each product line. Expenses.",
   },
   {
     screen: "Collectibles (Owed on a phone)",
@@ -746,6 +791,20 @@ export const PICTURES: { id: string; title: string; sop: number; img: string; al
     steps: [
       "Reserved shows the pieces held and how many are free to sell.",
       "Tap Reserve, then enter the customer's name, pieces and pickup date.",
+    ],
+  },
+  {
+    id: "next-batch",
+    title: "Next batch: what to order",
+    sop: 14,
+    img: "/help/next-batch.webp",
+    alt: "Restock, Next batch card: what to order and by when, order-by day, the list by flavour, Order this",
+    managers: true,
+    steps: [
+      "The first line: which batch to order, how many pieces, about what it costs, and by when.",
+      "Order by, with its status: On track, Watch or Act now.",
+      "The pieces for each flavour.",
+      "Tap Order this to record the order with these pieces (SOP 3), or Copy order list for the supplier.",
     ],
   },
   {
@@ -822,6 +881,45 @@ export const PICTURES: { id: string; title: string; sop: number; img: string; al
       "Gross margin: what's left after the landed cost of the pieces sold.",
       "Net profit after expenses and the tax estimate. Tap it for the full Profit & loss.",
       "Closing cash. Tap it for the Cash flow.",
+    ],
+  },
+  {
+    id: "scorecard",
+    title: "Scorecard: the week, month or quarter",
+    sop: 13,
+    img: "/help/scorecard.webp",
+    alt: "Scorecard: period chips, bottom line, profit against the period before",
+    managers: true,
+    steps: [
+      "Pick Week, Month or Quarter, then This or Last.",
+      "Bottom line: up to three things to act on first.",
+      "Profit, against the period before per day open (▲ up, ▼ down).",
+    ],
+  },
+  {
+    id: "opportunity",
+    title: "Opportunity cost: what empty shelves cost",
+    sop: 13,
+    img: "/help/opportunity.webp",
+    alt: "Opportunity cost: period chips, profit lost to empty shelves, why the shelf was empty",
+    managers: true,
+    steps: [
+      "Pick Week, Month or Quarter, then This or Last.",
+      "Profit lost to empty shelves (about), and what ordering on time would have saved.",
+      "Why the shelf was empty: each reason with its days, pesos, status and what to do.",
+    ],
+  },
+  {
+    id: "risk",
+    title: "Risk: what could go wrong next",
+    sop: 13,
+    img: "/help/risk.webp",
+    alt: "Risk: the top risk, expected loss, chance short on pick-up, risks this week",
+    managers: true,
+    steps: [
+      "The top risk and what to do about it.",
+      "Expected loss of all risks, the chance the fund is short on pick-up, what buyers owe, the suggested payout.",
+      "Risks this week, ranked: how likely × how much, with the status. Owner: set the assumed ones and tap Save likelihood.",
     ],
   },
   {
@@ -939,6 +1037,91 @@ export const WORDS: { word: string; meaning: string; managers?: boolean }[] = [
     meaning: "The lower of profit kept and spare cash (cash minus the tax reserve, what is owed to suppliers and the inventory reserve). Only the owner records distributions, shared by the profit split in Finance settings.",
     managers: true,
   },
+  {
+    word: "Next batch",
+    meaning: "The card at the top of Restock → Reorder: which batch to order, how many pieces of each flavour, what it costs with fees, the day to order by, and what the company fund can pay on pick-up.",
+    managers: true,
+  },
+  {
+    word: "Plan one batch at a time",
+    meaning: "How the app sizes the next order until Batch 7 has sold out: what one batch needs (the pace over the usual days between orders, plus buyers waiting on an empty shelf, plus a spare for a slow delivery), never more than the fund will have on pick-up 4 times in 5. Help → Planning explains it.",
+    managers: true,
+  },
+  {
+    word: "Order-by day",
+    meaning: "The latest time to order so the next batch arrives before the shelf is empty: when the pods run out at the usual pace, minus the usual delivery days. On track more than 3 days away, Watch within 3 days, Act now once passed with nothing on the way.",
+    managers: true,
+  },
+  {
+    word: "Opportunity cost",
+    meaning: "Profit the shop could have made but didn't. Sales → Finance → Opportunity cost shows what empty shelves cost, and why, plus the cost of money tied up in what buyers owe and in stock (at 3% a month, the owners' cost of money).",
+    managers: true,
+  },
+  {
+    word: "Profit lost to empty shelves",
+    meaning: "The time with nothing on the shelf × the usual pace (pieces a day on days with stock, over 90 days) × profit a piece. Shown as “about”, because some buyers only wait and buy later.",
+    managers: true,
+  },
+  {
+    word: "Ordered late",
+    meaning: "The part of an empty stretch that an order placed by the Order-by day would have avoided.",
+    managers: true,
+  },
+  {
+    word: "Supplier slower than usual",
+    meaning: "The part of an empty stretch when the order was in on time but hadn't arrived after the usual delivery days. An order with no time recorded counts from noon of its day.",
+    managers: true,
+  },
+  {
+    word: "Waiting for money",
+    meaning: "The part of an empty stretch when the company fund couldn't pay what was due when it was due.",
+    managers: true,
+  },
+  {
+    word: "No order day",
+    meaning: "The batch has no order day recorded, so ordering late and a slow delivery can't be told apart. Record every order with its day (SOP 3).",
+    managers: true,
+  },
+  {
+    word: "Thin shelf",
+    meaning: "Only a few flavours left: 30% or fewer of a full shelf (the most flavours out at once in the last 90 days), but not empty. Full is 70% or more. Thin days come just before empty days. “Up to” on Opportunity cost also counts the time short of full as lost, as an upper bound.",
+    managers: true,
+  },
+  {
+    word: "Expected loss",
+    meaning: "How likely a risk is × how much it would cost if it happens. Risk adds them up and ranks the risks by it.",
+    managers: true,
+  },
+  {
+    word: "Likelihood (computed, assumed)",
+    meaning: "How likely a risk is. Computed ones come from the records. Assumed ones (tax due at 3%, the supplier can't supply for a week, a payout leaves the next order short) are a starting guess until the owner sets them at the Monday review.",
+    managers: true,
+  },
+  {
+    word: "Fund on pick-up (4 times in 5)",
+    meaning: "What the company fund is likely to hold on the day the next batch is picked up: the fund now, plus what buyers are likely to pay by then, plus the shelf's own sales, minus running costs. “4 times in 5” is the amount it reaches in 4 cases out of 5; the Next batch plan never costs more.",
+    managers: true,
+  },
+  {
+    word: "Chance short on pick-up",
+    meaning: "How often the fund on pick-up day would be less than the batch's cost, from how fast buyers pay and when the batch may arrive.",
+    managers: true,
+  },
+  {
+    word: "Late / Very late",
+    meaning: "What buyers owe, by how old it is, measured against how fast past buyers paid in full. Late: older than when 4 in 5 had paid (11 days on 30 Nov). Very late: older than when 19 in 20 had paid, and at least a week after Late (18 days on 30 Nov). Very late money isn't counted as coming in.",
+    managers: true,
+  },
+  {
+    word: "Hold for the next batch",
+    meaning: "What to keep before any payout: the part of the next batch's cost that the money coming in by pick-up won't cover (4 times in 5), plus a month of running costs.",
+    managers: true,
+  },
+  {
+    word: "Suggested payout",
+    meaning: "The most to pay out now so the next order is still covered: the fund now minus the hold, never more than Safe to distribute. Risk → Payout shows it.",
+    managers: true,
+  },
   { word: "Void / Delete", meaning: "Void cancels a real sale and keeps it on record. Delete removes a test sale completely (owner only)." },
   {
     word: "Fix",
@@ -991,7 +1174,7 @@ export const PROBLEMS: { see: string; doThis: string; managers?: boolean }[] = [
   },
   {
     see: "Cash doesn't match Finance → Should be in the register",
-    doThis: "That figure is all the paper cash since opening. Payments by GCash or bank, a float, cash taken out, drawer cash paid to a supplier but not recorded yet and capital put in by bank all make your count differ: follow SOP 13 step 6.",
+    doThis: "That figure is all the paper cash since opening. Payments by GCash or bank, a float, cash taken out, drawer cash paid to a supplier but not recorded yet and capital put in by bank all make your count differ: follow SOP 13 (Shelf, Dashboard and Finance, step 6).",
     managers: true,
   },
   {
@@ -1001,8 +1184,254 @@ export const PROBLEMS: { see: string; doThis: string; managers?: boolean }[] = [
   },
   { see: "A distribution was entered by mistake", doThis: "Owner taps undo next to it in the Distributed list (SOP 15).", managers: true },
   {
+    see: "Order-by says Act now (Restock → Next batch or Risk)",
+    doThis: "The order-by day passed and nothing is on the way. Order today (SOP 3, SOP 14): each day of delay costs about one empty day's profit (₱478 on 30 Nov).",
+    managers: true,
+  },
+  {
+    see: "Chance short on pick-up says Watch or Act now (Risk)",
+    doThis: "Ask the supplier to accept payment on pick-up, chase Late buyers, make no payout, and order what the fund can pay (the Next batch card already does).",
+    managers: true,
+  },
+  {
+    see: "A buyer's balance is Very late (Risk → Credit)",
+    doThis: "Chase it first. No new credit for that buyer until it is paid (SOP 9).",
+    managers: true,
+  },
+  {
+    see: "Risk says “Not reviewed this week”",
+    doThis: "Owner: on Risk, under Risks this week, set how likely R3, R5 and R6 are and tap Save likelihood (SOP 13).",
+    managers: true,
+  },
+  {
+    see: "Opportunity cost says “The shelf is empty now”",
+    doThis: "Open the batch on the way (Restock → Batches) and message the supplier about its pick-up day. Nothing on the way? Order today (SOP 3). Tap Arrived the moment it comes.",
+    managers: true,
+  },
+  {
+    see: "Next batch says the fund can pay for fewer pieces than one batch needs",
+    doThis: "Collect what's owed (SOP 9) and ask the supplier to accept payment on pick-up. The plan grows as the fund does. The owners can also put money in as owner capital (SOP 16).",
+    managers: true,
+  },
+  {
+    see: "A supplier payment still shows the old pick-up day",
+    doThis: "Open the batch. Tap Move to … when it asks, or tap Edit next to the payment and change its day (SOP 4).",
+    managers: true,
+  },
+  {
     see: "Balance totals don't match",
     doThis: "They always should. Write down both numbers and tell the developer the same day.",
     managers: true,
+  },
+];
+
+/** A part of a Planning topic: paragraphs, numbered steps and/or a small table (each optional). */
+export type PlanPart = { title?: string; text?: string[]; steps?: Step[]; table?: { head: string[]; rows: string[][] } };
+export type PlanTopic = { id: string; title: string; managers: true; href?: string; open?: string; parts: PlanPart[] };
+
+/**
+ * Help → Planning (owner and manager): how the app plans the next batch and reads what empty shelves and risks cost.
+ * The SOP doc prints these as its third tab, "Planning and risk". Figures from 30 Nov 2026 are examples, dated as such.
+ */
+export const PLANNING: PlanTopic[] = [
+  {
+    id: "plan-batch",
+    title: "Plan one batch at a time",
+    managers: true,
+    href: "/restock",
+    open: "Open Restock",
+    parts: [
+      {
+        text: [
+          "Restock → Reorder starts with the Next batch card. It says which batch to order, how many pieces of each flavour, what it costs with fees, and the day to order by. On 30 Nov it said: “Order Batch 4 today: 30 pieces, about ₱5,472 (22 pods, 8 devices). Its order-by day was Sat 28 Nov.”",
+          "The owners decided on 30 Nov to plan one batch at a time until Batch 7 has sold out. The card replaced the old suggested order (383 pieces, ₱67,610 on 30 Nov), which assumed a steady pace the shop doesn't have yet.",
+        ],
+      },
+      {
+        title: "How the card works it out",
+        steps: [
+          "Pace: pods sold a day since this batch arrived, without the rush of buyers who waited while the shelf was empty, leaned on the earlier batches' pace while the batch is young (3.0 pods a day on 30 Nov). Devices the same way, leaned on how many new buyers come a day (1.1 a day).",
+          "Waiting buyers: the pods that would sell while the shelf is empty before the batch arrives.",
+          "Delivery: the usual days from order to Arrived, learned from your recorded orders and starting from 7 days (7.0 days on 30 Nov, 1 delivery measured). It can be 2 days faster or 3 days slower.",
+          "Rhythm: the usual days between orders, kept between 7 and 30 (12.5 days on 30 Nov).",
+          "What one batch needs: the pace over the rhythm, plus the waiting buyers, plus a spare for a slow delivery or a busy week, minus what will still be on the shelf when it arrives (84 pieces on 30 Nov).",
+          "Money cap: what the company fund will hold on pick-up day 4 times in 5 (₱5,574 on 30 Nov). The order is the most pieces, pods and devices in the same mix as the need, whose cost with fees fits under it. Fees follow your past batches: a fixed part plus a little a piece.",
+          "Flavours: pods go to the flavours that sold fastest since the batch arrived, less what is still on the shelf; devices the same. A product line with nothing on the shelf, such as one you want to try, is left to you.",
+          "Order-by: when the pods run out at the pace, minus the usual delivery days. With a batch on the way, the card plans the one after it, and the money cap counts what the batch on the way still needs first.",
+        ],
+      },
+      {
+        title: "Why not the pace-based plan yet",
+        text: [
+          "The pace-based plan (pace × the days an order must cover, plus a spare) needs a pace that has settled and known delivery times. With 2 batches sold out and 1 delivery measured, it would order far too much, and more than the fund can pay.",
+          "It switches when all four are true: 7 batches sold out, 5 deliveries measured, 4 gaps between orders, and the batches' paces agreeing within 25%. On 30 Nov that was 2 of 7, 1 of 5 and 0 of 4: about early January at weekly batches. The card's How it's worked out shows the count. Until then the old plan stays folded under Pace-based plan, marked not used yet.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "plan-opportunity",
+    title: "Opportunity cost: what empty shelves cost",
+    managers: true,
+    href: "/sales/opportunity",
+    open: "Open Opportunity cost",
+    parts: [
+      {
+        text: [
+          "Sales → Finance → Opportunity cost says what empty shelves cost in profit, and why. Pick Week, Month or Quarter, then This (so far) or Last (the one before). When the shelf is empty right now, it says so at the top.",
+          "Profit lost to empty shelves = the time with nothing on the shelf × the usual pace (pieces a day on days with stock, over the 90 days to the period's end) × profit a piece (Finance's gross profit ÷ pieces). It says “about”, because some buyers only wait and buy later. Example, 1 Oct to 30 Nov: 5.4 empty days × ₱478 an empty day = about ₱2,565.",
+        ],
+      },
+      {
+        title: "Why the shelf was empty: the first reason that fits",
+        steps: [
+          "Ordered late: an order placed by the Order-by day would have had stock on the shelf. Fix: order by the Order-by day on Restock.",
+          "Supplier slower than usual: the order was in on time but hadn't arrived after the usual delivery days. Fix: message the supplier; save each order right after you send it, so its time is known.",
+          "Waiting for money: the company fund couldn't pay what was due when it was due. Fix: hold payouts, ask to pay on pick-up, order what the fund pays.",
+          "No order day: the batch has no order day, so the first two reasons can't be told apart. Fix: record every order with its day.",
+        ],
+        text: [
+          "Each minute of an empty stretch gets the first of these reasons that fits. Each stretch also gets one paragraph saying why, newest first.",
+        ],
+      },
+      {
+        title: "The other lines",
+        text: [
+          "Ordering on time would have saved: the Ordered late part (₱970 for 1 Oct to 30 Nov). Its top end adds the No order day part (₱2,430).",
+          "Up to: the cost if thin shelves lose sales too (₱14,608 for 1 Oct to 30 Nov). An upper bound, so it has no chip.",
+          "Ordering only at sell-out costs: one delivery's worth of empty days (₱3,343 a batch on 30 Nov).",
+          "Other costs, this period only: a payout made before the next order was covered (₱3,722 of the ₱4,232 paid out on Wed 25 Nov), and money tied up in what buyers owe and in stock, at 3% a month, the owners' cost of money.",
+          "Each period uses its own pace and profit a piece, so the weeks don't add up exactly to the quarter.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "plan-risk",
+    title: "Risk: what could go wrong next",
+    managers: true,
+    href: "/sales/risk",
+    open: "Open Risk",
+    parts: [
+      {
+        text: [
+          "Sales → Finance → Risk says what could go wrong next, in pesos, and what to do. It is always as of now.",
+          "Expected loss = how likely × how much. The risks are ranked by it and added up. Example, 30 Nov: the supplier slower than the usual 7 days, 60% × ₱478 = about ₱287; all seven risks came to about ₱2,992.",
+        ],
+      },
+      {
+        title: "Computed and assumed likelihoods",
+        text: [
+          "Four come from the records: the shelf empty before the next batch (R1), the fund short on pick-up (R2), the supplier slower than usual (R4) and bad debt (R7).",
+          "Three can't: percentage tax due at 3% while the rate is 0% (R3, 50% assumed), the supplier can't supply for a week (R5, 5%) and a payout leaves the next order short (R6, 10%). The owner sets them at the Monday review (Likelihood, a note, Save likelihood). Until then the row says Assumed, and the page says “Not reviewed this week”.",
+        ],
+      },
+      {
+        title: "Money for the next batch",
+        text: [
+          "Fund now = cash − the tax reserve − what arrived batches still owe suppliers (₱1,750 on 30 Nov). Short if paid at order = the batch's cost − the fund now.",
+          "Fund on pick-up = the fund now + what buyers are likely to pay by then + the shelf's own sales by then − running costs. 4 times in 5 it is at least ₱X (₱5,574 on 30 Nov); the Next batch plan never costs more.",
+          "Each buyer's balance comes in or not, by how fast past buyers paid; balances past Very late are left out. The odds are worked out exactly from the records, not guessed.",
+          "Chance short on pick-up = how often the fund would be less than the batch's cost (23.6% on 30 Nov for ₱5,639). Two what-ifs show a faster delivery and slower collections.",
+        ],
+      },
+      {
+        title: "Credit: Late and Very late",
+        text: [
+          "The days come from credit sales paid in full in the last 180 days: half were paid within the usual days; Late is after 4 in 5 had paid; Very late is after 19 in 20 had paid, and at least a week after Late. On 30 Nov: usual 9 days, Late after 11, Very late after 18, from 34 sales paid in full. With fewer than 10 paid, it uses 7 and 30 days.",
+          "Also on the card: what is owed in days of sales, the share of sales on credit (7 and 30 days), the largest buyer's share of what is owed (no names), and the expected bad debt.",
+        ],
+      },
+      {
+        title: "Payout: Hold and Suggested payout",
+        text: [
+          "Hold for the next batch = the part of its cost the money coming in by pick-up won't cover (4 times in 5) + a month of running costs.",
+          "Suggested payout = the fund now − the hold, never more than Safe to distribute. Safe to distribute is the most the app allows; Suggested payout is what the next order can spare. Pay out no more than Suggested payout (SOP 15).",
+          "Reserve against the next batch compares the inventory reserve with the next batch's cost.",
+        ],
+      },
+      {
+        title: "Supplier, product lines, tax",
+        text: [
+          "One supplier for over 80% of what was bought: find a backup. One product line on the shelf: try a second. A week without a delivery costs 7 empty days' profit (₱3,343 on 30 Nov).",
+          "Tax: while the rate is 0% and not confirmed, the page shows what 3% would be (₱872 on net sales to 30 Nov). Ask the accountant, then set the rate (SOP 16).",
+        ],
+      },
+    ],
+  },
+  {
+    id: "plan-scorecard",
+    title: "Scorecard: the week, month or quarter",
+    managers: true,
+    href: "/sales/scorecard",
+    open: "Open Scorecard",
+    parts: [
+      {
+        text: [
+          "Sales → Finance → Scorecard is the report for a period, in six sections. Each figure is compared with the period before, per day open, so a short week compares fairly.",
+        ],
+        steps: [
+          "Bottom line: up to three sentences on what needs doing first: short for the next order, an order due or late, profit moved, empty shelves, late payers, payout.",
+          "Profit: net profit, margin, net sales and pieces (▲ up, ▼ down), price and landed cost a piece, and the profit bridge: volume, price, cost, expenses.",
+          "Shelf: the share of time in stock; empty, thin and full days; the usual and full-shelf pace; flavours on the shelf a day; one line to Opportunity cost.",
+          "Collections (now): what is owed, Usual, Late and Very late, and the share of the period's sales on credit.",
+          "Cash and payouts: where the cash went, Safe to distribute, the inventory reserve, owner capital, and one line to Risk.",
+          "Products: flavours by pieces sold a day on the shelf, lines by net sales a flavour-day. Under 3 flavour-days on the shelf is “too few days on the shelf to rank”.",
+        ],
+      },
+      {
+        title: "Week, Month, Quarter; This, Last",
+        text: [
+          "Week runs Monday to Sunday. This = from the period's first day to today; Last = the whole period before.",
+          "Each number shows once: why the shelf was empty is on Opportunity cost; the money odds, buyers' shares and the payout hold are on Risk.",
+        ],
+      },
+      {
+        title: "The rhythm",
+        steps: [
+          "Every Monday, about 10 minutes: Scorecard Week → Last, Opportunity cost Week → Last, then the Risk register (SOP 13).",
+          "First week of the month: Month → Last.",
+          "Each quarter, with the accountant: Quarter → Last (for the BIR 2551Q).",
+        ],
+      },
+    ],
+  },
+  {
+    id: "plan-colours",
+    title: "Colours: On track, Watch, Act now",
+    managers: true,
+    parts: [
+      {
+        text: [
+          "Every status is a word on a coloured chip, never a colour alone: On track (nothing to do), Watch (look at it this week), Act now (do something today). Lines with no chip are for information (Up to, other costs, the what-ifs).",
+        ],
+        table: {
+          head: ["What", "On track", "Watch", "Act now"],
+          rows: [
+            ["Profit lost to empty shelves", "No empty time", "Under 1 empty day a week", "1 empty day a week or more"],
+            ["Ordered late, Waiting for money", "None", "–", "More than about an hour"],
+            ["No order day", "None", "More than about an hour", "–"],
+            ["Supplier slower than usual", "Under half a day in a stretch", "Half a day or more", "2 days or more, or a batch on the way 2 days past due"],
+            ["The shelf is empty now", "–", "–", "While it is empty"],
+            ["A payout before the next order was covered", "₱0", "–", "Above ₱0"],
+            ["Order-by day", "More than 3 days away", "Within 3 days", "Passed, nothing on the way"],
+            ["A batch on the way past its due day", "Under 1 day past", "1 to 2 days past", "More than 2 days past"],
+            ["A risk's expected loss", "Under ₱100", "₱100 or more", "One empty day's profit or more (₱478 on 30 Nov)"],
+            ["Chance short on pick-up", "Under 10%", "10% to 30%", "Over 30%"],
+            ["Short if paid at order", "₱0", "Above ₱0 while the supplier's terms are unknown", "Above ₱0 when paying at order"],
+            ["Profit lost waiting for the money", "Under ₱100", "₱100 or more", "One empty day's profit or more"],
+            ["Late / Very late", "Nothing Late", "Anything Late", "Anything Very late"],
+            ["Owed in days of sales", "Up to the usual days to collect", "Up to 14 days", "Over 14 days"],
+            ["Share of sales on credit", "80% or less", "Over 80% (7 or 30 days) while the terms are unknown", "–"],
+            ["Largest buyer's share of what is owed", "Up to 25%", "Over 25%", "Over 50%, or the largest balance is Late"],
+            ["Expected bad debt", "Up to 5% of owed", "Over 5%", "Over 10%"],
+            ["Suggested payout", "Equals Safe to distribute", "Safe to distribute is higher", "–"],
+            ["Reserve against the next batch", "Covers its cost", "Below its cost", "–"],
+            ["Supplier, product lines", "–", "One supplier over 80%; one line on the shelf", "–"],
+            ["Tax rate", "A rate set, or the tax risk (R3) set to 0% or 100%", "0% and not confirmed", "–"],
+          ],
+        },
+      },
+    ],
   },
 ];

@@ -6,6 +6,10 @@ const session = { access_token: jwt, refresh_token: "r", token_type: "bearer", e
 const B = "http://127.0.0.1:3100";
 const ROLE = process.env.ROLE || "owner";
 const DIR = __dirname;
+// Wait for a lazy image to finish (or fail) before checking it: on a slow server it is still loading.
+const loadedImg = (img) =>
+  img.evaluate((i) => (i.complete ? null : new Promise((r) => { i.addEventListener("load", r, { once: true }); i.addEventListener("error", r, { once: true }); setTimeout(r, 10000); })))
+    .then(() => img.evaluate((i) => i.complete && i.naturalWidth > 0));
 (async () => {
   const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const r = [];
@@ -27,16 +31,22 @@ const DIR = __dirname;
     }
     await page.locator("#pics-t").waitFor();
     const pics = await page.locator("#pics-t ~ details").count();
-    check(`${label}: handbook pictures (${pics})`, ROLE === "cashier" ? pics === 4 : pics === 13);
+    check(`${label}: handbook pictures (${pics})`, ROLE === "cashier" ? pics === 4 : pics === 17);
+    // The Planning tab (owner and manager): how the app plans the next batch and reads risks.
+    check(`${label}: Planning tab only for managers`, (await page.locator("nav[aria-label=Help]").getByRole("link", { name: "Planning" }).count()) === (ROLE === "cashier" ? 0 : 1));
+    if (ROLE !== "cashier") {
+      check(`${label}: next-batch, scorecard, opportunity and risk pictures listed`,
+        (await page.locator("details#next-batch, details#scorecard, details#opportunity, details#risk").count()) === 4);
+    }
     if (ROLE !== "cashier") {
       // The ordering pictures are there and load.
       await page.locator("details#order-arrived summary").click();
       await page.locator("details#order-arrived img").waitFor();
-      check(`${label}: the Arrived picture loads`, await page.locator("details#order-arrived img").evaluate((i) => i.complete && i.naturalWidth > 0));
+      check(`${label}: the Arrived picture loads`, await loadedImg(page.locator("details#order-arrived img")));
     }
     await page.locator("details#sell summary").click();
     await page.locator("details#sell img").waitFor();
-    const loaded = await page.locator("details#sell img").evaluate((i) => i.complete && i.naturalWidth > 0);
+    const loaded = await loadedImg(page.locator("details#sell img"));
     check(`${label}: screenshot loads`, loaded);
     check(`${label}: no sideways scroll`, !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
     await page.locator("details#sell").scrollIntoViewIfNeeded();
@@ -55,7 +65,56 @@ const DIR = __dirname;
     check(`${label}: who-does-what table only for managers`, (await page.locator("#who-t").count()) === (ROLE === "cashier" ? 0 : 1));
     check(`${label}: no sideways scroll on SOPs`, !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
     await page.screenshot({ path: `${DIR}/shots/help-${ROLE}-${label}-sop.png` });
+
+    if (ROLE !== "cashier") {
+      await page.locator("nav[aria-label=Help]").getByRole("link", { name: "Planning" }).click();
+      await page.waitForURL(/tab=planning/, { waitUntil: "commit" });
+      await page.locator("#plan-t").waitFor();
+      const topics = await page.locator("details[id^=plan-]").evaluateAll((ds) => ds.map((d) => d.id).join(","));
+      check(`${label}: Planning topics`, topics === "plan-batch,plan-opportunity,plan-risk,plan-scorecard,plan-colours", topics);
+      check(`${label}: Planning tab marked current`,
+        (await page.locator("nav[aria-label=Help] a[aria-current=page]").innerText()).trim() === "Planning");
+      await page.locator("details#plan-batch summary").click();
+      const batch = await page.locator("details#plan-batch").innerText();
+      check(`${label}: plan one batch at a time explained, with the switch`, /Next batch/.test(batch) && /Batch 7 has sold out/.test(batch) && /4 times in 5/.test(batch));
+      const open = page.locator("details#plan-batch").getByRole("link", { name: /Open Restock/ });
+      check(`${label}: topic links to its page`, (await open.getAttribute("href")) === "/restock");
+      await page.locator("details#plan-colours summary").click();
+      const colours = page.locator("details#plan-colours");
+      const chips = await colours.locator(".cluster .chip").allInnerTexts();
+      check(`${label}: colours named in words`, chips.join("|") === "On track|Watch|Act now", chips.join("|"));
+      check(`${label}: colours table has a row per measure`, (await colours.locator("tbody tr").count()) >= 15);
+      check(`${label}: no sideways scroll on Planning`, !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
+      await page.screenshot({ path: `${DIR}/shots/help-${ROLE}-${label}-planning.png`, fullPage: true });
+      // A link straight to a topic opens it.
+      await page.goto(`${B}/help?tab=planning&topic=plan-risk#plan-risk`);
+      check(`${label}: ?topic opens that topic`, await page.locator("details#plan-risk").evaluate((d) => d.open));
+      check(`${label}: risk topic says how likelihoods are set`, /Save likelihood/.test(await page.locator("details#plan-risk").innerText()));
+    } else {
+      // Staff asking for Planning get the handbook.
+      await page.goto(`${B}/help?tab=planning`);
+      await page.locator("#pics-t").waitFor();
+      check(`${label}: staff get the handbook, not Planning`, (await page.locator("details[id^=plan-]").count()) === 0);
+    }
     await ctx.close();
+  }
+
+  // Planning at 360 px, light and dark: every topic open, no sideways scroll.
+  if (ROLE !== "cashier") {
+    for (const scheme of ["light", "dark"]) {
+      const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, colorScheme: scheme });
+      await ctx.addCookies([{ name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" }]);
+      const page = await ctx.newPage();
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`${B}/help?tab=planning`);
+      await page.locator("#plan-t").waitFor();
+      await page.locator("details[id^=plan-]").evaluateAll((ds) => ds.forEach((d) => (d.open = true)));
+      await page.waitForTimeout(200);
+      check(`360 ${scheme}: Planning, every topic open, no sideways scroll`,
+        !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
+      await page.screenshot({ path: `${DIR}/shots/help-${ROLE}-360-${scheme}-planning.png`, fullPage: true });
+      await ctx.close();
+    }
   }
   check("no page errors", errors.length === 0, errors.join("; "));
   await browser.close();

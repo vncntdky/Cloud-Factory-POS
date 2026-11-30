@@ -1,1 +1,71 @@
-/* opportunity page styles. Owner: its page package. */
+/* Opportunity cost (Sales → Finance → Opportunity cost). Owner: package P5.
+   Reasons the shelf was empty, drawn to scale: Ordered late in the chart accent, the others in greys, No order day
+   hatched (a gap in the records). Each part has a legend, a readout and a table, so colour is never the only key. */
+:root {
+  --opp-late: var(--chart-accent);  --opp-late-ink: #FFFFFF;
+  --opp-supplier: #55546A;          --opp-supplier-ink: #FFFFFF;
+  --opp-money: #8E8CA2;             --opp-money-ink: #17161F;
+  --opp-unknown: #7E7C93;           --opp-unknown-ink: #17161F;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --opp-late-ink: #17161F;
+    --opp-supplier: #C9C7DA;        --opp-supplier-ink: #17161F;
+    --opp-money: #77748C;           --opp-money-ink: #FFFFFF;
+    --opp-unknown: #A9A6BE;         --opp-unknown-ink: #17161F;
+  }
+}
+:root[data-theme="dark"] {
+  --opp-late-ink: #17161F;
+  --opp-supplier: #C9C7DA;          --opp-supplier-ink: #17161F;
+  --opp-money: #77748C;             --opp-money-ink: #FFFFFF;
+  --opp-unknown: #A9A6BE;           --opp-unknown-ink: #17161F;
+}
+.rpt-part--opp-late { background: var(--opp-late); color: var(--opp-late-ink); }
+.rpt-part--opp-supplier { background: var(--opp-supplier); color: var(--opp-supplier-ink); }
+.rpt-part--opp-money { background: var(--opp-money); color: var(--opp-money-ink); }
+.rpt-part--opp-unknown {
+  background: repeating-linear-gradient(135deg, var(--opp-unknown) 0 5px, color-mix(in srgb, var(--opp-unknown) 70%, var(--surface)) 5px 9px);
+  color: var(--opp-unknown-ink);
+}
+.opp .rpt-bars__row { grid-template-columns: 5rem minmax(0, 1fr); }
+
+/* The answer line: status in words, then the sentence */
+.opp-answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); margin: 0; font-size: 16px; line-height: 24px; }
+.opp-answer__chip { flex: none; }
+.opp-answer > span:last-child { flex: 1 1 14rem; min-width: 0; }
+.opp-caption { margin: 0; }
+
+/* Tiles: "about" smaller than the number; the status chip after the meta line */
+.opp-about { font-size: .5em; font-weight: 600; letter-spacing: 0; vertical-align: .35em; }
+.opp .kpi__meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); row-gap: 4px; }
+
+/* One line per reason / other cost */
+.opp-lines { display: grid; margin: 0; padding: 0; list-style: none; }
+.opp-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); align-items: start;
+  padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.opp-line:first-child { border-top: 0; padding-top: var(--space-1); }
+.opp-line__main { display: grid; gap: 4px; min-width: 0; }
+.opp-line__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); }
+.opp-line__name { font-weight: 600; font-size: 15px; line-height: 22px; }
+.opp-line__hint { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.opp-line__action { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.opp-line__action svg { flex: none; margin-top: 2px; color: var(--alert); }
+.opp-line__amount { font-size: 15px; line-height: 22px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.opp-line__per { display: grid; justify-items: end; font-weight: 600; }
+.opp-line__unit { font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink-muted); }
+
+/* Each empty stretch */
+.opp-h2 { margin: 0; }
+.opp-stretches { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.opp-stretch { display: grid; gap: 4px; }
+.opp-stretch__when { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; }
+.opp-stretch__meta { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.opp-stretch__story { margin: var(--space-2) 0 0; font-size: 15px; line-height: 22px; }
+.opp-stretch--open { box-shadow: inset 3px 0 0 var(--alert), var(--shadow-card); }
+
+/* Empty now, A7 hint, how it's worked out */
+.opp-now .notice__actions .btn { position: relative; }
+.opp-upto { margin: 0; }
+.opp-how .cat__name { font-size: 15px; }
+.opp-how__list { padding: var(--space-4) var(--space-4) var(--space-4) calc(var(--space-4) + 18px); }

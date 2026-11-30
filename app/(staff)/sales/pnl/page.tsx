@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { Kpi, KpiGrid } from "@/components/Kpi";
+import { LinkPending } from "@/components/LinkPending";
 import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
@@ -20,9 +21,11 @@ import { BatchStatementLines } from "@/components/finance/BatchStatementLines";
 import { CapitalForm } from "@/components/finance/CapitalForm";
 import { EditCapital, EditRelease } from "@/components/finance/EditForms";
 import { CashBridge } from "@/components/finance/CashBridge";
+import { FinanceNav } from "@/components/finance/FinanceNav";
 import { Line } from "@/components/finance/Line";
 import { PeriodSelect } from "@/components/finance/PeriodSelect";
 import { TaxRateForm } from "@/components/finance/TaxRateForm";
+import { SalesNav } from "@/components/sales/SalesNav";
 import { ExpenseForm, SplitForm } from "@/components/restock/PnlForms";
 import { ReleaseForm } from "@/components/restock/ReleaseForm";
 import { SetAsideForm } from "@/components/restock/SetAsideForm";
@@ -125,42 +128,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const view: View = (VIEWS.find((v) => v.id === sp.view)?.id ?? "overview") as View;
   const today = manilaToday();
   const isOwner = can(profile, "editSettings");
-  const href = (v: View) => {
-    const q = new URLSearchParams();
-    if (v !== "overview") q.set("view", v);
-    if (sp.period && v !== "batches") q.set("period", sp.period);
-    const s = q.toString();
-    return `/sales/pnl${s ? `?${s}` : ""}`;
-  };
 
   return (
     <>
       <Topbar title="Finance" />
       <Main>
         <div className="stack stack-6 fin">
-          <nav className="segmented" aria-label="Sales">
-            <Link className="segmented__option" href="/sales">
-              Daily sales
-            </Link>
-            <Link className="segmented__option" href="/sales/dashboard">
-              Dashboard
-            </Link>
-            <Link className="segmented__option" href="/sales/pnl" aria-current="page">
-              Finance
-            </Link>
-          </nav>
-          <nav className="filter-row fin-views" aria-label="Finance">
-            {VIEWS.map((v) => (
-              <Link key={v.id} className="filter-chip" href={href(v.id)} aria-current={view === v.id ? "page" : undefined}>
-                {v.label}
-              </Link>
-            ))}
-            {can(profile, "seeReports") && (
-              <Link className="filter-chip" href="/sales/report">
-                Report
-              </Link>
-            )}
-          </nav>
+          <SalesNav current="finance" />
+          <FinanceNav current={view} profile={profile} period={sp.period} />
           {view === "batches" ? (
             <BatchesView supabase={supabase} isOwner={isOwner} sp={sp} />
           ) : (
@@ -380,6 +355,12 @@ async function StatementsView({
                 <Line label="Spare cash" cents={Number(now.spare_cash)} total />
                 <Line label="Safe to distribute" hint="the lower of profit kept and spare cash" cents={Math.max(0, Number(now.safe_to_distribute))} total />
               </dl>
+              <p className="t-sm">
+                <Link href="/sales/risk#payout" style={{ position: "relative", fontWeight: 600 }}>
+                  Before a payout, read Risk → Payout
+                  <LinkPending />
+                </Link>
+              </p>
               {isOwner ? (
                 <ReleaseForm available={Math.max(0, Number(now.safe_to_distribute))} split={split} />
               ) : (

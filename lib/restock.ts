@@ -1,8 +1,11 @@
-// Reorder plan for the Restock tab. A product's pace is the pieces it sold in the last
-// PACE_DAYS days (or since it was first stocked, if that's sooner) divided by those days.
-// What counts as in stock is the shelf (less what's reserved) plus pieces already ordered and on the way.
+// The pace-based plan for the Restock tab: each product's stock status (Order now / Within a week / Enough stock)
+// and reorder point, and the pace-based order folded under "Pace-based plan (used after Batch 7 has sold out)".
+// Until then the Next batch card (lib/batch-plan.ts, batch_plan() in the database) sizes each order.
+// A product's pace is the pieces it sold in the last PACE_DAYS days (or since it was first stocked, if that's
+// sooner) divided by those days. What counts as in stock is the shelf (less what's reserved) plus pieces already
+// ordered and on the way.
 //   Reorder point   = pace × (lead days + buffer days): order when stock is down to this.
-//   Suggested order = pace × (lead + buffer + cover days) − in stock, rounded up.
+//   Pace-based order = pace × (lead + buffer + cover days) − in stock, rounded up.
 export const PACE_DAYS = 28;
 
 export type RestockPlan = { lead: number; buffer: number; cover: number };

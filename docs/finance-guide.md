@@ -4,6 +4,11 @@ How the money screens (Sales → Finance) work. Amounts are worked out live from
 batches and what was paid to suppliers for them, expenses, owner capital and distributions. Pick **Since
 opening** or any month at the top.
 
+Owners and managers also have three report pages next to Overview: **Scorecard** (a week, month or quarter in six
+sections), **Opportunity cost** (what empty shelves cost, and why) and **Risk** (what could go wrong next, in pesos).
+Restock → **Next batch** plans the next order from the same numbers. Their rules are below; figures from 30 Nov 2026 are
+examples. The app's Help → Planning says the same in shorter words.
+
 ## The statements
 
 ### Profit & loss — Accrual (counted when sold, paid or not)
@@ -95,6 +100,86 @@ negative shares. They are a guide to how each batch is doing, not a payout: what
 **Safe to distribute** on Overview. Restock → Batches shows the same net profit so far and shares on each
 batch's row, and each batch's own page has the full statement.
 
+## Opportunity cost — what empty shelves cost, and why
+
+Week, Month or Quarter; This (so far) or Last (the one before). Each period uses its own pace and profit a piece, from
+the 90 days to its last day, so the weeks don't add up exactly to the quarter.
+
+| # | Line | How it's worked out | 30 Nov example (1 Oct to 30 Nov) |
+|---|---|---|---|
+| A1 | **Profit lost to empty shelves, about** | Time with nothing on the shelf × the usual pace × profit a piece. Usual pace = pieces sold ÷ days with at least one flavour on the shelf, over the 90 days to the period's end. Profit a piece = Finance's gross profit ÷ pieces, completed sales only. "About", because some buyers only wait | 5.37 days × 3.00 a day × ₱159.35 = ₱478 an empty day → **₱2,565** |
+| A2 | Ordering on time would have saved | The Ordered late part (A3). Top end: plus No order day (A6) | ₱970; top end ₱2,430 |
+| A3 | Ordered late | Each empty minute gets the first reason that fits. This one: an order placed by the order-by day (the empty moment − the usual delivery days) would have had stock on the shelf | 2.03 days, ₱970 (Batch 3, 26–28 Nov) |
+| A4 | Supplier slower than usual | The order was in on time but hadn't arrived after the usual delivery days. An order's time is when it was saved, if saved on its order day; otherwise noon of its order day | 0.28 days, ₱135 |
+| A5 | Waiting for money | The company fund couldn't pay what was due when it was due | ₱0 |
+| A6 | No order day | The batch has no order day, so A3 and A4 can't be told apart | 3.06 days, ₱1,461 (Batch 2, 6–9 Nov) |
+| A7 | Up to … if thin shelves lose sales too | The time the shelf was short of full (under 70% of the most flavours out at once) × the full-shelf pace, less what sold then, at least A1's pieces; × profit a piece. An upper bound, no colour | ₱14,608 |
+| A8 | Ordering only at sell-out costs | The usual delivery days × the usual pace × profit a piece: one delivery's worth of empty days | ₱3,343 a batch |
+| D1 | A payout made before the next order was covered | The lower of the latest payout and (the next batch's cost − the fund now), shown until a supplier payment follows the payout. The next batch = the batch on the way still owing, else Next batch's plan | ₱3,722 of the ₱4,232 paid out on 25 Nov |
+| D2 | Money tied up in what buyers owe | What buyers owed at each day's end, averaged over the last 30 days, × 3% a month (the owners' cost of money) | about ₱123 a month (₱4,095 average) |
+| D3 | Money tied up in stock | Inventory at landed cost × 3% a month | about ₱67 a month |
+
+D1–D3 show for This period only. Colours: A1 On track with no empty time, Watch under 1 empty day a week, Act now at 1
+a week or more; A3, A5 Act now above about an hour (0.05 day); A6 Watch above that; A4 Watch at half a day in a stretch,
+Act now at 2 days or a batch on the way 2 days past due; D1 Act now above ₱0. A reason under 0.05 day is left out of the
+sentences but counted in the totals.
+
+## Risk — what could go wrong next, in pesos
+
+Always as of now. **Expected loss = how likely × how much.** The register ranks the risks by it and adds them up
+(₱2,992 on 30 Nov). A row is Act now at one empty day's profit or more (₱478 on 30 Nov), Watch at ₱100 or more.
+
+| Risk | How likely | How much |
+|---|---|---|
+| R1 Shelf empty before the next batch arrives | Records: the chance the batch arrives after the pods run out, over the delivery's spread (5–7–10 days now) | Empty days (arrival − the empty moment) × ₱ an empty day |
+| R2 Fund short on pick-up | Records: the chance short on pick-up (below) | What waiting for the money would cost |
+| R3 Percentage tax due at 3% while the rate is 0% | Owner's figure, else 50% (assumed) | 3% × net sales to date; ₱0 once a rate is set |
+| R4 Supplier slower than the usual delivery | Records: the chance delivery takes longer than usual | The average days late × ₱ an empty day |
+| R5 Supplier can't supply for a week | Owner's figure, else 5% (assumed) | 7 × ₱ an empty day |
+| R6 A payout leaves the next order short | Owner's figure, else 10% (assumed) | D1 above (else what is short at order) |
+| R7 Bad debt | Records: expected bad debt ÷ owed | What buyers owe |
+
+The owner sets R3, R5 and R6 at the Monday review (Risk → Risks this week → Save likelihood). History is kept; the
+latest one counts. "Not reviewed this week" shows until all three were set in the last 7 days.
+
+**Money for the next batch.**
+
+- **Fund now** = cash − tax reserve − what arrived batches still owe suppliers. The inventory reserve counts: it is for
+  this order. What a batch on the way still owes is the cost being tested, never taken off twice (₱1,750 on 30 Nov).
+- **Short if paid at order** = the next batch's cost − the fund now (₱3,889 for ₱5,639 on 30 Nov). Watch while the
+  supplier's terms are unknown, Act now when paying at order.
+- **Fund on pick-up day** = fund now + what buyers are likely to pay by the day before + the shelf's own till sales
+  (and their credit part likely collected) by then − running costs a day × days.
+- **The money odds are exact.** Each open balance is paid by a given day or not, with the chance taken from how long
+  past buyers took to pay in full (credit sales paid in full in the last 180 days, counting only those that reached the
+  balance's age). Balances past Very late count as not coming. The app adds the chances up exactly (₱10 steps) and
+  weighs each possible pick-up day by the delivery's spread.
+- **Chance short on pick-up** = how often the fund on pick-up is under the cost (23.6% for ₱5,639 on 30 Nov): On
+  track under 10%, Watch 10–30%, Act now over 30%. **4 times in 5** (P20) = the fund reaches this in 4 cases out of 5
+  (₱5,574); it is the Next batch plan's money cap. Also shown: expected (₱7,257) and 1 time in 20 (₱4,474), and two
+  what-ifs: a 5-day delivery and collections 1.5 times slower.
+- **Profit lost waiting for the money** = the days after pick-up the fund is still short × ₱ an empty day.
+
+**Credit (Late and Very late).** From credit sales paid in full in the last 180 days, days to collect = the last
+payment's day − the sale's day. Usual = half paid within; **Late** after 4 in 5 had paid; **Very late** after 19 in 20
+had paid, and at least 7 days after Late. Open balances don't change these days. Fewer than 10 paid: 7 and 30 days.
+On 30 Nov: 9 / 11 / 18 days from 34 paid. Also: owed in days of sales (owed ÷ net sales a day over the last 30 days),
+the credit share (Not paid yet ÷ net sales, 7 and 30 days), the largest buyer's share of what is owed (worked out
+inside the database by buyer; no name leaves it), and expected bad debt (each balance × a small default rate for its
+age group, from how many paid sales reached that age).
+
+**Payout.**
+
+- **Hold for the next batch** = the next batch's cost − (fund on pick-up 4 times in 5 − fund now), at least ₱0, + a
+  month of running costs (non-tax expenses a day × 30).
+- **Suggested payout** = the fund now − the hold, at least ₱0 and **never more than Safe to distribute**. Watch when
+  Safe to distribute is higher: the app would allow a payout the next order needs.
+- **Reserve against the next batch**: the inventory reserve against the next batch's cost (Watch when it is lower).
+
+**Supplier, product lines, tax.** One supplier for over 80% of what was bought in 90 days: Watch. One product line on
+the shelf: Watch. A week without a delivery: 7 × ₱ an empty day. Tax: Watch while the rate is 0% and the owner hasn't
+set R3 to 0% or 100%; the page shows 3% of net sales to date and a month.
+
 ## The rules
 
 - **Landed cost.** A piece costs what was paid for it plus its share of its batch's shipping, tax, MOOE and
@@ -118,6 +203,14 @@ batch's row, and each batch's own page has the full statement.
   be paid out as profit by mistake.
 - **Split.** Distributions are split owner : manager by the profit split (2 : 1 now). Only the owner records
   distributions, capital, the tax rate and the split; managers see everything.
+- **Suggested payout never exceeds Safe to distribute.** Safe to distribute is the most the app allows; Suggested
+  payout (Risk → Payout) is what the next order can spare. Pay out no more than the suggestion.
+- **Credit thresholds come from the shop's own payments.** Late and Very late are learned from credit sales paid in
+  full in the last 180 days (Late after 4 in 5 had paid, Very late after 19 in 20 and at least a week after Late; 7 and
+  30 days until 10 are paid). Chase from the Late day; no new credit for a buyer with anything Very late.
+- **One batch at a time.** Until Batch 7 has sold out (and 5 deliveries are measured, 4 order gaps recorded, the
+  batches' paces agree within 25%), Next batch sizes each order to what one batch needs, never more than the fund on
+  pick-up 4 times in 5. Then the pace-based plan takes over.
 
 ## What can be edited, and by whom
 
@@ -133,18 +226,24 @@ batch's row, and each batch's own page has the full statement.
 | Arrived by mistake, cancelled order | Batch page → Not here yet? / Order cancelled? | Owner, manager |
 | Pieces and cost of each restock, count, loss | Batch or product page → Fix | Owner, manager |
 | Inventory reserve | Finance → Overview | Owner, manager |
+| How likely the assumed risks are (R3, R5, R6), with a note | Finance → Risk → Risks this week → Save likelihood | Owner |
 
 ## Monthly routine
 
 With last month picked at the top of Finance, owner and manager together:
 
 1. Every expense entered, including payment fees and tax paid.
-2. Profit & loss: net sales, gross margin, net profit vs the month before.
-3. Cash flow: where the cash went.
-4. Balance: the two totals match; inventory value looks right; Stock on the way and Owed to suppliers match the
+2. Scorecard, Month → Last: read the bottom line. Opportunity cost, Month → Last: fix the largest reason.
+3. Profit & loss: net sales, gross margin, net profit vs the month before.
+4. Cash flow: where the cash went.
+5. Balance: the two totals match; inventory value looks right; Stock on the way and Owed to suppliers match the
    open orders.
-5. Receivables: chase 8–30 days; decide on anything over 30.
-6. Set the inventory reserve for the next order.
-7. The owner records the distribution, up to Safe to distribute.
+6. Receivables: chase everything Late (Risk → Credit); no new credit for anyone Very late.
+7. Set the inventory reserve for the next order (right after each pick-up too).
+8. The owner records the distribution, no more than Suggested payout (Risk → Payout), which never exceeds Safe to
+   distribute.
+
+Each Monday the same two people spend about 10 minutes on Scorecard Week → Last, Opportunity cost Week → Last and the
+Risk register (SOP 13). Each quarter, with the accountant: Scorecard Quarter → Last (BIR 2551Q).
 
 Tax figures are planning estimates. Confirm the rate and filings with an accountant.

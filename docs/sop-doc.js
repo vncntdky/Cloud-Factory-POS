@@ -2,10 +2,12 @@
 // app shows under Help & SOPs, so the two always say the same. This prints that text as markdown sections.
 //
 //   node docs/sop-doc.js            all sections, one after another (to read or paste)
-//   node docs/sop-doc.js out.json   { order, sections: { rules, who, sop1…, pictures, screens, words, problems }, pics }
+//   node docs/sop-doc.js out.json   { order, sections: { rules, who, sop1…, pictures, screens, words, problems,
+//                                    plan-batch, plan-opportunity, plan-risk, plan-scorecard, plan-colours }, tabs, pics }
 //
 // Each section is one block of the doc: the SOPs tab holds rules, who and every SOP; the App handbook tab
-// holds pictures (the images are public/help/*.webp), screens, words and problems.
+// holds pictures (the images are public/help/*.webp), screens, words and problems; the Planning and risk tab
+// holds one section per PLANNING topic (Help → Planning in the app, owner and manager).
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
@@ -51,11 +53,33 @@ sections.problems =
   H.PROBLEMS.map((p) => `| ${cell(p.see)} | ${cell(p.doThis)} | ${p.managers ? "Owner & manager" : "Everyone"} |`).join("\n") +
   "\n\nAnything not covered here: write down what you tapped and what the screen said, and tell the owner the same day.";
 
+// Planning and risk (third tab): one section per topic, after the handbook.
+const table = (t) =>
+  `| ${t.head.map(cell).join(" | ")} |\n| ${t.head.map(() => "---").join(" | ")} |\n` + t.rows.map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
+for (const t of H.PLANNING) {
+  let md = `## ${t.title}\n\n**For:** Owner & manager.${t.href ? ` In the app: ${t.open.replace(/^Open /, "")} (${t.href}).` : ""}`;
+  for (const p of t.parts) {
+    if (p.title) md += `\n\n### ${p.title}`;
+    for (const x of p.text ?? []) md += `\n\n${x}`;
+    if (p.steps) md += `\n\n${steps(p.steps)}`;
+    if (p.table) md += `\n\n${table(p.table)}`;
+  }
+  sections[t.id] = md;
+}
+
+const tabs = {
+  SOPs: ["rules", "who", ...H.SOPS.map((s) => `sop${s.no}`)],
+  "App handbook": ["pictures", "screens", "words", "problems"],
+  "Planning and risk": H.PLANNING.map((t) => t.id),
+};
+
 const out = process.argv[2];
 if (out) {
   const pics = H.PICTURES.map((p) => ({ id: p.id, title: p.title, img: p.img, alt: p.alt }));
-  fs.writeFileSync(out, JSON.stringify({ order: Object.keys(sections), sections, pics }, null, 1));
-  console.log(`${Object.keys(sections).length} sections, ${H.SOPS.length} SOPs, ${H.PICTURES.length} pictures → ${out}`);
+  fs.writeFileSync(out, JSON.stringify({ order: Object.keys(sections), sections, tabs, pics }, null, 1));
+  console.log(
+    `${Object.keys(sections).length} sections, ${H.SOPS.length} SOPs, ${H.PICTURES.length} pictures, ${H.PLANNING.length} planning topics → ${out}`,
+  );
 } else {
   console.log(Object.values(sections).join("\n\n"));
 }

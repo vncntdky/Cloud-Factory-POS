@@ -1,0 +1,12 @@
+{
+  "run_at": "2026-11-30T18:45:00+08:00",
+  "period": {"kind": "quarter", "back": 0, "today": "2026-11-30", "first_day": "2026-10-27", "from": "2026-10-01", "last": "2026-12-31", "to": "2026-11-30", "days": 35, "prev_from": "2026-07-01", "prev_to": "2026-09-30", "prev_days": 0, "window_from": "2026-10-27"},
+  "cur": {"pcs": 87, "net_cents": 2908000, "gross_cents": 2908000, "discounts_cents": 0, "cogs_cents": 1521620, "gross_profit_cents": 1386380, "expenses_cents": 74000, "tax_cents": 0, "net_profit_cents": 1312380},
+  "prev": null,
+  "per_day": {"net_cents": 83086, "prev_net_cents": null, "pcs": 2.49, "prev_pcs": null, "profit_cents": 37497, "prev_profit_cents": null},
+  "ratios": {"margin_pct": 47.7, "prev_margin_pct": null, "price_per_pc_cents": 33425, "prev_price_per_pc_cents": null, "cost_per_pc_cents": 17490, "prev_cost_per_pc_cents": null},
+  "change": {"net_pct": null, "pcs_pct": null, "profit_pct": null, "margin_pts": null},
+  "bridge": null,
+  "cash": {"start_cents": 0, "in_cents": 1913000, "capital_cents": 0, "stock_cents": 1240800, "costs_cents": 74000, "payouts_cents": 423200, "other_cents": 0, "end_cents": 175000},
+  "now": {"cash_cents": 175000, "safe_cents": 0, "reserve_cents": 800000, "spare_cents": -625000, "on_the_way_cents": 0, "receivables_cents": 995000, "profit_kept_cents": 889180, "owner_capital_cents": 503900}
+}

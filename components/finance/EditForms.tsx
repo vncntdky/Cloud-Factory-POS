@@ -2,6 +2,8 @@
 
 // Edit forms for money records, each folded behind an "Edit" button on its row:
 // expenses (owners and managers), capital put in and distributions (owner), batch details and dates.
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   setBatchReceivedOn,
@@ -12,10 +14,12 @@ import {
   type RestockFormState,
 } from "@/app/(staff)/restock/actions";
 import { Icon } from "@/components/Icon";
+import { LinkPending } from "@/components/LinkPending";
 import { Money } from "@/components/Money";
 import { centsToInput, toCents } from "@/lib/format";
 import { EXPENSE_CATEGORIES } from "@/lib/pnl";
 import { splitProfit } from "@/lib/pnl";
+import { formatManilaDate } from "@/lib/time";
 import { useFormAction } from "@/lib/use-form-action";
 
 function Shell({
@@ -271,11 +275,26 @@ export function BatchDateForm({
 }) {
   const [open, setOpen] = useState(false);
   const [state, onSubmit, pending] = useFormAction<RestockFormState>(setBatchReceivedOn.bind(null, b.id, compare), null);
+  // Just saved, and some of its payments are still dated the old day (move=OLD:NEW): they may have been paid on pick-up.
+  const sp = useSearchParams();
+  const move = /^(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/.exec(sp.get("move") ?? "");
+  const moved = sp.get("date") === "saved" && sp.get("batch") === b.id && move && move[1] !== move[2] && move[2] === b.received_on ? move : null;
   if (!open) {
     return (
-      <button type="button" className="text-btn" onClick={() => setOpen(true)}>
-        Change the date {b.title} arrived
-      </button>
+      <>
+        {moved && (
+          <p className="t-sm">
+            Payments dated {formatManilaDate(moved[1]).replace(/ /g, "\u00a0")} stay on that day. Paid on pick-up?{" "}
+            <Link href={`/restock/batches/${b.id}?move=${moved[1]}:${moved[2]}#move`} style={{ position: "relative", fontWeight: 600 }}>
+              Check the payments&apos; day on the batch page
+              <LinkPending />
+            </Link>
+          </p>
+        )}
+        <button type="button" className="text-btn" onClick={() => setOpen(true)}>
+          Change the date {b.title} arrived
+        </button>
+      </>
     );
   }
   return (

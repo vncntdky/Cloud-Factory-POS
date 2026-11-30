@@ -1,1 +1,79 @@
-/* risk page styles. Owner: its page package. */
+/* risk page styles. Owner: its page package (P6). Sales → Finance → Risk (app/(staff)/sales/risk/page.tsx).
+   Colours are the app's tokens only; status always has words (chip--success / chip--warn / chip--danger). */
+
+/* The answer line: the top risk in one or two sentences, its status chip first. */
+.risk-lead { font-size: 17px; line-height: 26px; font-weight: 600; }
+.risk-lead__chip { margin-right: 8px; vertical-align: 2px; }
+
+/* Tiles: the meta line holds a figure and a status chip side by side, wrapping on a narrow phone. */
+.risk .kpi__meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); row-gap: 4px; }
+.risk .kpi--hero .kpi__meta { color: var(--hero-accent); }
+
+/* The weekly-review reminder: amber, with words. */
+.risk-notice--warn { background: var(--warn-soft); }
+.risk-notice--warn > svg { color: var(--warn); }
+
+/* The register */
+.risk-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.risk-row { display: grid; gap: 6px; padding: var(--space-4) 0; border-top: 1px solid var(--line); scroll-margin-top: 72px; }
+.risk-row:first-child { border-top: 0; padding-top: var(--space-2); }
+.risk-row__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--space-2); }
+.risk-row__rank {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--surface-sunken); color: var(--ink-muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.risk-row__title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.risk-row__id { color: var(--ink-muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.risk-row__status { margin-top: 2px; }
+.risk-row__math { font-size: 15px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.risk-row__basis,
+.risk-row__action { font-size: 14px; line-height: 20px; }
+.risk-row__action strong { font-weight: 600; }
+.risk-row__source { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.risk-row__note { overflow-wrap: anywhere; }
+/* The owner's "Set how likely": its text lines up with the sentences above (the button keeps a 44 px tap area). */
+.risk-review__open { justify-self: start; margin: -6px 0 -10px calc(var(--space-1) * -1); }
+@media (min-width: 560px) {
+  .risk-row__math,
+  .risk-row__basis,
+  .risk-row__action,
+  .risk-row__source,
+  .risk-row > .risk-review { margin-left: 32px; }
+  .risk-row > .risk-review__open { margin-left: calc(32px - var(--space-1)); }
+}
+.risk-review { padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.risk-review__fields { display: grid; gap: var(--space-3); }
+@media (min-width: 560px) { .risk-review__fields { grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); } }
+.risk-review .select,
+.risk-review .input { background: var(--surface); }
+.risk-total { margin-top: var(--space-1); }
+
+/* Blocks: a figure with its status chip under it, right-aligned. */
+.risk-dl dd { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.risk-dl__value { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.risk-notes { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.risk-late { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.risk-late li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: 14px; }
+.risk-action { position: relative; align-self: flex-start; }
+
+/* Owed: Usual / Late / Very late (PartsBars parts) */
+.rpt-part--risk-usual { background: var(--rpt-paid); color: var(--rpt-paid-ink); }
+.rpt-part--risk-late { background: var(--warn); color: var(--surface); }
+.rpt-part--risk-very-late { background: var(--danger-bg); color: var(--on-danger); }
+
+/* The fund now and on pick-up against the next batch's cost: full-width bars, a dashed line at the cost. */
+.risk-fund { margin: 0; display: grid; gap: var(--space-3); }
+.risk-fund__row { display: grid; gap: 4px; }
+.risk-fund__text { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 14px; line-height: 20px; }
+.risk-fund__value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.risk-fund__track { position: relative; height: 14px; border-radius: 4px; background: var(--surface-sunken); }
+.risk-fund__track--head { height: 20px; background: none; }
+.risk-fund__bar { display: block; height: 100%; border-radius: 4px; background: var(--chart-accent); }
+.risk-fund__line { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed var(--ink); margin-left: -1px; }
+.risk-fund__track--head .risk-fund__line { top: 14px; bottom: -6px; }
+.risk-fund__cost { position: absolute; top: 0; padding: 0 6px; font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.risk-fund__cost--right { transform: translateX(-100%); }
+
+/* How it's worked out */
+.risk-how { display: grid; gap: var(--space-3); }
+.risk-how > summary { cursor: pointer; padding: 10px 0; }

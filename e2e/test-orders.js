@@ -2,6 +2,8 @@
 // Vape Hub: 10 Mint + 6 Strawberry at ₱210, ₱200 shipping = ₱3,560; ₱1,000 down with the owner's money).
 // Owner or manager (ROLE): Restock, the order's page (payments, Arrived, back on the way, remove), Reorder (pieces on
 // the way, days to arrive), Finance (stock on the way, owed to suppliers), and a delivery received with nothing paid.
+// Moving pick-up payments when the day it arrived changes: back on the way keeps their days and says so; Arrived on a
+// later day, or the day edited on the batch page or (owner) on its report, offers Move or Keep the day.
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -125,6 +127,8 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
   // Reorder now knows how long that order took.
   await page.goto(`${B}/restock`);
   check("reorder: the days the order took to arrive", (await page.getByText(/Batch 2 took 3 days/).count()) === 1);
+  // The pace rule may sit in a folded section: open it first.
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
   await page.getByRole("button", { name: "Use 3 days for delivery" }).click();
   await page.waitForURL(/plan=saved/, { waitUntil: "commit" });
   const sp = await last("set_restock_plan");
@@ -137,10 +141,135 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
   await page.waitForURL(/back=1/, { waitUntil: "commit" });
   await page.getByText("Batch 2 is back on the way.").waitFor();
   check("back on the way: its pieces are off the shelf", (await state()).products[0].on_hand === 4 && (await page.getByRole("button", { name: "Arrived" }).count()) === 1);
+
+  // Pick-up payments when the day it arrived changes.
+  const iso = (k) => new Date(Date.now() + 8 * 3600000 - k * 86400000).toISOString().slice(0, 10);
+  const dm = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const today = iso(0), yesterday = iso(1), twoAgo = iso(2);
+  const updates = async () => (await state()).log.filter((l) => l.rpc === "update_batch_payment").length;
+  const mine = async () => (await state()).payments.filter((p) => p.batch_id === ORDER);
+  const backNotice = async () => txt(await page.locator(".notice", { hasText: "is back on the way" }).innerText());
+  check("back on the way: the link keeps the day it had arrived", new URL(page.url()).searchParams.get("was") === today, page.url());
+  let back = await backNotice();
+  check("back on the way: payments dated the day it arrived stay on that day",
+    back.includes(`Payments dated ${dm(today)} stay on that day. If you paid on pick-up, change their day when it arrives again.`), back);
+
+  // Arrived two days ago, ₱100 paid on pick-up: nothing is dated between the order day and then, so nothing to move.
+  await page.getByRole("button", { name: "Arrived" }).click();
+  let arr = page.locator("form[aria-label='Batch 2 arrived']");
+  await arr.getByLabel("Arrived on").fill(twoAgo);
+  await arr.getByRole("radio", { name: "Paid part" }).click();
+  await arr.locator("#arr-pay-amount").fill("100");
+  await arr.getByRole("button", { name: "Put 14 pcs on the shelf" }).click();
+  await page.waitForURL(/arrived=1/, { waitUntil: "commit" });
+  await page.getByText("Batch 2 arrived: 14 pcs on the shelf.").waitFor();
+  const ab2 = await last("arrive_batch");
+  check("Arrived on an earlier day, with a pick-up payment", ab2?.p?.received_on === twoAgo && ab2?.p?.payment?.amount_cents === 10000 && ab2?.p?.payment?.source === "company", JSON.stringify(ab2?.p));
+  check("Arrived with no payment dated after the order day and before it: nothing to move",
+    !new URL(page.url()).searchParams.has("move") && (await page.locator("#move").count()) === 0, page.url());
+
+  // Put back on the way again: its ₱100 pick-up payment stays dated two days ago.
+  await page.getByRole("button", { name: "Not here yet? Put it back on the way" }).click();
+  await page.getByRole("button", { name: "Put back on the way" }).click();
+  await page.waitForURL(new RegExp(`was=${twoAgo}`), { waitUntil: "commit" });
+  await page.getByText("Batch 2 is back on the way.").waitFor();
+  back = await backNotice();
+  check("back on the way again: says the pick-up payment's day stays", back.includes(`Payments dated ${dm(twoAgo)} stay on that day.`), back);
+  check("back on the way: the payment kept its day", (await mine()).some((p) => p.amount_cents === 10000 && p.paid_on === twoAgo));
+
+  // Arrived today, nothing paid now: offers to move the ₱100 dated two days ago to today.
+  let before = await updates();
+  await page.getByRole("button", { name: "Arrived" }).click();
+  arr = page.locator("form[aria-label='Batch 2 arrived']");
+  await arr.getByRole("radio", { name: "Nothing now" }).click();
+  await arr.getByRole("button", { name: "Put 14 pcs on the shelf" }).click();
+  await page.waitForURL(/move=/, { waitUntil: "commit" });
+  check("Arrived on a later day: the link names the old day and the new one", new URL(page.url()).searchParams.get("move") === `${twoAgo}:${today}`, page.url());
+  let mv = page.locator("#move");
+  await mv.waitFor();
+  let offer = txt(await mv.innerText());
+  check("the offer: the payment, the day it is dated and the new day",
+    offer.includes(`1 payment of ₱100 is dated ${dm(twoAgo)}.`) && offer.includes(`Paid on pick-up? Move it to ${dm(today)}.`), offer);
+  check("the offer: Move and Keep the day", (await mv.getByRole("button", { name: `Move to ${dm(today)}` }).count()) === 1 && (await mv.getByRole("link", { name: "Keep the day" }).count()) === 1);
+  check("the offer comes right after the arrived notice", await page.evaluate(() => document.querySelector(".notice + #move") !== null));
+  await page.screenshot({ path: `${DIR}/shots/order-move-payments.png`, fullPage: true });
+  check("the offer: no sideways scroll", await noScroll());
+  const moveUrl = page.url();
+  await mv.getByRole("link", { name: "Keep the day" }).click();
+  await page.waitForURL((u) => !u.searchParams.has("move"), { waitUntil: "commit" });
+  await page.locator("#move").waitFor({ state: "detached" });
+  check("Keep the day: the offer goes and the payment keeps its day",
+    (await updates()) === before && (await mine()).some((p) => p.amount_cents === 10000 && p.paid_on === twoAgo)
+      && new URL(page.url()).searchParams.get("arrived") === "1", page.url());
+  await page.goto(moveUrl);
+  await page.locator("#move").getByRole("button", { name: `Move to ${dm(today)}` }).click();
+  await page.waitForURL(/paid=moved/, { waitUntil: "commit" });
+  await page.getByText("Payment updated.").waitFor();
+  const hundred = (await mine()).find((p) => p.amount_cents === 10000);
+  const mvd = await last("update_batch_payment");
+  check("Move: the same payment, amount, whose money and note, on the day it arrived",
+    (await updates()) === before + 1 && mvd?.p_id === hundred?.id && mvd?.p?.amount_cents === 10000 && mvd?.p?.source === "company"
+      && mvd?.p?.paid_on === today && mvd?.p?.note === "" && hundred?.paid_on === today, JSON.stringify(mvd));
+  check("Move: the payments list shows the new day", txt(await page.locator("#payments").innerText()).includes(dm(today)) && (await page.locator("#move").count()) === 0);
+  await page.goto(moveUrl);
+  await page.getByText("Batch 2 arrived: 14 pcs on the shelf.").waitFor();
+  check("an old move link offers nothing once the payment moved", (await page.locator("#move").count()) === 0);
+
+  // The day it arrived edited on the batch page: today's two payments (₱500 + ₱100) can move to yesterday.
+  before = await updates();
+  await page.goto(`${B}/restock/batches/${ORDER}`);
+  await page.getByRole("button", { name: "Edit supplier, dates or note" }).click();
+  const det = page.locator("form[aria-label='Edit batch details']");
+  await det.getByLabel("Arrived on").fill(yesterday);
+  await det.getByRole("button", { name: "Save changes" }).click();
+  await page.waitForURL(/details=saved/, { waitUntil: "commit" });
+  check("a date edit on the batch page: the link names the old day and the new one", new URL(page.url()).searchParams.get("move") === `${today}:${yesterday}`, page.url());
+  mv = page.locator("#move");
+  await mv.waitFor();
+  offer = txt(await mv.innerText());
+  check("the offer for two payments", offer.includes(`2 payments, ₱600 in all, are dated ${dm(today)}.`) && offer.includes(`Paid on pick-up? Move them to ${dm(yesterday)}.`), offer);
+  await mv.getByRole("button", { name: `Move to ${dm(yesterday)}` }).click();
+  await page.waitForURL(/paid=moved/, { waitUntil: "commit" });
+  await page.getByText("Payment updated.").waitFor();
+  check("Move: both payments now dated yesterday, the downpayment kept its order day",
+    (await updates()) === before + 2 && (await mine()).filter((p) => p.paid_on === yesterday).length === 2
+      && (await mine()).some((p) => p.amount_cents === 100000 && p.paid_on === iso(3)), JSON.stringify(await mine()));
+
+  if (ROLE === "owner") {
+    // The day it arrived changed on its report: the report points to the batch page, which offers the move.
+    await page.goto(`${B}/sales/report?batch=${ORDER}`);
+    await page.getByRole("button", { name: "Change the date Batch 2 arrived" }).click();
+    await page.getByLabel("Arrived on").fill(today);
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL(/date=saved/, { waitUntil: "commit" });
+    await page.getByText(/Batch 2 now arrived on/).waitFor();
+    check("report: the date edit names the old day and the new one", new URL(page.url()).searchParams.get("move") === `${yesterday}:${today}`, page.url());
+    const hint = page.getByRole("link", { name: "Check the payments' day on the batch page" });
+    const hintText = txt(await hint.locator("xpath=..").innerText());
+    check("report: says the payments stay on the old day and links to the batch page",
+      hintText.includes(`Payments dated ${dm(yesterday)} stay on that day. Paid on pick-up? Check the payments' day on the batch page`), hintText);
+    await hint.click();
+    await page.waitForURL(/\/restock\/batches\//, { waitUntil: "commit" });
+    mv = page.locator("#move");
+    await mv.waitFor();
+    offer = txt(await mv.innerText());
+    check("report link: the batch page offers the move", offer.includes(`2 payments, ₱600 in all, are dated ${dm(yesterday)}.`) && offer.includes(`Move them to ${dm(today)}.`), offer);
+    await mv.getByRole("link", { name: "Keep the day" }).click();
+    await page.locator("#move").waitFor({ state: "detached" });
+    check("report link: Keep the day leaves them", (await mine()).filter((p) => p.paid_on === yesterday).length === 2);
+  }
+
+  // Back on the way once more, for the cancelled order below.
+  await page.goto(`${B}/restock/batches/${ORDER}`);
+  await page.getByRole("button", { name: "Not here yet? Put it back on the way" }).click();
+  await page.getByRole("button", { name: "Put back on the way" }).click();
+  await page.waitForURL(/back=1/, { waitUntil: "commit" });
+  await page.getByText("Batch 2 is back on the way.").waitFor();
   await page.getByRole("button", { name: "Order cancelled? Remove it" }).click();
   check("an order with money paid on it can't be removed yet", await page.getByRole("button", { name: "Remove Batch 2" }).isDisabled()
     && /is paid on Batch 2. If the supplier gave it back, remove the payments above first./.test(txt(await page.locator("form[aria-label='Remove Batch 2']").innerText())));
-  for (let k = 0; k < 2; k++) {
+  // Three payments by now: the owner's downpayment, the investment and the company fund on pick-up.
+  for (let k = 0; k < 3; k++) {
     await page.locator("#payments").getByRole("button", { name: /^Remove / }).first().click();
     await page.waitForURL(/paid=removed/, { waitUntil: "commit" });
     await page.getByText("Payment removed.").waitFor();

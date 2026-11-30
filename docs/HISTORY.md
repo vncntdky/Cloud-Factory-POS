@@ -128,6 +128,63 @@ the bottom. Commits on `main` hold the code for each step.
     race, cost cap). Live check after applying: cash ₱340, owner capital ₱5,039, safe to distribute ₱340 as
     before; Batch 3 on the way (₱7,214), balance adds up. The SOP doc and Finance guide doc were updated to match.
 
+30. **Opportunity cost, Risk, Scorecard and the per-batch plan** (30 Nov, after the owner asked where the
+    opportunity-cost and risk pages were). The strategy consultant defined the pages first
+    (`analysis/risk-and-opportunity.md`, its oracle `analysis/risk-and-opportunity.py`, 60 self-checks, no Monte Carlo);
+    the build followed its formulas, words and thresholds.
+    - **Sales → Finance → Opportunity cost** (`/sales/opportunity`, owner and manager): what empty shelves cost in profit
+      ("about", 90-day pace × profit a piece) and why, minute by minute, first reason that fits: Ordered late, Supplier
+      slower than usual, Waiting for money, No order day. One paragraph per empty stretch, "Up to" if thin shelves lose
+      sales too, a delivery's worth of empty days, and other costs (a payout before the next order was covered; money
+      tied up in what buyers owe and in stock at 3% a month). Week / Month / Quarter, This / Last.
+      `opportunity_report` ports the approved scorecard's `ops` v5 and `gaps` v2 SQL.
+    - **Sales → Finance → Risk** (`/sales/risk`, owner and manager; the owner sets the assumed likelihoods): seven risks
+      ranked by expected loss (likelihood × pesos), money for the next batch (fund now, fund on pick-up 4 times in 5,
+      chance short, exact odds over what buyers owe), credit (Late / Very late learned from paid-in-full sales: the
+      "v3" rule), stock and the order-by day, payout (Hold for the next batch, Suggested payout ≤ Safe to distribute),
+      supplier, product lines and tax. `risk_report`, `review_risk` (owner) and the `risk_reviews` table (history kept).
+    - **Sales → Finance → Scorecard** (`/sales/scorecard`): the approved preview's six sections (bottom line, profit,
+      shelf, collections, cash and payouts, products), Week / Month / Quarter, This / Last, each against the period
+      before per day open. `period_report` and `shelf_report`. It shows only the headline of empty shelves and the top
+      risk, each linking to its page, so no number shows twice.
+    - **Restock → Next batch**: the per-batch plan (`batch_plan`) replaces the "Suggested order" KPI (383 pieces,
+      ₱67,610 on 30 Nov). It sizes one batch from the pods' and devices' steady pace, buyers waiting on an empty shelf,
+      the measured delivery (7 days until more are measured) and order rhythm, a spare, and caps it at the fund on
+      pick-up 4 times in 5; it splits pods by flavour and gives the order-by day. On 30 Nov: Batch 4, 30 pieces, about
+      ₱5,472 (22 pods, 8 devices), order-by Sat 28 Nov (passed). The consultant's earlier advice of 31 pieces / ₱5,639
+      came from the simulator; the rule differs by one pod. Order this pre-fills the order form from the plan. The old
+      pace rule stays folded under "Pace-based plan (used after Batch 7 has sold out)", marked not used yet.
+    - **Order range (minimum and maximum a batch)**, asked by the owner on 30 Nov: TBD at ship.
+    - **D7**: after "Put back on the way", Arrived on a new day, or a new arrival date, the batch page offers to move
+      pick-up payments to the new day (Move to … / Keep the day), through the existing `update_batch_payment`.
+    - **The five rule fixes carried from the scorecard** (none changed the 30 Nov numbers): (1) "paid ahead" only for
+      a batch entered before it came; (2) only a batch's first restock (its arrival) ends an empty stretch with that
+      batch; (3) profit a piece from completed sales only; (4) a batch's due time is empty only without a batch or a
+      delivery-clock start (no order day but paid ahead → payment + usual delivery); (5) the "nothing on order" money
+      yardstick only counts batches booked by the stretch's end.
+    - **Help → Planning** (owner and manager): plan one batch at a time, Opportunity cost, Risk, Scorecard, Colours. SOP
+      3 (order from Next batch; save the order when you send it; ask for pick-up terms), SOP 4 (D7), SOP 9 (chase from
+      the Late day, no new credit when Very late), SOP 13 (Monday: Scorecard and Risk, 10 minutes), SOP 14 (Next batch;
+      the next batch's reserve right after the pick-up), SOP 15 (no more than Suggested payout); new words, screens,
+      problems and four handbook pictures (next-batch, scorecard, opportunity, risk).
+    - Migrations: `20261130000000_collections_and_odds.sql` (credit thresholds, exact money odds, fund on pick-up),
+      `20261130010000_batch_plan.sql`, `20261130020000_opportunity_report.sql`, `20261130030000_risk_report.sql`,
+      `20261130040000_scorecard_reports.sql`. Database tests in `supabase/tests/` (`money_test.sql`, `plan_test.sql`,
+      `opportunity_test.sql`, `scorecard_test.sql`, `risk_test.sql`, and `golden_test.sql` on an anonymised copy of the
+      shop as it was on 30 Nov 18:45); browser tests `test-opportunity.js`, `test-risk.js`, `test-scorecard.js`, and
+      `test-restock.js`, `test-orders.js`, `test-help.js` extended. No RPC returns a buyer's name.
+    - Decisions taken for the build (consultant's spec, approved for the build): **A** owner and manager see the three
+      pages; only the owner sets risk likelihoods. **B** period control Week / Month / Quarter × This / Last, default
+      Month, This. **C** the per-batch plan is the consultant's SQL rule, with exact money odds, and replaces the 383
+      suggestion now. **D** Scorecard is its own page under Finance, not part of Overview. **E** a product is a device
+      when its category name contains "device"; everything else is a pod. **F** the pace-based plan is checked (the
+      switch rule) but its order is built when the switch is near (about Jan 2027). **G** the supplier's payment terms
+      are "unknown" until the owner says (short at order shows Watch, not Act now). **H** built on a branch off `main`
+      with the analysis files, so the oracle scripts ship with the tests. **I** the new Finance chips sit right after
+      Overview. **J** no migration writes shop data (M4 creates an empty table).
+    - Numbers at hand-off: database checks TBD at ship; live check (after applying): Opportunity cost TBD at ship,
+      Risk TBD at ship, Next batch TBD at ship, Scorecard TBD at ship; speed TBD at ship.
+
 ## Decisions the owner made
 
 - Funds show gross sales, net sales and "floating" (unpaid and non-cash money).
@@ -142,6 +199,12 @@ the bottom. Commits on `main` hold the code for each step.
 - (26 Nov) The arrival date can be changed any time. Batch 3 (entered 25 Nov, paid in full from the company fund)
   hadn't arrived: it waits on the way until Arrived.
 - (26 Nov) The reorder plan counts what is on the way and shows how long orders take to arrive.
+- (30 Nov) Plan one batch at a time until Batch 7 has sold out; then switch to the pace-based plan once deliveries and
+  paces have settled. The per-batch plan replaces the 383-piece suggestion.
+- (30 Nov) Build the Opportunity cost and Risk pages and the Scorecard in the app (owner and manager), with the
+  consultant's metrics, thresholds and actions. Collections use the "v3" rule: Late after 11 days, Very late after 18
+  (on 30 Nov), learned from paid-in-full sales.
+- (30 Nov) The owner asked for a minimum and a maximum amount on each per-batch restock (see item 30).
 
 ## Live state at hand-off (11 Nov 2026)
 
@@ -174,10 +237,23 @@ the bottom. Commits on `main` hold the code for each step.
 - A recorded loss isn't used up first in, first out: after the product is restocked, the lost pieces can
   show as "left" in the next batch. Deleting a product also removes what was paid for it from Finance.
 - Distributions recorded before a split change keep their old shares unless edited.
-- SOP 9 assumes buyers who owe are chased after 7 days: the owner hasn't confirmed that limit.
 - The system map exists only in the original account and its money section uses the old Company funds labels;
   the Finance guide replaces it. Recreate it in the owner's account if it is still wanted.
 - The SOP doc and Finance guide doc are copies: when lib/help.ts or docs/finance-guide.md changes, update the
   doc too (`node docs/sop-doc.js`).
+- **Switch to the pace-based plan** around 4 Jan 2027 (the first monthly review): check the switch rule on Restock →
+  Next batch (7 batches sold out, 5 deliveries measured, 4 order gaps, paces within 25%), then build the pace-based
+  order (decision F).
+- **The assumed risk likelihoods** (R3 tax 50%, R5 supplier can't supply 5%, R6 payout leaves the next order short
+  10%) are guesses: the owner replaces them at the first Monday review, and with three months of records later.
+- **Supplier terms**: whether the supplier accepts payment on pick-up (and sells by the piece, and has XBLACK MAX).
+  Until the owner says, terms are "unknown" and short at order shows Watch.
+- **A backup supplier**: one supplier supplies everything (Risk: supplier and lines on Watch).
+- **Tax rate**: 0% until the accountant confirms (3% percentage tax for non-VAT sellers would be ₱872 on sales to
+  30 Nov, about ₱642 a month).
+- **Late / Very late on Collectibles**: the thresholds show on Risk and the Scorecard (owner, manager); Collectibles
+  (everyone) still lists balances without them.
+- **Whether staff see the stock-out line** (days of stock left, order-by): it shows no money, so it could be shown to
+  staff; the owner hasn't decided.
 - Each page still crosses the Pacific (Philippines ↔ US East); moving Supabase and Vercel to Singapore would
   speed every tap, but it is a project of its own.

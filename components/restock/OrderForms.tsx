@@ -315,6 +315,7 @@ export function BatchPayments({
       </div>
       {flash === "added" && <p className="t-sm notice-inline">Payment saved.</p>}
       {flash === "edited" && <p className="t-sm notice-inline">Payment updated.</p>}
+      {flash === "moved" && <p className="t-sm notice-inline">Payments moved to the arrival day.</p>}
       {flash === "removed" && <p className="t-sm notice-inline">Payment removed.</p>}
       {flash === "error" && (
         <p className="field__error" role="alert">

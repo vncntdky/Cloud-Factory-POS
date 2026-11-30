@@ -5,7 +5,8 @@ Point-of-sale, inventory, batches and finance for **Cloud Factory**, a vape shop
 **owner**, **manager**, **staff** (`cashier` in the database). The owner uses it daily on a phone.
 
 Read `docs/HISTORY.md` for what was built and decided so far, and `docs/finance-guide.md` for the money
-rules. The SOPs and app handbook live in `lib/help.ts` (shown in the app under Help & SOPs).
+rules. The SOPs, app handbook and Planning (how the app plans and reads risk) live in `lib/help.ts` (shown in the app
+under Help & SOPs).
 
 ## Services
 
@@ -55,6 +56,31 @@ rules. The SOPs and app handbook live in `lib/help.ts` (shown in the app under H
   - Percentage tax estimate = `settings.tax_rate_bp` × net sales (owner sets it; default 3%, currently 0%).
   - Inventory reserve = what the owners decided to keep for the next restock (`fund_set_asides`); the next
     order the company fund pays for (now or on pick-up) uses it up, then Finance asks again.
+- **Planning** (`supabase/migrations/20261130010000_batch_plan.sql`, `lib/batch-plan.ts`, Restock → Reorder → Next batch):
+  plan **one batch at a time** until Batch 7 has sold out (the owner's decision, 30 Nov). `batch_plan()` sizes the next
+  batch from the pods' and devices' steady pace, waiting buyers, the measured delivery (7 days until measured) and
+  order rhythm, a spare, capped by the fund on pick-up 4 times in 5 (`fund_on_pickup_at`), split by flavour, with the
+  order-by day. It replaced the pace-based "Suggested order" (kept folded as "Pace-based plan", not used yet); the switch
+  rule (7 sold out, 5 deliveries, 4 order gaps, paces within 25%) is checked in SQL, the pace-based order is built when
+  it is near (about Jan 2027). A product is a device when its category name contains "device" (`product_kind`).
+- **Opportunity cost and Risk** (Sales → Finance → Scorecard, Opportunity cost, Risk; owner and manager,
+  `can(profile, "seeCosts")`; the owner sets the assumed likelihoods, `reviewRisks`):
+  - `opportunity_report(p_period, p_back)` = the approved scorecard's `ops` v5 / `gaps` v2 SQL plus five carried rule
+    fixes: profit lost to empty shelves (90-day pace × profit a piece) by first-that-fits cause (Ordered late, Supplier
+    slower than usual, Waiting for money, No order day), stretches, "up to", other costs at 3% a month.
+  - `risk_report()`: seven risks ranked by expected loss (likelihood × ₱); R3, R5, R6 are assumed until the owner sets
+    them with `review_risk(p_id, p_likelihood_pct, p_note)` (owner only, history in `risk_reviews`). Money odds are exact
+    (`collection_odds_at`: Poisson-binomial over open balances, no Monte Carlo). Credit "v3" (`collection_stats_at`):
+    Late / Very late learned from credit sales paid in full (p80, max(p95, p80 + 7); 7 / 30 under 10 paid).
+    **Suggested payout ≤ Safe to distribute**; Hold = cost − (P20 − fund now) + a month of running costs.
+  - `period_report`, `shelf_report` feed the Scorecard (Week / Month / Quarter × This / Last, `?period=&back=`).
+  - Every report is a thin `security definer` wrapper (`is_manager()`) over an internal `*_at(p_at, …)` (revoked from
+    `authenticated`). **No report returns a buyer's name** (they group by name inside the database; none calls
+    `finance_report` or `batch_report`). Statuses (On track / Watch / Act now) are computed in SQL and always shown with
+    words (`lib/report-status.ts`).
+  - Migrations M1–M5: `20261130000000_collections_and_odds.sql`, `20261130010000_batch_plan.sql`,
+    `20261130020000_opportunity_report.sql`, `20261130030000_risk_report.sql`, `20261130040000_scorecard_reports.sql`.
+    Analysis and oracle: `analysis/risk-and-opportunity.md` / `.py`.
 - Owner can edit every money record (expenses, capital, distributions, batch details, tax rate, split);
   managers can edit expenses and batches; staff sell, reserve and collect.
 
@@ -63,10 +89,13 @@ rules. The SOPs and app handbook live in `lib/help.ts` (shown in the app under H
 0. **Consult first**: before building a feature or answering a business question, consult the strategy consultant
    (`.claude/agents/strategy-consultant.md`: answer first, MECE, 80/20, every number in pesos computed in code from
    the shop's own data). The owner asked for this. Its analyses go in `analysis/`.
-1. **Migration**: `supabase/migrations/YYYYMMDDHHMMSS_name.sql`, then add checks to `supabase/tests/pos_test.sql`.
+1. **Migration**: `supabase/migrations/YYYYMMDDHHMMSS_name.sql`, then add checks to `supabase/tests/pos_test.sql`
+   (the report checks live in files it includes at its end: `report_helpers.sql`, `money_test.sql`, `plan_test.sql`,
+   `opportunity_test.sql`, `scorecard_test.sql`, `risk_test.sql`, `golden_test.sql` on the anonymised 30 Nov shop in
+   `supabase/tests/fixtures/`; they wipe the test shop, so nothing runs after them).
 2. **Database tests** on a throwaway local Postgres 16 (needs the `postgresql` package; any data dir):
    `PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash supabase/tests/run.sh` → prints `failures | checks`
-   (337 checks, 0 failures at hand-off).
+   (TBD checks, 0 failures at hand-off).
 3. **Apply live** with the Supabase connector's `apply_migration` (same SQL). Changes that delete or update
    data may ask the owner to confirm.
 4. **Live data checks** as the owner, read-only, in a transaction:
@@ -77,23 +106,28 @@ rules. The SOPs and app handbook live in `lib/help.ts` (shown in the app under H
    select public.finance_report('2026-10-01', public.manila_today());
    rollback;
    ```
-5. **App**: `npx tsc --noEmit -p .`, then the browser tests in `e2e/` (see `e2e/README.md`).
+5. **App**: `npx tsc --noEmit -p .`, then the browser tests in `e2e/` (see `e2e/README.md`). The report pages have
+   `test-opportunity.js` (`OPP=empty`), `test-risk.js`, `test-scorecard.js`, `test-restock.js` (`PLAN=otw`) and
+   `test-help.js` (Planning tab); their RPCs answer from `e2e/fixtures/<fn>.json` in the exact JSON shape the database
+   returns: change a fixture when its function's shape changes.
 6. Commit as the repo owner (`vncntdky`), push to `main`; Vercel deploys. Run `rm -rf .next` before committing.
 
 ## Writing for the owner
 
 - UI and docs: plain words, short sentences, what the shop owner recognises (Batch, On the shelf, Safe to
   distribute), no jargon without a hint line. Keep the UI simple and functional; phone first; no sideways scroll.
-- Help & SOPs: `lib/help.ts` is the in-app copy of the SOP doc. Change both together (`node docs/sop-doc.js`
-  prints lib/help.ts as the doc's markdown sections, to paste into the doc); handbook pictures are
+- Help & SOPs: `lib/help.ts` is the in-app copy of the SOP doc (tabs Handbook, SOPs, Planning). Change both together
+  (`node docs/sop-doc.js` prints lib/help.ts as the doc's markdown sections, to paste into the doc); handbook pictures are
   `public/help/*.webp` (regenerate with `e2e/shots-*.js`).
 - Money: ₱ with commas; costs in brackets in statements.
 
 ## Docs (Claude Docs in the owner's account; private until shared from the doc's Share menu)
 
-- SOPs + App handbook (two tabs, the same text and pictures as Help & SOPs, updated 26 Nov for orders and payments):
+- SOPs + App handbook (the same text and pictures as Help & SOPs, updated 26 Nov for orders and payments; a third tab
+  "Planning and risk" = Help → Planning, printed by `node docs/sop-doc.js` after the handbook, to add at ship):
   https://claude.ai/artifact/4AGjBD9f5jYSuAQ1N9wHyC
-- Finance guide (the same text as `docs/finance-guide.md`, updated 26 Nov): https://claude.ai/artifact/HeShp2BXvro6KcmMWxegsu
+- Finance guide (the same text as `docs/finance-guide.md`, updated 26 Nov; its Opportunity cost and Risk sections to add
+  at ship): https://claude.ai/artifact/HeShp2BXvro6KcmMWxegsu
 - Made in the original account, now out of date and not readable from the owner's account: the old SOPs
   (JopnrD6iEhw99erbLfrG6C), Finance guide (JXSvi5AvpM9QTLDvb9te3B) and System map (AjVFzU2b6UwYdgBNuTukjb).
 

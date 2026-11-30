@@ -1,0 +1,188 @@
+// End-to-end: Sales → Finance → Opportunity cost against mock-restock.js (its report fixtures block answers
+// opportunity_report from e2e/fixtures/opportunity_report.json, the Quarter of 30 Nov 18:45). Owner: package P5.
+// Owner and manager: the chip on Finance, the period chips (URL and the database call), the answer and the tiles,
+// the reasons in order with their status words, each empty stretch (the 26-28 Nov paragraph says "Ordered late" and
+// then the supplier in one paragraph), other costs, a 360px phone and dark mode with no sideways scroll.
+// OPP=empty (mock and suite): "The shelf is empty now" comes first. Staff: no chip, the page says who it is for, and
+// the data is never asked for. ROLE=owner|manager|cashier (the same as the mock's).
+// BASE / MOCK override the app and mock addresses (default 127.0.0.1:3100 and :54321).
+const { chromium } = require("playwright");
+const b64url = (s) => Buffer.from(s).toString("base64url");
+const exp = Math.floor(Date.now() / 1000) + 86400;
+const jwt = [b64url('{"alg":"HS256"}'), b64url(JSON.stringify({ sub: "aaaaaaaa-1111-4111-8111-000000000001", exp })), b64url("signature")].join(".");
+const session = { access_token: jwt, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: exp, user: { id: "aaaaaaaa-1111-4111-8111-000000000001" } };
+const B = process.env.BASE || "http://127.0.0.1:3100";
+const MOCK = process.env.MOCK || "http://127.0.0.1:54321";
+const ROLE = process.env.ROLE || "owner";
+const EMPTY = process.env.OPP === "empty";
+
+const getLog = async () => (await (await fetch(`${MOCK}/__log`)).json()).log;
+/** The opportunity_report calls made since `mark` (the log is shared, so only new entries count). */
+const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rpc === "opportunity_report");
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
+  const r = [];
+  const check = (n, ok, x = "") => r.push(`${ok ? "ok  " : "FAIL"} ${ROLE}${EMPTY ? " OPP=empty" : ""}: ${n}${x ? ` (${x})` : ""}`);
+  const errors = [];
+  const cookie = { name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" };
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await ctx.addCookies([cookie]);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  const text = async () => (await page.locator("main").innerText()).replace(/\s+/g, " ");
+  const done = async () => {
+    check("no page errors", errors.length === 0, errors.join("; "));
+    console.log(r.join("\n"));
+    await browser.close();
+    process.exit(r.some((l) => l.startsWith("FAIL")) ? 1 : 0);
+  };
+
+  if (ROLE === "cashier") {
+    const mark = (await getLog()).length;
+    await page.goto(`${B}/sales/pnl`, { timeout: 120000 });
+    check("no Opportunity cost chip", (await page.getByRole("link", { name: "Opportunity cost", exact: true }).count()) === 0);
+    await page.goto(`${B}/sales/opportunity`, { timeout: 120000 });
+    check("the page says it is for owners and managers", (await page.getByText("Opportunity cost is for owners and managers.").count()) === 1);
+    check("the data was never asked for", (await oppCalls(mark)).length === 0, JSON.stringify(await oppCalls(mark)));
+    return done();
+  }
+
+  // The way in: Finance → the Opportunity cost chip.
+  await page.goto(`${B}/sales/pnl`, { timeout: 120000 });
+  const chip = page.locator("nav.fin-views").getByRole("link", { name: "Opportunity cost", exact: true });
+  check("Finance shows the Opportunity cost chip", (await chip.count()) === 1);
+  let mark = (await getLog()).length;
+  await chip.click();
+  await page.waitForURL(/\/sales\/opportunity/, { timeout: 120000 });
+  await page.locator(".opp-answer").waitFor({ timeout: 120000 });
+  check("the chip is the current one", (await page.locator("nav.fin-views a[aria-current]").innerText()).trim() === "Opportunity cost");
+  let calls = await oppCalls(mark);
+  check("it asks for This month by default", calls.some((c) => c.body.p_period === "month" && c.body.p_back === 0), JSON.stringify(calls.map((c) => c.body)));
+
+  if (EMPTY) {
+    const t = await text();
+    const now = t.indexOf("The shelf is empty now");
+    check("says the shelf is empty now", now >= 0);
+    // Tile labels are upper case on screen (innerText follows the CSS), so compare in lower case.
+    const tl = t.toLowerCase();
+    check("…before the answer and the tiles", now >= 0 && now < tl.indexOf("empty shelves cost") && now < tl.indexOf("profit lost to empty shelves"));
+    check("…since when, so far, and the batch due", /since Fri 4 Dec 22:10 \(about ₱410 so far\)\. Batch 4 is due Mon 7 Dec\./.test(t), t.slice(now, now + 160));
+    check("…with a way to Restock", (await page.locator(".opp-now").getByRole("link", { name: "Open Restock" }).count()) === 1);
+    const first = (await page.locator(".opp-stretch").first().innerText()).replace(/\s+/g, " ");
+    check("the open stretch runs to now", /Fri 4 Dec 22:10 to now/.test(first) && /0\.9 days so far/.test(first), first);
+    check("…and says what it costs by the time the batch comes", /Batch 4 is expected Mon 7 Dec 18:46; by then this stretch costs about ₱1,365\./.test(first), first);
+    check("no sideways scroll", !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
+    await page.screenshot({ path: `${__dirname}/shots/opportunity-${ROLE}-empty-now.png`, fullPage: true });
+    return done();
+  }
+
+  const t = await text();
+  check("no empty-now notice", !t.includes("The shelf is empty now"));
+  check("the caption says the period and days open", t.includes("1 Oct to 30 Nov · 35 days open"));
+  check(
+    "the answer line, with its status in words",
+    /Act now Empty shelves cost about ₱2,565 of profit this quarter \(5\.4 days\)\. Ordering on time would have saved ₱970\./.test(t),
+  );
+
+  // Tiles.
+  const tile = async (label) => (await page.locator(".kpi", { hasText: label }).first().innerText()).replace(/\s+/g, " ");
+  const lost = await tile("Profit lost to empty shelves");
+  check("Profit lost: about ₱2,565, 5.4 days × ₱478, Act now", /about ₱2,565/.test(lost) && /5\.4 days × ₱478 an empty day/.test(lost) && /Act now/.test(lost), lost);
+  const saved = await tile("Ordering on time would have saved");
+  check("Saved: ₱970, up to ₱2,430 counting No order day", /₱970/.test(saved) && /up to ₱2,430 counting No order day/.test(saved), saved);
+  const days = await tile("Empty days");
+  check("Empty days 5.4, 1.1 a week", /5\.4/.test(days) && /1\.1 a week/.test(days), days);
+  const sell = await tile("Ordering only at sell-out costs");
+  check("Sell-out yardstick ₱3,343 a batch, 7-day delivery", /₱3,343/.test(sell) && /a batch, 7-day delivery/.test(sell), sell);
+
+  // Why the shelf was empty: the bar to scale, then one line per reason in order with its status words.
+  check("the bar has Ordered late, Supplier and No order day parts", (await page.locator(".rpt-part--opp-late, .rpt-part--opp-supplier, .rpt-part--opp-unknown").count()) >= 5);
+  check("Waiting for money (0 days) draws no part", (await page.locator(".rpt-bar .rpt-part--opp-money").count()) === 0);
+  const lines = page.locator(".opp-lines").first().locator(".opp-line");
+  const names = await lines.locator(".opp-line__name").allInnerTexts();
+  check("reasons in order", names.join(" / ") === "Ordered late / Supplier slower than usual / Waiting for money / No order day", names.join(" / "));
+  const chips = await lines.locator(".chip").allInnerTexts();
+  check("each reason's status in words", chips.join(" / ") === "Act now / On track / On track / Watch", chips.join(" / "));
+  const amounts = await lines.locator(".opp-line__amount").allInnerTexts();
+  check("each reason's pesos", amounts.join(" / ") === "₱970 / ₱135 / ₱0 / ₱1,461", amounts.join(" / "));
+  const actions = await lines.locator(".opp-line__action").allInnerTexts();
+  check(
+    "what to do, for Act now and Watch only",
+    actions.length === 2 && actions[0].includes("Order by the Order-by day on Restock") && actions[1].includes("Record every order with its day"),
+    actions.join(" / "),
+  );
+  await page.getByText("Show as table").first().click();
+  const rows = await page.locator(".chart__table table tbody tr").allInnerTexts();
+  check("the table lists every reason and the total", rows.length === 5 && /All empty time\s+5\.4\s+₱2,565/.test(rows[4]), rows.join(" | "));
+
+  // Each empty stretch, newest first.
+  const stretches = page.locator(".opp-stretch");
+  check("two stretches", (await stretches.count()) === 2);
+  const s1 = (await stretches.nth(0).innerText()).replace(/\s+/g, " ");
+  check("newest first: Thu 26 Nov 11:16 to Sat 28 Nov 18:45 · Batch 3 · 2.3 days · about ₱1,104", /^Thu 26 Nov 11:16 to Sat 28 Nov 18:45 Batch 3 · 2\.3 days · about ₱1,104/.test(s1), s1);
+  const story = stretches.nth(0).locator("p.opp-stretch__story");
+  const st = await story.innerText();
+  check("one paragraph: Ordered late, then the supplier", (await story.count()) === 1 && st.indexOf("Ordered late") === 0 && st.indexOf("supplier") > st.indexOf("Ordered late"), st);
+  check(
+    "…with the days, pesos and the order-by moment",
+    st.startsWith("Ordered late, 2.0 days (it had to be ordered by Thu 19 Nov 11:16): ₱970. Then the supplier was slower than usual, 0.3 days: ₱135."),
+    st,
+  );
+  check("…and why the supplier part shows", st.endsWith("That part only shows because the order counts from noon on Sat 21 Nov (its time isn't recorded)."), st);
+  const s2 = (await stretches.nth(1).innerText()).replace(/\s+/g, " ");
+  check(
+    "Batch 2's stretch: No order day",
+    /Fri 6 Nov 18:31 to Mon 9 Nov 19:55 Batch 2 · 3\.1 days · about ₱1,461/.test(s2) &&
+      s2.includes("No order day recorded, so ordering late and delivery time can't be told apart (usual delivery 7 days, a guess)."),
+    s2,
+  );
+
+  // Other costs (This period only) and the "up to" hint.
+  const other = (await page.locator("section", { has: page.getByRole("heading", { name: "Other costs" }) }).innerText()).replace(/\s+/g, " ");
+  check("the payout made too early, Act now", /A payout made before the next order was covered/.test(other) && /₱3,722 of the ₱4,232 paid out on Wed 25 Nov/.test(other) && /Act now/.test(other), other);
+  check("money tied up in what buyers owe and in stock", /about ₱123 a month/.test(other) && /about ₱67 a month/.test(other), other);
+  check("the up-to hint, no colour", (await page.locator(".opp-upto").innerText()) === "Up to ₱14,608 if thin shelves lose sales too." && (await page.locator(".opp-upto .chip").count()) === 0);
+  await page.getByText("How it's worked out").click();
+  check("How it's worked out opens", /Profit a piece: ₱159\.35/.test(await text()));
+  check("no buyer names", !/Zed|Buyer \d|customer_name/.test(await text()));
+  await page.screenshot({ path: `${__dirname}/shots/opportunity-${ROLE}.png`, fullPage: true });
+
+  // Period chips: the URL says what is on screen, and the database is asked for that period.
+  mark = (await getLog()).length;
+  await page.getByRole("link", { name: "Week", exact: true }).click();
+  await page.waitForURL(/period=week&back=0/, { timeout: 120000 });
+  await page.getByRole("link", { name: "Last week", exact: true }).waitFor();
+  calls = await oppCalls(mark);
+  check("Week asks for this week", calls.some((c) => c.body.p_period === "week" && c.body.p_back === 0), JSON.stringify(calls.map((c) => c.body)));
+  mark = (await getLog()).length;
+  await page.getByRole("link", { name: "Last week", exact: true }).click();
+  await page.waitForURL(/period=week&back=1/, { timeout: 120000 });
+  calls = await oppCalls(mark);
+  check("Last week asks for last week", calls.some((c) => c.body.p_period === "week" && c.body.p_back === 1), JSON.stringify(calls.map((c) => c.body)));
+  mark = (await getLog()).length;
+  await page.getByRole("link", { name: "Quarter", exact: true }).click();
+  await page.waitForURL(/period=quarter&back=1/, { timeout: 120000 });
+  await page.getByRole("link", { name: "Last quarter", exact: true }).waitFor();
+  calls = await oppCalls(mark);
+  check("Quarter keeps Last", calls.some((c) => c.body.p_period === "quarter" && c.body.p_back === 1), JSON.stringify(calls.map((c) => c.body)));
+  check("the picked chips are marked", (await page.locator('a.filter-chip[aria-current="true"]').allInnerTexts()).map((x) => x.trim()).join(" / ") === "Quarter / Last quarter");
+
+  // A 360px phone, light and dark: no sideways scroll.
+  for (const scheme of ["light", "dark"]) {
+    const c2 = await browser.newContext({ viewport: { width: 360, height: 780 }, colorScheme: scheme });
+    await c2.addCookies([cookie]);
+    const p2 = await c2.newPage();
+    p2.on("pageerror", (e) => errors.push(e.message));
+    await p2.goto(`${B}/sales/opportunity?period=quarter&back=0`, { timeout: 120000 });
+    await p2.locator(".opp-answer").waitFor({ timeout: 120000 });
+    await p2.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    check(`360px ${scheme}: no sideways scroll`, !(await p2.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
+    await p2.screenshot({ path: `${__dirname}/shots/opportunity-${ROLE}-360-${scheme}.png`, fullPage: true });
+    await c2.close();
+  }
+  return done();
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
