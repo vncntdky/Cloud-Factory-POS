@@ -30,10 +30,83 @@ begin
   update public.profiles set role = 'cashier', active = true where id = '22222222-2222-2222-2222-222222222222';
 end $$;
 
+-- The checks every per-batch range must pass (RANGE.md section 4), '' when it does, else what failed: the suggestion is
+-- never above the Maximum (per kind) nor the cap; below the Minimum ⇔ "short" ⇔ the Minimum costs more than the cap;
+-- one piece more along the path (cost(T + 1) = goods at p_up / p_ud + the fee line p_fa + p_fb × T) would not fit, unless
+-- it is the Maximum; cost = goods + fees in each box; the batch after the Minimum isn't due before this one arrives; the
+-- keys are BatchRange's (lib/batch-plan.ts).
+create function pg_temp.range_problems(r jsonb, p_cap numeric, p_up numeric, p_ud numeric, p_fa numeric, p_fb numeric)
+returns text language plpgsql as $$
+declare
+  v_s   jsonb := r -> 'suggested';
+  v_mn  jsonb := r -> 'min';
+  v_mx  jsonb := r -> 'max';
+  v_t   bigint := (r -> 'suggested' ->> 'pieces')::bigint;
+  v_q   bigint;
+  v_c   numeric;
+  v_box jsonb;
+  v_bad text := '';
+begin
+  if r is null or jsonb_typeof(r) <> 'object' then
+    return 'no range';
+  end if;
+  if (v_s ->> 'pods')::int > (v_mx ->> 'pods')::int or (v_s ->> 'devices')::int > (v_mx ->> 'devices')::int then
+    v_bad := v_bad || ' above the Maximum;';
+  end if;
+  if ((v_s ->> 'pieces')::int < (v_mn ->> 'pieces')::int) is distinct from (r ->> 'status' = 'short') then
+    v_bad := v_bad || ' below the Minimum but not short;';
+  end if;
+  if (r ->> 'status' = 'short') is distinct from ((v_mn ->> 'cost_cents')::numeric > p_cap) then
+    v_bad := v_bad || ' short but the Minimum fits the cap;';
+  end if;
+  if (v_s ->> 'cost_cents')::numeric > p_cap then
+    v_bad := v_bad || ' over the cap;';
+  end if;
+  if v_t < (v_mx ->> 'pieces')::bigint then
+    v_q := public.batch_range_pods(v_t + 1, (v_mn ->> 'pods')::bigint, (v_mn ->> 'devices')::bigint,
+                                   (v_mx ->> 'pods')::bigint, (v_mx ->> 'devices')::bigint);
+    v_c := round(v_q * p_up + (v_t + 1 - v_q) * p_ud) + round(greatest(0, p_fa + p_fb * (v_t + 1)));
+    if v_c <= p_cap then
+      v_bad := v_bad || ' one piece more fits the cap;';
+    end if;
+  end if;
+  foreach v_box in array array[v_mn, v_mx, v_s] loop
+    if (v_box ->> 'cost_cents')::numeric <> (v_box ->> 'goods_cents')::numeric + (v_box ->> 'fees_cents')::numeric
+       or (v_box ->> 'pieces')::int <> (v_box ->> 'pods')::int + (v_box ->> 'devices')::int then
+      v_bad := v_bad || ' a box doesn''t add up;';
+    end if;
+    if (select string_agg(k, ',' order by k) from jsonb_object_keys(v_box) k)
+       <> 'cost_cents,devices,fees_cents,goods_cents,next_order_by,pieces,pods,pods_last_days' then
+      v_bad := v_bad || ' box keys;';
+    end if;
+  end loop;
+  if (v_mn ->> 'next_order_by')::timestamptz < (r ->> 'arrives_about')::timestamptz then
+    v_bad := v_bad || ' the batch after the Minimum is due before it arrives;';
+  end if;
+  if (select string_agg(k, ',' order by k) from jsonb_object_keys(r) k)
+       <> 'arrives_about,devices_out_since,exact,fee_floor_pieces,gap_days,max,min,order_at,rag,reasons,status,suggested,top_up'
+     or (select string_agg(k, ',' order by k) from jsonb_object_keys(r -> 'top_up') k)
+       <> 'cover_80_cents,cover_95_cents,mean_if_needed_cents,p_needed'
+     or (select string_agg(k, ',' order by k) from jsonb_object_keys(r -> 'exact') k)
+       <> 'bridge_devices,bridge_pods,left_devices,left_pods,need_devices,need_pods,waiting_pods' then
+    v_bad := v_bad || ' keys;';
+  end if;
+  if r ->> 'rag' is distinct from (case r ->> 'status' when 'short' then 'red' when 'at_min' then 'amber' else 'green' end) then
+    v_bad := v_bad || ' rag;';
+  end if;
+  return v_bad;
+end $$;
+-- The plan's order is its range's suggestion (pods, devices, pieces, goods, fees, cost).
+create function pg_temp.order_is_suggested(p jsonb) returns boolean language sql as $$
+  select (p -> 'range' -> 'suggested') - 'pods_last_days' - 'next_order_by'
+         = (p -> 'order') - 'capped' - 'fee_fixed_cents' - 'fee_per_piece_cents'
+$$;
+
 -- ───────── Before the wipe: the reports on the full pos_test shop ─────────
 -- Every older check has run, so this shop has a bit of everything: batches on the way and paid ahead, owners' and
 -- investors' payments, voids, counts, losses, reservations, credit sales by buyers typed in several ways. And batches
--- that sold within seconds of coming in, which makes the plan's pace millions of pods a day.
+-- whose pods sold within a second of coming in, which made the plan's pace millions of pods a day before each batch's
+-- life counted as at least 1 day.
 select public.finance_now() as rh_fin, public.money_basis_at(now()) as rh_basis \gset
 select pg_temp.check('reports on the full test shop: the fund now is Finance''s cash − tax still owed − owed to suppliers, what batches on the way still owe added back (it is the cost tested or paid first)',
   (:'rh_basis'::jsonb ->> 'fund0')::numeric
@@ -45,10 +118,37 @@ select pg_temp.check('reports on the full test shop: the fund now is Finance''s 
 select clock_timestamp() as rh_t0 \gset
 select public.batch_plan_at(now()) as rh_plan \gset
 select extract(epoch from clock_timestamp() - :'rh_t0'::timestamptz) as rh_secs \gset
-select pg_temp.check('reports on the full test shop: with a pace of millions a day the plan still answers in under 5 seconds (it halves its search, no count-down from the need) and stays within the money',
-  :rh_secs < 5 and (:'rh_plan'::jsonb -> 'need' ->> 'pieces')::numeric > 1000000
-  and (:'rh_plan'::jsonb -> 'order' ->> 'pieces')::int > 0 and (:'rh_plan'::jsonb -> 'order' ->> 'capped')::boolean
-  and (:'rh_plan'::jsonb -> 'order' ->> 'cost_cents')::numeric <= (:'rh_plan'::jsonb -> 'money' ->> 'cap_cents')::numeric);
+-- was: "with a pace of millions a day the plan still answers in under 5 seconds", need > 1,000,000 pieces and an order
+-- over 0: each batch's life now counts as at least 1 day, so the pace is what was sold (the fund here is far below ₱0, so
+-- the order is 0 pieces; below, the same shop with ₱500,000 of capital)
+select pg_temp.check('reports on the full test shop: batches whose pods all sold within a second of coming in count 1 day each: the pods'' history pace is pods sold ÷ those batches (4.5 a day here, not millions)',
+  (select bool_and(x.last_at - x.at < interval '1 day') and count(*) >= 5
+          and (:'rh_plan'::jsonb -> 'pace' ->> 'pods_history')::numeric = round(sum(x.pods) / count(*), 3)
+          and (:'rh_plan'::jsonb -> 'rule' -> 'switch' ->> 'sold_out_batches')::int = count(*)
+     from (select a.at, sum(l.qty) as pods, max(l.at) as last_at
+             from (select z.at, lead(z.at) over (order by z.at, z.batch_no) as nx
+                     from (select b.batch_no, min(m.created_at) as at
+                             from public.stock_movements m join public.stock_batches b on b.id = m.batch_id
+                            where m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= now()
+                            group by b.batch_no) z) a
+             join public.plan_sale_lines_at(now()) l on l.kind = 'pod' and l.at >= a.at and l.at < a.nx
+            group by a.at) x)
+  and (:'rh_plan'::jsonb -> 'pace' ->> 'pods')::numeric < 10);
+select pg_temp.check('reports on the full test shop: the plan answers in under 5 seconds, stays within the money (₱0: the fund is below ₱0) and its order is its range''s suggestion',
+  :rh_secs < 5 and (:'rh_plan'::jsonb -> 'money' ->> 'cap_cents')::numeric = 0
+  and (:'rh_plan'::jsonb -> 'order' ->> 'pieces')::int = 0 and (:'rh_plan'::jsonb -> 'order' ->> 'capped')::boolean
+  and :'rh_plan'::jsonb -> 'range' ->> 'status' = 'short' and pg_temp.order_is_suggested(:'rh_plan'::jsonb)
+  and pg_temp.range_problems(:'rh_plan'::jsonb -> 'range', 0, 10000, 20000, 0, 0) = '');
+begin;
+insert into public.capital_contributions (amount_cents, put_in_on, created_at) values (50000000, public.manila_today(), now() - interval '1 minute');
+select public.batch_plan_at(now()) as rh_plan_cap \gset
+rollback;
+select pg_temp.check('reports on the full test shop with ₱500,000 more in the fund: an order over 0, within the cap, its range''s suggestion, and the flavour list costs what the order says',
+  (:'rh_plan_cap'::jsonb -> 'order' ->> 'pieces')::int > 0
+  and (:'rh_plan_cap'::jsonb -> 'order' ->> 'cost_cents')::numeric <= (:'rh_plan_cap'::jsonb -> 'money' ->> 'cap_cents')::numeric
+  and pg_temp.order_is_suggested(:'rh_plan_cap'::jsonb)
+  and (select sum((i ->> 'qty')::int * (i ->> 'unit_cost_cents')::numeric) from jsonb_array_elements(:'rh_plan_cap'::jsonb -> 'items') i)
+      = (:'rh_plan_cap'::jsonb -> 'order' ->> 'goods_cents')::numeric);
 -- every report as of now (as postgres: the public RPCs are these behind a role check), and no buyer's name in any
 create temporary table rh_out (k text primary key, r jsonb);
 insert into rh_out values

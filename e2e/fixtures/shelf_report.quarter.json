@@ -1,0 +1,681 @@
+{
+    "daily": [
+        {
+            "day": "2026-10-27",
+            "pcs": 8,
+            "on_shelf": 10.00,
+            "net_cents": 256000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-10-28",
+            "pcs": 6,
+            "on_shelf": 9.79,
+            "net_cents": 192000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-10-29",
+            "pcs": 4,
+            "on_shelf": 8.55,
+            "net_cents": 128000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-10-30",
+            "pcs": 5,
+            "on_shelf": 7.23,
+            "net_cents": 160000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-10-31",
+            "pcs": 1,
+            "on_shelf": 4.87,
+            "net_cents": 32000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-01",
+            "pcs": 0,
+            "on_shelf": 4.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-02",
+            "pcs": 0,
+            "on_shelf": 4.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-03",
+            "pcs": 4,
+            "on_shelf": 3.64,
+            "net_cents": 128000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-04",
+            "pcs": 1,
+            "on_shelf": 1.55,
+            "net_cents": 32000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-05",
+            "pcs": 0,
+            "on_shelf": 1.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-06",
+            "pcs": 1,
+            "on_shelf": 0.77,
+            "net_cents": 32000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-07",
+            "pcs": 0,
+            "on_shelf": 0.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-08",
+            "pcs": 0,
+            "on_shelf": 0.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-09",
+            "pcs": 0,
+            "on_shelf": 1.49,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-10",
+            "pcs": 8,
+            "on_shelf": 9.88,
+            "net_cents": 272000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-11",
+            "pcs": 0,
+            "on_shelf": 10.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-12",
+            "pcs": 0,
+            "on_shelf": 10.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-13",
+            "pcs": 5,
+            "on_shelf": 9.36,
+            "net_cents": 170000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-14",
+            "pcs": 1,
+            "on_shelf": 9.00,
+            "net_cents": 34000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-15",
+            "pcs": 2,
+            "on_shelf": 9.00,
+            "net_cents": 68000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-16",
+            "pcs": 2,
+            "on_shelf": 8.76,
+            "net_cents": 68000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-17",
+            "pcs": 5,
+            "on_shelf": 6.53,
+            "net_cents": 170000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-18",
+            "pcs": 0,
+            "on_shelf": 6.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-19",
+            "pcs": 2,
+            "on_shelf": 5.36,
+            "net_cents": 68000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-20",
+            "pcs": 1,
+            "on_shelf": 4.79,
+            "net_cents": 34000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-21",
+            "pcs": 0,
+            "on_shelf": 4.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-22",
+            "pcs": 2,
+            "on_shelf": 3.17,
+            "net_cents": 68000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-23",
+            "pcs": 0,
+            "on_shelf": 1.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-24",
+            "pcs": 0,
+            "on_shelf": 1.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-25",
+            "pcs": 1,
+            "on_shelf": 1.00,
+            "net_cents": 34000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-26",
+            "pcs": 1,
+            "on_shelf": 0.47,
+            "net_cents": 34000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-27",
+            "pcs": 0,
+            "on_shelf": 0.00,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-28",
+            "pcs": 0,
+            "on_shelf": 2.40,
+            "net_cents": 0,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-29",
+            "pcs": 21,
+            "on_shelf": 10.38,
+            "net_cents": 721000,
+            "full_shelf": 11
+        },
+        {
+            "day": "2026-11-30",
+            "pcs": 6,
+            "on_shelf": 9.44,
+            "net_cents": 207000,
+            "full_shelf": 11
+        }
+    ],
+    "lines": [
+        {
+            "pcs": 17,
+            "line": "BLXCK Signature 88000",
+            "rank": 1,
+            "flavours": 10,
+            "net_cents": 578000,
+            "shelf_days": 18.59,
+            "pcs_per_flavour_day": 0.91,
+            "net_per_flavour_day_cents": 31089
+        },
+        {
+            "pcs": 30,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": 2,
+            "flavours": 10,
+            "net_cents": 960000,
+            "shelf_days": 51.55,
+            "pcs_per_flavour_day": 0.58,
+            "net_per_flavour_day_cents": 18624
+        },
+        {
+            "pcs": 30,
+            "line": "Black TEO",
+            "rank": 3,
+            "flavours": 10,
+            "net_cents": 1020000,
+            "shelf_days": 100.82,
+            "pcs_per_flavour_day": 0.30,
+            "net_per_flavour_day_cents": 10117
+        },
+        {
+            "pcs": 10,
+            "line": "Device",
+            "rank": null,
+            "flavours": 1,
+            "net_cents": 350000,
+            "shelf_days": 1.56,
+            "pcs_per_flavour_day": 6.40,
+            "net_per_flavour_day_cents": 224148
+        }
+    ],
+    "period": {
+        "to": "2026-11-30",
+        "back": 0,
+        "days": 35,
+        "from": "2026-10-01",
+        "kind": "quarter",
+        "last": "2026-12-31",
+        "today": "2026-11-30",
+        "prev_to": "2026-09-30",
+        "first_day": "2026-10-27",
+        "prev_days": 0,
+        "prev_from": "2026-07-01",
+        "window_from": "2026-10-27"
+    },
+    "run_at": "2026-11-30T10:45:00+00:00",
+    "flavours": [
+        {
+            "pcs": 3,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": 1,
+            "share": 0.0330,
+            "on_hand": 0,
+            "product": "XBLACK MAX Gummy Bear Gummy Taste",
+            "net_cents": 96000,
+            "product_id": "a776106d-0000-4000-8000-000000000025",
+            "shelf_days": 3.28,
+            "pcs_per_shelf_day": 0.92
+        },
+        {
+            "pcs": 3,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": 2,
+            "share": 0.0330,
+            "on_hand": 0,
+            "product": "XBLACK MAX Mango Juicy Mist",
+            "net_cents": 96000,
+            "product_id": "6b9844dc-0000-4000-8000-000000000028",
+            "shelf_days": 3.39,
+            "pcs_per_shelf_day": 0.89
+        },
+        {
+            "pcs": 3,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": 3,
+            "share": 0.0330,
+            "on_hand": 0,
+            "product": "XBLACK MAX Blackcurrant Black Tsunami",
+            "net_cents": 96000,
+            "product_id": "b36ffe23-0000-4000-8000-000000000023",
+            "shelf_days": 3.40,
+            "pcs_per_shelf_day": 0.88
+        },
+        {
+            "pcs": 3,
+            "line": "Black TEO",
+            "rank": 4,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "Black TEO Red Pulp",
+            "net_cents": 102000,
+            "product_id": "9264016b-0000-4000-8000-000000000004",
+            "shelf_days": 3.53,
+            "pcs_per_shelf_day": 0.85
+        },
+        {
+            "pcs": 3,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": 5,
+            "share": 0.0330,
+            "on_hand": 0,
+            "product": "XBLACK MAX Lactic Acid Bacteria Good Bacteria",
+            "net_cents": 96000,
+            "product_id": "2fe96e7c-0000-4000-8000-000000000026",
+            "shelf_days": 4.48,
+            "pcs_per_shelf_day": 0.67
+        },
+        {
+            "pcs": 3,
+            "line": "Black TEO",
+            "rank": 6,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "Black TEO Yellow Summer",
+            "net_cents": 102000,
+            "product_id": "cbb3b973-0000-4000-8000-000000000010",
+            "shelf_days": 7.04,
+            "pcs_per_shelf_day": 0.43
+        },
+        {
+            "pcs": 3,
+            "line": "Black TEO",
+            "rank": 7,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "Black TEO Ice Monkey",
+            "net_cents": 102000,
+            "product_id": "65d35d2b-0000-4000-8000-000000000003",
+            "shelf_days": 7.05,
+            "pcs_per_shelf_day": 0.43
+        },
+        {
+            "pcs": 3,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": 8,
+            "share": 0.0330,
+            "on_hand": 0,
+            "product": "XBLACK MAX Blueberry Blue Seal",
+            "net_cents": 96000,
+            "product_id": "7838a1a6-0000-4000-8000-000000000024",
+            "shelf_days": 7.43,
+            "pcs_per_shelf_day": 0.40
+        },
+        {
+            "pcs": 3,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": 9,
+            "share": 0.0330,
+            "on_hand": 0,
+            "product": "XBLACK MAX Banana Sweet Smoothie",
+            "net_cents": 96000,
+            "product_id": "fb0565c1-0000-4000-8000-000000000022",
+            "shelf_days": 7.44,
+            "pcs_per_shelf_day": 0.40
+        },
+        {
+            "pcs": 3,
+            "line": "Black TEO",
+            "rank": 10,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "Black TEO Trouble Purple",
+            "net_cents": 102000,
+            "product_id": "ac41e6b0-0000-4000-8000-000000000006",
+            "shelf_days": 7.70,
+            "pcs_per_shelf_day": 0.39
+        },
+        {
+            "pcs": 3,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": 11,
+            "share": 0.0330,
+            "on_hand": 0,
+            "product": "XBLACK MAX Watermelon Red Essence",
+            "net_cents": 96000,
+            "product_id": "11c368aa-0000-4000-8000-000000000031",
+            "shelf_days": 8.17,
+            "pcs_per_shelf_day": 0.37
+        },
+        {
+            "pcs": 3,
+            "line": "Black TEO",
+            "rank": 12,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "Black TEO Very Baguio",
+            "net_cents": 102000,
+            "product_id": "c9eef57f-0000-4000-8000-000000000007",
+            "shelf_days": 9.53,
+            "pcs_per_shelf_day": 0.31
+        },
+        {
+            "pcs": 3,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": 13,
+            "share": 0.0330,
+            "on_hand": 0,
+            "product": "XBLACK MAX Lychee Ice Sweet Mogu Mogu",
+            "net_cents": 96000,
+            "product_id": "b11f39a1-0000-4000-8000-000000000027",
+            "shelf_days": 10.39,
+            "pcs_per_shelf_day": 0.29
+        },
+        {
+            "pcs": 3,
+            "line": "Black TEO",
+            "rank": 14,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "Black TEO Very Chill",
+            "net_cents": 102000,
+            "product_id": "d13c34c9-0000-4000-8000-000000000008",
+            "shelf_days": 10.95,
+            "pcs_per_shelf_day": 0.27
+        },
+        {
+            "pcs": 3,
+            "line": "Black TEO",
+            "rank": 15,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "Black TEO Blue Freeze",
+            "net_cents": 102000,
+            "product_id": "ad408d7d-0000-4000-8000-000000000002",
+            "shelf_days": 12.50,
+            "pcs_per_shelf_day": 0.24
+        },
+        {
+            "pcs": 3,
+            "line": "Black TEO",
+            "rank": 16,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "Black TEO Very More",
+            "net_cents": 102000,
+            "product_id": "b705f1ae-0000-4000-8000-000000000009",
+            "shelf_days": 13.08,
+            "pcs_per_shelf_day": 0.23
+        },
+        {
+            "pcs": 3,
+            "line": "Black TEO",
+            "rank": 17,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "Black TEO Bacteria Monster",
+            "net_cents": 102000,
+            "product_id": "2e030261-0000-4000-8000-000000000001",
+            "shelf_days": 13.09,
+            "pcs_per_shelf_day": 0.23
+        },
+        {
+            "pcs": 3,
+            "line": "Black TEO",
+            "rank": 18,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "Black TEO Sparkle Squeeze",
+            "net_cents": 102000,
+            "product_id": "7bf8f43d-0000-4000-8000-000000000005",
+            "shelf_days": 16.35,
+            "pcs_per_shelf_day": 0.18
+        },
+        {
+            "pcs": 10,
+            "line": "Device",
+            "rank": null,
+            "share": 0.1204,
+            "on_hand": 0,
+            "product": "XBLACK Transparent Device V5",
+            "net_cents": 350000,
+            "product_id": "da86a284-0000-4000-8000-000000000021",
+            "shelf_days": 1.56,
+            "pcs_per_shelf_day": 6.40
+        },
+        {
+            "pcs": 3,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0351,
+            "on_hand": 0,
+            "product": "BLXCK Signature Bubblegum",
+            "net_cents": 102000,
+            "product_id": "04a2b3c7-0000-4000-8000-000000000013",
+            "shelf_days": 0.60,
+            "pcs_per_shelf_day": 5.04
+        },
+        {
+            "pcs": 3,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": null,
+            "share": 0.0330,
+            "on_hand": 0,
+            "product": "XBLACK MAX Mixed Berries Very Medley",
+            "net_cents": 96000,
+            "product_id": "51b10437-0000-4000-8000-000000000029",
+            "shelf_days": 1.41,
+            "pcs_per_shelf_day": 2.13
+        },
+        {
+            "pcs": 3,
+            "line": "TRANSPARENT V2 PODS",
+            "rank": null,
+            "share": 0.0330,
+            "on_hand": 0,
+            "product": "XBLACK MAX Strawberry Ice Deep Red",
+            "net_cents": 96000,
+            "product_id": "708718fb-0000-4000-8000-000000000030",
+            "shelf_days": 2.17,
+            "pcs_per_shelf_day": 1.38
+        },
+        {
+            "pcs": 2,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0234,
+            "on_hand": 1,
+            "product": "BLXCK Signature Banana",
+            "net_cents": 68000,
+            "product_id": "a98e9345-0000-4000-8000-000000000011",
+            "shelf_days": 2.00,
+            "pcs_per_shelf_day": 1.00
+        },
+        {
+            "pcs": 2,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0234,
+            "on_hand": 1,
+            "product": "BLXCK Signature Black",
+            "net_cents": 68000,
+            "product_id": "f79721dd-0000-4000-8000-000000000012",
+            "shelf_days": 2.00,
+            "pcs_per_shelf_day": 1.00
+        },
+        {
+            "pcs": 2,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0234,
+            "on_hand": 1,
+            "product": "BLXCK Signature Yakult",
+            "net_cents": 68000,
+            "product_id": "c1650427-0000-4000-8000-000000000020",
+            "shelf_days": 2.00,
+            "pcs_per_shelf_day": 1.00
+        },
+        {
+            "pcs": 2,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0234,
+            "on_hand": 1,
+            "product": "BLXCK Signature Mango",
+            "net_cents": 68000,
+            "product_id": "c77fdb3e-0000-4000-8000-000000000015",
+            "shelf_days": 2.00,
+            "pcs_per_shelf_day": 1.00
+        },
+        {
+            "pcs": 2,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0234,
+            "on_hand": 1,
+            "product": "BLXCK Signature Grapes",
+            "net_cents": 68000,
+            "product_id": "038946f7-0000-4000-8000-000000000014",
+            "shelf_days": 2.00,
+            "pcs_per_shelf_day": 1.00
+        },
+        {
+            "pcs": 2,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0234,
+            "on_hand": 1,
+            "product": "BLXCK Signature Watermelon",
+            "net_cents": 68000,
+            "product_id": "e8fc0ba3-0000-4000-8000-000000000019",
+            "shelf_days": 2.00,
+            "pcs_per_shelf_day": 1.00
+        },
+        {
+            "pcs": 1,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0117,
+            "on_hand": 2,
+            "product": "BLXCK Signature Melon",
+            "net_cents": 34000,
+            "product_id": "1c8ad5e7-0000-4000-8000-000000000016",
+            "shelf_days": 2.00,
+            "pcs_per_shelf_day": 0.50
+        },
+        {
+            "pcs": 1,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0117,
+            "on_hand": 2,
+            "product": "BLXCK Signature Mix Berries",
+            "net_cents": 34000,
+            "product_id": "04adcf96-0000-4000-8000-000000000017",
+            "shelf_days": 2.00,
+            "pcs_per_shelf_day": 0.50
+        },
+        {
+            "pcs": 0,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0000,
+            "on_hand": 3,
+            "product": "BLXCK Signature Strawberry",
+            "net_cents": 0,
+            "product_id": "bffb3bca-0000-4000-8000-000000000018",
+            "shelf_days": 2.00,
+            "pcs_per_shelf_day": 0.00
+        }
+    ],
+    "min_rank_days": 3
+}

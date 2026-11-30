@@ -177,7 +177,7 @@ export const SOPS: Sop[] = [
           "Then pick Whose money paid: Company fund (what sales brought in), Owner's money or Investment. Owner's money and investment count as owner capital, not as the shop's cash.",
           "Tap Save order right after you send the order to the supplier. The time you save it is the order's time (one saved on a later day counts from noon of its order day). That time decides whether an empty shelf counts as Ordered late or Supplier slower than usual (Sales → Finance → Opportunity cost).",
           "The order shows under Restock → Batches with On the way. Its pieces are not on the shelf yet and can't be sold. Next batch counts them and plans the batch after this one, so nothing is ordered twice.",
-          "If the company fund paid or will pay for it, tap “decide what to keep for the next restock” on its page (or go to Sales → Finance) and set the inventory reserve (SOP 14).",
+          "Right after you save the order, set the inventory reserve for the next batch (SOP 14): its Suggested on Restock → Next batch, and at least its Minimum. If the company fund paid or will pay for this order, its page says “decide what to keep for the next restock”: tap it (or go to Sales → Finance).",
         ],
       },
       {
@@ -467,7 +467,7 @@ export const SOPS: Sop[] = [
             ],
           },
           "Under For, pick what it was: Salaries, Rent, Utilities, Supplies, Payment fees (GCash, Maya, card, bank), Taxes paid or Other.",
-          "Enter the Amount, the Paid on date (today, or up to 400 days back) and a Note (who or what, for example “Cara, Nov 1–15”).",
+          "Enter the Amount, the Paid on date (today, or up to 400 days back) and a Note (who or what, for example “Cashier, Nov 1–15”).",
           "Tap Save expense. The app shows “Expense saved.”",
         ],
       },
@@ -556,34 +556,56 @@ export const SOPS: Sop[] = [
     no: 14,
     title: "Plan the next batch and set its reserve",
     who: "Owner or manager.",
-    when: "At the weekly review, before the Order-by day on Restock → Next batch, and right after each pick-up.",
+    when: "At the weekly review, by the order-by day on Restock → Next batch, and right after each order is recorded.",
     roles: MGR,
     parts: [
       {
-        title: "Plan the order: Next batch",
+        title: "Read the Next batch card",
         steps: [
-          "Go to Restock. On Reorder, the Next batch card comes first. Its first line says which batch to order, how many pieces, about what it costs and by when. On 30 Nov it said “Order Batch 4 today: 30 pieces, about ₱5,472 (22 pods, 8 devices). Its order-by day was Sat 28 Nov.”",
-          "Order by the Order-by day. Its chip says On track (more than 3 days away), Watch (within 3 days) or Act now (passed, and nothing on the way). With a batch on the way, the card plans the one after it.",
-          "Read Pieces, Cost with fees and Money on pick-up. “4 times in 5: ₱X” is what the company fund will hold on pick-up day in 4 cases out of 5. The card never plans more than that.",
-          "If it says “The fund can pay for N of the M pieces one batch needs”, collect what's owed, or ask the supplier to accept payment on pick-up, to order more.",
-          "Check the list by flavour. The fastest sellers get the most, less what is still on the shelf. Adjust for what you know (a flavour the supplier is out of, a promo coming). A product line with nothing on the shelf, such as one you want to try, is left to you.",
-          "Tap Copy order list and paste it in your message to the supplier. Then tap Order this to record the order with the card's pieces (SOP 3), right after you send it.",
-          "If you see Update low-stock alerts (with a number), tap it. It sets each selling product's low-stock alert to its reorder point, so the badge comes on at the right time.",
-          "How it's worked out, at the bottom of the card, shows the pace, the delivery days, what one batch needs and the money cap (Help → Planning). The old pace-based plan is folded under Pace-based plan (used after Batch 7 has sold out): it is not used yet.",
+          "Open Restock → Next batch (on Reorder, it comes first). It shows the order-by day, a Minimum, a Maximum and the order we suggest. On 1 Dec it said “Batch 4 is on the way, due Tue 8 Dec. Order Batch 5 by Sat 5 Dec.”, with Minimum ₱4,795 (27 pcs), Suggested ₱5,701 (27 pods, 5 devices) and Maximum ₱12,978 (73 pcs).",
+          "The chip by the order-by day says On track (more than 3 days away), Watch (within 3 days) or Act now (passed, and nothing on the way). With a batch on the way, the card plans the one after it.",
+          "Minimum: less than this is expected to run out before a batch ordered a week later arrives. Even at the Minimum it does about 1 time in 2.",
+          "Maximum: one batch plus its safety stock. More is stock for the batch after. It is not the money you have.",
+          "Suggested: the most the fund pays on pick-up 4 times in 5, never more than the Maximum. The list by flavour, Order this and Copy order list use it.",
         ],
       },
       {
-        title: "Set the next batch's reserve right after the pick-up",
+        title: "Decide: the status under the three amounts",
         steps: [
-          "When you pay for a batch from the company fund (at order or on pick-up), the payment uses up the inventory reserve and Finance asks again. Set the next batch's reserve that same day, before any payout: a payout made first can leave the next order short.",
+          "Green (On track): order the suggestion by the order-by day. Tap Order this.",
+          "Amber (Watch): the fund pays the Minimum and no more. Order it, and collect what's owed before the next order.",
+          {
+            text: "Red (Act now): the fund can't pay the Minimum 4 times in 5. Choose one of the two below:",
+            sub: [
+              "Either order the suggestion, and order the next batch by the earlier day the card shows;",
+              "Or order the Minimum with owner money ready on pick-up. The card says how much covers it 4 times in 5 and 19 times in 20. Owner money counts as owner capital: record the part the owner pays as its own payment, with Owner's money (SOP 4).",
+            ],
+          },
+          "“Two bills close together”: a batch is still on the way. Check Risk → Money before the second pick-up.",
+          "Below the Minimum, the next order comes sooner. Above the Maximum, money sits in stock for the batch after.",
+        ],
+      },
+      {
+        title: "Order it",
+        steps: [
+          "Check the list by flavour. The fastest sellers get the most, less what is still on the shelf. Adjust for what you know (a flavour the supplier is out of, a promo coming). A product line with nothing on the shelf, such as one you want to try, is left to you.",
+          "The card counts single pieces. “About 3 of each flavour” is a guide if the supplier sells in sets.",
+          "Tap Copy order list and paste it in your message to the supplier. Then tap Order this and save the order (SOP 3): the day you send it, at the time you send it.",
+          "If you see Update low-stock alerts (with a number), tap it. It sets each selling product's low-stock alert to its reorder point, so the badge comes on at the right time.",
+          "How it's worked out, at the bottom of the card, shows the pace, the delivery days, how the Minimum and the Maximum are worked out, and the money on pick-up (Help → Planning). The old pace-based plan is folded under Pace-based plan (used after Batch 7 has sold out): it is not used yet.",
+        ],
+      },
+      {
+        title: "Set the next batch's reserve right after the order",
+        steps: [
+          "As soon as the order is recorded, set the inventory reserve to the next batch's suggestion, and at least its Minimum. Saving an order the company fund pays for (now or on pick-up) uses up the reserve, and Finance asks again. Answer it that day, before any payout: a payout made first can leave the next order short.",
           "Go to Sales → Finance. On the Overview, find the Inventory reserve card. If it isn't asking you, tap Change the amount.",
-          "Pick a quick amount (Same as Batch N, All spare cash, Nothing) or type the next batch's cost with fees, from Restock → Next batch.",
+          "Type the next batch's Suggested from Restock → Next batch (it now plans the batch after the one you ordered), at least its Minimum. On 1 Dec, after Batch 4: ₱5,701 for Batch 5, and at least ₱4,795. The quick amounts (Same as Batch N, All spare cash, Nothing) are there too.",
           "Read “Leaves ₱X of spare cash”, add a note (for example “Batch 5”), and tap Keep this amount.",
-          "When you order (SOP 3), the part the company fund pays, now or on pick-up, comes off the reserve, and Finance asks you to decide again.",
         ],
       },
     ],
-    check: "The Next batch card's order is recorded by its Order-by day. The Inventory reserve shows your amount and the question is gone; Risk → Payout shows Reserve against the next batch On track.",
+    check: "The order is recorded by its order-by day: the suggestion, or the Minimum with owner money ready. Right after it, the Inventory reserve on Finance shows the next batch's suggestion (at least its Minimum), and the question is gone.",
   },
   {
     no: 15,
@@ -725,7 +747,7 @@ export const SCREENS: { screen: string; who: string; what: string; href: string;
     who: "Owner, manager",
     href: "/restock",
     managers: true,
-    what: "Reorder: Next batch: what to order now, by when, and what the fund can pay, with the list by flavour, Order this and Copy order list. Below it, each product's stock (Order now, Within a week, Enough stock), orders on the way, how many days orders took to arrive, Update low-stock alerts, and the pace-based plan for later (not used yet). Order stock, and Receive batch for stock already here. Batches: orders on the way, each delivery's sales, what customers still owe, what is still to pay suppliers, and its net profit so far with the owner and manager shares; an order's page has Arrived and its payments; a batch's page has its payments, profit and loss, restock costs, expenses, and Fix for each product line. Expenses.",
+    what: "Reorder: Next batch: by when to order, its Minimum, Suggested and Maximum with a status in words, the list by flavour, Order this and Copy order list. Below it, each product's stock (Order now, Within a week, Enough stock), orders on the way, how many days orders took to arrive, Update low-stock alerts, and the pace-based plan for later (not used yet). Order stock, and Receive batch for stock already here. Batches: orders on the way, each delivery's sales, what customers still owe, what is still to pay suppliers, and its net profit so far with the owner and manager shares; an order's page has Arrived and its payments; a batch's page has its payments, profit and loss, restock costs, expenses, and Fix for each product line. Expenses.",
   },
   {
     screen: "Collectibles (Owed on a phone)",
@@ -798,13 +820,13 @@ export const PICTURES: { id: string; title: string; sop: number; img: string; al
     title: "Next batch: what to order",
     sop: 14,
     img: "/help/next-batch.webp",
-    alt: "Restock, Next batch card: what to order and by when, order-by day, the list by flavour, Order this",
+    alt: "Restock, Next batch card: the order-by day, Minimum, Suggested and Maximum, what to order in words, what the two limits mean",
     managers: true,
     steps: [
-      "The first line: which batch to order, how many pieces, about what it costs, and by when.",
-      "Order by, with its status: On track, Watch or Act now.",
-      "The pieces for each flavour.",
-      "Tap Order this to record the order with these pieces (SOP 3), or Copy order list for the supplier.",
+      "By when to order the next batch, with its status (On track, Watch or Act now) and when it arrives.",
+      "Minimum, Suggested and Maximum. The Suggested is the order.",
+      "What to order, in words, with its status. Below the Minimum it lists two choices.",
+      "What the Minimum and the Maximum mean. Under them: the pieces for each flavour, Order this (SOP 3) and Copy order list.",
     ],
   },
   {
@@ -943,7 +965,7 @@ export const PICTURES: { id: string; title: string; sop: number; img: string; al
     managers: true,
     steps: [
       "Tap a quick amount: the last batch's cost, all spare cash, or nothing.",
-      "Or type the amount. The line under it says how much spare cash is left.",
+      "Or type the amount: the next batch's Suggested from Restock → Next batch, at least its Minimum. The line under it says how much spare cash is left.",
       "Tap Keep this amount.",
     ],
   },
@@ -1029,7 +1051,7 @@ export const WORDS: { word: string; meaning: string; managers?: boolean }[] = [
   { word: "Tax reserve", meaning: "Estimated tax not yet paid. Held back from distributions.", managers: true },
   {
     word: "Inventory reserve",
-    meaning: "The amount you decided to keep for the next restock. The next order the company fund pays for (now or on pick-up) comes out of it; then Finance asks again.",
+    meaning: "The amount you decided to keep for the next restock. The next order the company fund pays for (now or on pick-up) comes out of it; then Finance asks again. Set it right after each order is recorded: the next batch's Suggested, at least its Minimum.",
     managers: true,
   },
   {
@@ -1039,17 +1061,32 @@ export const WORDS: { word: string; meaning: string; managers?: boolean }[] = [
   },
   {
     word: "Next batch",
-    meaning: "The card at the top of Restock → Reorder: which batch to order, how many pieces of each flavour, what it costs with fees, the day to order by, and what the company fund can pay on pick-up.",
+    meaning: "The card at the top of Restock → Reorder: which batch to order and by when, its order range (Minimum, Suggested and Maximum) with a status in words, and how many pieces of each flavour.",
+    managers: true,
+  },
+  {
+    word: "Minimum (order range)",
+    meaning: "The least to order for the next batch: less than this is expected to run out before a batch ordered a week later arrives. Even at the Minimum it does about 1 time in 2.",
+    managers: true,
+  },
+  {
+    word: "Maximum (order range)",
+    meaning: "One batch plus its safety stock, never more than 30 days of sales. More is stock for the batch after. It is not the money you have.",
+    managers: true,
+  },
+  {
+    word: "Suggested (order range)",
+    meaning: "What the Next batch card says to order: the most the company fund pays on pick-up 4 times in 5, never more than the Maximum. Below the Minimum the card says Act now and gives two choices (SOP 14).",
     managers: true,
   },
   {
     word: "Plan one batch at a time",
-    meaning: "How the app sizes the next order until Batch 7 has sold out: what one batch needs (the pace over the usual days between orders, plus buyers waiting on an empty shelf, plus a spare for a slow delivery), never more than the fund will have on pick-up 4 times in 5. Help → Planning explains it.",
+    meaning: "How the app sizes the next order until Batch 7 has sold out: what one batch needs (the pace over the usual days between orders, plus buyers waiting on an empty shelf, plus a spare for a slow delivery) is the Maximum; the order is the most the fund pays on pick-up 4 times in 5, never more than the Maximum. Help → Planning explains it.",
     managers: true,
   },
   {
     word: "Order-by day",
-    meaning: "The latest time to order so the next batch arrives before the shelf is empty: when the pods run out at the usual pace, minus the usual delivery days. On track more than 3 days away, Watch within 3 days, Act now once passed with nothing on the way.",
+    meaning: "The latest time to order so the next batch arrives before the shelf is empty: when the pods run out at the usual pace, minus the usual delivery days. On the Next batch card, a deadline before 6 in the morning shows as the evening before. On track more than 3 days away, Watch within 3 days, Act now once passed with nothing on the way.",
     managers: true,
   },
   {
@@ -1099,7 +1136,7 @@ export const WORDS: { word: string; meaning: string; managers?: boolean }[] = [
   },
   {
     word: "Fund on pick-up (4 times in 5)",
-    meaning: "What the company fund is likely to hold on the day the next batch is picked up: the fund now, plus what buyers are likely to pay by then, plus the shelf's own sales, minus running costs. “4 times in 5” is the amount it reaches in 4 cases out of 5; the Next batch plan never costs more.",
+    meaning: "What the company fund is likely to hold on the day the next batch is picked up: the fund now, plus what buyers are likely to pay by then, plus the shelf's own sales, minus running costs. “4 times in 5” is the amount it reaches in 4 cases out of 5; the Next batch's Suggested never costs more.",
     managers: true,
   },
   {
@@ -1179,7 +1216,7 @@ export const PROBLEMS: { see: string; doThis: string; managers?: boolean }[] = [
   },
   {
     see: "Safe to distribute is ₱0",
-    doThis: "Profit kept or spare cash is ₱0 or less. Read the lines in the Owner distributions card to see which. Collect what's owed, wait for sales, pay what's owed to suppliers and record it (SOP 4), or lower the inventory reserve (SOP 14).",
+    doThis: "Profit kept or spare cash is ₱0 or less. Read the lines in the Owner distributions card to see which. Collect what's owed, wait for sales, or pay what's owed to suppliers and record it (SOP 4). If the inventory reserve is more than the next batch's Suggested, lower it to that (SOP 14).",
     managers: true,
   },
   { see: "A distribution was entered by mistake", doThis: "Owner taps undo next to it in the Distributed list (SOP 15).", managers: true },
@@ -1190,7 +1227,7 @@ export const PROBLEMS: { see: string; doThis: string; managers?: boolean }[] = [
   },
   {
     see: "Chance short on pick-up says Watch or Act now (Risk)",
-    doThis: "Ask the supplier to accept payment on pick-up, chase Late buyers, make no payout, and order what the fund can pay (the Next batch card already does).",
+    doThis: "Ask the supplier to accept payment on pick-up, chase Late buyers, make no payout, and order what the fund can pay (the Next batch card's Suggested already is).",
     managers: true,
   },
   {
@@ -1209,8 +1246,8 @@ export const PROBLEMS: { see: string; doThis: string; managers?: boolean }[] = [
     managers: true,
   },
   {
-    see: "Next batch says the fund can pay for fewer pieces than one batch needs",
-    doThis: "Collect what's owed (SOP 9) and ask the supplier to accept payment on pick-up. The plan grows as the fund does. The owners can also put money in as owner capital (SOP 16).",
+    see: "Next batch's status, under Minimum, Suggested and Maximum, says Watch or Act now",
+    doThis: "Watch: the fund pays the Minimum and no more. Order it, and collect what's owed before the next order (SOP 9). Act now: the fund pays less than the Minimum. Choose one of the two the card lists (SOP 14): the suggestion, with the next batch ordered by the earlier day it shows; or the Minimum, with owner money ready on pick-up (owner capital). Ask the supplier to accept payment on pick-up.",
     managers: true,
   },
   {
@@ -1231,7 +1268,8 @@ export type PlanTopic = { id: string; title: string; managers: true; href?: stri
 
 /**
  * Help → Planning (owner and manager): how the app plans the next batch and reads what empty shelves and risks cost.
- * The SOP doc prints these as its third tab, "Planning and risk". Figures from 30 Nov 2026 are examples, dated as such.
+ * The SOP doc prints these as its third tab, "Planning and risk". Examples are dated: "30 Nov" is the shop at 18:45
+ * that day (the golden test's records, supabase/tests/golden_test.sql); "1 Dec" is the live reading of 1 Dec 2026.
  */
 export const PLANNING: PlanTopic[] = [
   {
@@ -1243,21 +1281,46 @@ export const PLANNING: PlanTopic[] = [
     parts: [
       {
         text: [
-          "Restock → Reorder starts with the Next batch card. It says which batch to order, how many pieces of each flavour, what it costs with fees, and the day to order by. On 30 Nov it said: “Order Batch 4 today: 30 pieces, about ₱5,472 (22 pods, 8 devices). Its order-by day was Sat 28 Nov.”",
-          "The owners decided on 30 Nov to plan one batch at a time until Batch 7 has sold out. The card replaced the old suggested order (383 pieces, ₱67,610 on 30 Nov), which assumed a steady pace the shop doesn't have yet.",
+          "Restock → Reorder starts with the Next batch card. It says which batch to order and by when, gives a Minimum, a Maximum and the order we suggest with a status in words, and lists the pieces for each flavour. On 1 Dec it said: “Batch 4 is on the way, due Tue 8 Dec. Order Batch 5 by Sat 5 Dec.” and, On track, “Order ₱5,701 (32 pcs: 27 pods, 5 devices) for Batch 5: the most the fund pays on pick-up 4 times in 5. The range is ₱4,795 (27 pcs) to ₱12,978 (73 pcs).”",
+          "The owners decided on 30 Nov to plan one batch at a time until Batch 7 has sold out, and asked for a minimum and a maximum on each batch. The card replaced the old suggested order (383 pieces, ₱67,610 on 30 Nov), which assumed a steady pace the shop doesn't have yet.",
+        ],
+      },
+      {
+        title: "The range",
+        text: ["The card shows the order-by day, a Minimum, a Maximum and the order we suggest."],
+        steps: [
+          "Minimum: less than this is expected to run out before a batch ordered a week later arrives. Even at the Minimum it does about 1 time in 2.",
+          "Maximum: one batch plus its safety stock. More is stock for the batch after. It is not the money you have.",
+          "Suggested: the most the fund pays on pick-up 4 times in 5, never more than the Maximum. It is the order: the list by flavour, Order this and Copy order list use it.",
+        ],
+        table: {
+          head: ["The status", "On track", "Watch", "Act now"],
+          rows: [
+            ["The fund on pick-up, 4 times in 5", "Pays more than the Minimum", "Pays the Minimum and no more", "Can't pay the Minimum"],
+            ["Do this", "Order the suggestion by the order-by day", "Order the Minimum; collect what's owed before the next order", "Choose one of the two below"],
+          ],
+        },
+      },
+      {
+        title: "Below the Minimum: two choices",
+        text: [
+          "Either order the suggestion, and order the next batch by the earlier day the card shows; or order the Minimum with owner money ready on pick-up. The card gives that money as odds, never as “up to”: what covers it 4 times in 5, what covers it 19 times in 20, and how often any is needed. Owner money counts as owner capital.",
+          "Example, 30 Nov at 18:45, before Batch 4 was ordered: “The fund pays ₱5,402 (30 pcs: 24 pods, 6 devices) on pick-up 4 times in 5. That is below the minimum, ₱6,810 (38 pcs).” Its choices: order ₱5,402 and order Batch 5 by Sat 5 Dec; or order the Minimum with owner money ready on pick-up: ₱1,235 covers it 4 times in 5, ₱2,335 19 times in 20 (any is needed about 5 times in 10).",
+          "Below the Minimum, the next order comes sooner. Batch 4 was ordered below its Minimum (30 pods and 10 devices, ₱7,214, on 1 Dec), so Batch 5 must be ordered by Sat 5 Dec, before Batch 4 arrives: “two bills close together”. Check Risk → Money before the second pick-up. Above the Maximum, money sits in stock for the batch after.",
         ],
       },
       {
         title: "How the card works it out",
         steps: [
           "Pace: pods sold a day since this batch arrived, without the rush of buyers who waited while the shelf was empty, leaned on the earlier batches' pace while the batch is young (3.0 pods a day on 30 Nov). Devices the same way, leaned on how many new buyers come a day (1.1 a day).",
-          "Waiting buyers: the pods that would sell while the shelf is empty before the batch arrives.",
+          "Waiting buyers: the pods that would sell while the shelf is empty before the batch arrives. Pod buyers wait for the next batch; device buyers don't, so a device the shelf doesn't have is a lost sale.",
           "Delivery: the usual days from order to Arrived, learned from your recorded orders and starting from 7 days (7.0 days on 30 Nov, 1 delivery measured). It can be 2 days faster or 3 days slower.",
           "Rhythm: the usual days between orders, kept between 7 and 30 (12.5 days on 30 Nov).",
-          "What one batch needs: the pace over the rhythm, plus the waiting buyers, plus a spare for a slow delivery or a busy week, minus what will still be on the shelf when it arrives (84 pieces on 30 Nov).",
-          "Money cap: what the company fund will hold on pick-up day 4 times in 5 (₱5,574 on 30 Nov). The order is the most pieces, pods and devices in the same mix as the need, whose cost with fees fits under it. Fees follow your past batches: a fixed part plus a little a piece.",
+          "Minimum: what sells in the week after the batch arrives (or the delivery days, if longer), plus the waiting buyers, minus what will still be on the shelf, with no spare, rounded up for pods and devices (38 pieces on 30 Nov: 30 pods, 8 devices). Never under the fee floor (12 pieces on 30 Nov): a smaller order pays too much in fees a piece.",
+          "Maximum, what one batch needs: the pace over the rhythm, plus the waiting buyers, plus a spare for a slow delivery or a busy week, minus what will still be on the shelf when it arrives, rounded up for pods and devices (85 pieces on 30 Nov: 62 pods, 23 devices). Never more than 30 days of sales.",
+          "Money cap: what the company fund will hold on pick-up day 4 times in 5, for an order placed on the order-by day, or today once that has passed (₱5,574 on 30 Nov). The Suggested is the most pieces whose cost with fees fits under it, never above the Maximum; its pods and devices go from the Minimum's mix towards the Maximum's (24 pods and 6 devices, ₱5,402, on 30 Nov). Fees follow your past batches: a fixed part plus a little a piece (₱174 a batch + ₱2.25 a piece on 30 Nov).",
           "Flavours: pods go to the flavours that sold fastest since the batch arrived, less what is still on the shelf; devices the same. A product line with nothing on the shelf, such as one you want to try, is left to you.",
-          "Order-by: when the pods run out at the pace, minus the usual delivery days. With a batch on the way, the card plans the one after it, and the money cap counts what the batch on the way still needs first.",
+          "Order-by: when the pods run out at the pace, minus the usual delivery days. On the card, a deadline before 6 in the morning shows as the evening before: Batch 4's, Sat 28 Nov 01:12, reads Fri 27 Nov. With a batch on the way, the card plans the one after it, and the money cap counts what the batch on the way still needs first. The batch after that is due when the Suggested's pods run out, minus the delivery days (Next, in How it's worked out).",
         ],
       },
       {
@@ -1300,7 +1363,7 @@ export const PLANNING: PlanTopic[] = [
           "Ordering on time would have saved: the Ordered late part (₱970 for 1 Oct to 30 Nov). Its top end adds the No order day part (₱2,430).",
           "Up to: the cost if thin shelves lose sales too (₱14,608 for 1 Oct to 30 Nov). An upper bound, so it has no chip.",
           "Ordering only at sell-out costs: one delivery's worth of empty days (₱3,343 a batch on 30 Nov).",
-          "Other costs, this period only: a payout made before the next order was covered (₱3,722 of the ₱4,232 paid out on Wed 25 Nov), and money tied up in what buyers owe and in stock, at 3% a month, the owners' cost of money.",
+          "Other costs, this period only: a payout made before the next order was covered (₱3,652 of the ₱4,232 paid out on Wed 25 Nov), and money tied up in what buyers owe and in stock, at 3% a month, the owners' cost of money.",
           "Each period uses its own pace and profit a piece, so the weeks don't add up exactly to the quarter.",
         ],
       },
@@ -1316,7 +1379,7 @@ export const PLANNING: PlanTopic[] = [
       {
         text: [
           "Sales → Finance → Risk says what could go wrong next, in pesos, and what to do. It is always as of now.",
-          "Expected loss = how likely × how much. The risks are ranked by it and added up. Example, 30 Nov: the supplier slower than the usual 7 days, 60% × ₱478 = about ₱287; all seven risks came to about ₱2,992.",
+          "Expected loss = how likely × how much. The risks are ranked by it and added up. Example, 30 Nov: the supplier slower than the usual 7 days, 60% × ₱478 = about ₱287; all seven risks came to about ₱2,900.",
         ],
       },
       {
@@ -1330,9 +1393,9 @@ export const PLANNING: PlanTopic[] = [
         title: "Money for the next batch",
         text: [
           "Fund now = cash − the tax reserve − what arrived batches still owe suppliers (₱1,750 on 30 Nov). Short if paid at order = the batch's cost − the fund now.",
-          "Fund on pick-up = the fund now + what buyers are likely to pay by then + the shelf's own sales by then − running costs. 4 times in 5 it is at least ₱X (₱5,574 on 30 Nov); the Next batch plan never costs more.",
+          "Fund on pick-up = the fund now + what buyers are likely to pay by then + the shelf's own sales by then − running costs. 4 times in 5 it is at least ₱X (₱5,574 on 30 Nov); the Next batch's Suggested never costs more.",
           "Each buyer's balance comes in or not, by how fast past buyers paid; balances past Very late are left out. The odds are worked out exactly from the records, not guessed.",
-          "Chance short on pick-up = how often the fund would be less than the batch's cost (23.6% on 30 Nov for ₱5,639). Two what-ifs show a faster delivery and slower collections.",
+          "Chance short on pick-up = how often the fund would be less than the batch's cost (18.4% on 30 Nov for the plan's ₱5,402). Two what-ifs show a faster delivery and slower collections.",
         ],
       },
       {
@@ -1415,6 +1478,7 @@ export const PLANNING: PlanTopic[] = [
             ["The shelf is empty now", "–", "–", "While it is empty"],
             ["A payout before the next order was covered", "₱0", "–", "Above ₱0"],
             ["Order-by day", "More than 3 days away", "Within 3 days", "Passed, nothing on the way"],
+            ["The order range (Next batch)", "The fund pays more than the Minimum", "The fund pays the Minimum and no more", "The fund can't pay the Minimum"],
             ["A batch on the way past its due day", "Under 1 day past", "1 to 2 days past", "More than 2 days past"],
             ["A risk's expected loss", "Under ₱100", "₱100 or more", "One empty day's profit or more (₱478 on 30 Nov)"],
             ["Chance short on pick-up", "Under 10%", "10% to 30%", "Over 30%"],

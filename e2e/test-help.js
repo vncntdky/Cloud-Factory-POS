@@ -38,6 +38,10 @@ const loadedImg = (img) =>
       check(`${label}: next-batch, scorecard, opportunity and risk pictures listed`,
         (await page.locator("details#next-batch, details#scorecard, details#opportunity, details#risk").count()) === 4);
     }
+    // The order range's three words (Minimum, Maximum, Suggested) are for owners and managers only.
+    const words = (await page.locator("#words-t").locator("xpath=..").textContent()) ?? "";
+    const rangeWords = ["Minimum (order range)", "Maximum (order range)", "Suggested (order range)"].filter((w) => words.includes(w)).length;
+    check(`${label}: order range words ${ROLE === "cashier" ? "hidden from staff" : "listed"}`, rangeWords === (ROLE === "cashier" ? 0 : 3), String(rangeWords));
     if (ROLE !== "cashier") {
       // The ordering pictures are there and load.
       await page.locator("details#order-arrived summary").click();
@@ -63,6 +67,12 @@ const loadedImg = (img) =>
       check(`${label}: owner-only SOPs listed and marked Owner`, chip === "Owner" && (await page.locator("#sop-16, #sop-17").count()) === 2, chip);
     }
     check(`${label}: who-does-what table only for managers`, (await page.locator("#who-t").count()) === (ROLE === "cashier" ? 0 : 1));
+    if (ROLE !== "cashier") {
+      // SOP 14: the card's range, and one rule for the reserve: set right after the order is recorded, never after the pick-up.
+      const sop14 = (await page.locator("#sop-14").textContent()) ?? "";
+      check(`${label}: SOP 14 reads the range and sets the reserve right after the order`,
+        ["Minimum", "Maximum", "Suggested", "owner capital", "right after the order"].every((w) => sop14.includes(w)) && !sop14.includes("after the pick-up"));
+    }
     check(`${label}: no sideways scroll on SOPs`, !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
     await page.screenshot({ path: `${DIR}/shots/help-${ROLE}-${label}-sop.png` });
 
@@ -77,6 +87,9 @@ const loadedImg = (img) =>
       await page.locator("details#plan-batch summary").click();
       const batch = await page.locator("details#plan-batch").innerText();
       check(`${label}: plan one batch at a time explained, with the switch`, /Next batch/.test(batch) && /Batch 7 has sold out/.test(batch) && /4 times in 5/.test(batch));
+      // The range part: Minimum, Maximum, Suggested and its three colours; owner money as odds, never "up to ₱".
+      check(`${label}: the range explained, with its colours and the owner-money odds`,
+        ["The range", "Minimum", "Maximum", "Suggested", "Pays the Minimum and no more", "19 times in 20"].every((w) => batch.includes(w)) && !/up to ₱/.test(batch));
       const open = page.locator("details#plan-batch").getByRole("link", { name: /Open Restock/ });
       check(`${label}: topic links to its page`, (await open.getAttribute("href")) === "/restock");
       await page.locator("details#plan-colours summary").click();

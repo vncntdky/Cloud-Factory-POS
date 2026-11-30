@@ -202,15 +202,19 @@ http
         const fn = p.slice("/rest/v1/rpc/".length);
         const body = raw.length ? JSON.parse(raw) : {};
         log.push({ rpc: fn, body });
-        // The report RPCs (Opportunity cost, Risk, Scorecard, Next batch) answer from e2e/fixtures/<fn>[.variant].json,
-        // read on every call. OPP=empty: the shelf is empty now. PLAN=otw: a batch is on the way.
+        // The report RPCs (Opportunity cost, Risk, Scorecard, Next batch) answer from e2e/fixtures/<fn>[.variant].json
+        // (the database's own answers on the golden shop, e2e/fixtures/make.sh), read on every call, whatever period is
+        // asked for. OPP=empty: the shelf is empty now. PLAN=otw: a batch is on the way. SC=quarter: the scorecard's
+        // period_report and shelf_report for the Quarter (no quarter before it), instead of the Month (October before it).
         const REPORTS = { opportunity_report: "manager", shelf_report: "manager", period_report: "manager",
                           risk_report: "manager", batch_plan: "manager", review_risk: "owner" };
         if (fn in REPORTS) {
           if (role === "cashier" || (REPORTS[fn] === "owner" && role !== "owner"))
             return send(res, 403, { code: "42501", message: REPORTS[fn] === "owner" ? "Only the owner can set how likely a risk is." : "Only owners and managers can see this report." });
           if (fn === "review_risk") { reviews.push(body); return send(res, 204); }
-          const variant = process.env.OPP === "empty" && fn === "opportunity_report" ? ".empty-now" : process.env.PLAN === "otw" && fn === "batch_plan" ? ".on-the-way" : "";
+          const variant = process.env.OPP === "empty" && fn === "opportunity_report" ? ".empty-now"
+            : process.env.PLAN === "otw" && fn === "batch_plan" ? ".on-the-way"
+            : process.env.SC === "quarter" && (fn === "period_report" || fn === "shelf_report") ? ".quarter" : "";
           try {
             return send(res, 200, JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", fn + variant + ".json"), "utf8")));
           } catch (e) {

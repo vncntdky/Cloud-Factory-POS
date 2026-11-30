@@ -1,6 +1,6 @@
 # Project history and decisions
 
-What was asked, built and decided while building the app with Claude (Oct–Nov 2026). Newest work is at
+What was asked, built and decided while building the app with Claude (Oct–Dec 2026). Newest work is at
 the bottom. Commits on `main` hold the code for each step.
 
 ## Built, in order
@@ -150,11 +150,52 @@ the bottom. Commits on `main` hold the code for each step.
     - **Restock → Next batch**: the per-batch plan (`batch_plan`) replaces the "Suggested order" KPI (383 pieces,
       ₱67,610 on 30 Nov). It sizes one batch from the pods' and devices' steady pace, buyers waiting on an empty shelf,
       the measured delivery (7 days until more are measured) and order rhythm, a spare, and caps it at the fund on
-      pick-up 4 times in 5; it splits pods by flavour and gives the order-by day. On 30 Nov: Batch 4, 30 pieces, about
-      ₱5,472 (22 pods, 8 devices), order-by Sat 28 Nov (passed). The consultant's earlier advice of 31 pieces / ₱5,639
-      came from the simulator; the rule differs by one pod. Order this pre-fills the order form from the plan. The old
-      pace rule stays folded under "Pace-based plan (used after Batch 7 has sold out)", marked not used yet.
-    - **Order range (minimum and maximum a batch)**, asked by the owner on 30 Nov: TBD at ship.
+      pick-up 4 times in 5; it splits pods by flavour and gives the order-by day. On 30 Nov at 18:45 (the golden test's
+      shop, Batch 4 not ordered yet), as built now: order Batch 4 today, 24 pods + 6 devices = 30 pieces, ₱5,401.50
+      (first built as 22 + 8 = ₱5,471.50; the range's D3 below changed it); one batch needs 62 + 23 = 85 pieces (was
+      84.4); its order-by, Sat 28 Nov 01:12, had passed (the card shows a deadline before 06:00 as the evening before:
+      Fri 27 Nov). The consultant's earlier advice of 31 pieces / ₱5,639 came from the simulator. Order this pre-fills
+      the order form from the plan. The old pace rule stays folded under "Pace-based plan (used after Batch 7 has sold
+      out)", marked not used yet.
+    - **Order range: a minimum and a maximum for each batch** (the owner asked on 30 Nov: "Let consultant have a
+      maximum amount and minimum amount on per batch restock"). The consultant's rule (`analysis/batch-order-range.md`;
+      `range_calc()` in `analysis/batch-order-range.py` is the reference, 953 self-checks), revised after an
+      independent check:
+      - **Minimum** = the bridge: what keeps the shelf selling until a batch ordered a week later (or the delivery, if
+        longer) arrives. It counts the pod buyers who wait, with no spare; the fee floor (12 pieces now) sits under it.
+        Even at the Minimum the pods sell out before that batch about 1 time in 2.
+      - **Maximum** = one batch's need, rounded up per kind (the plan's `need`), never more than 30 days of sales. At
+        the Maximum the pods last until the next batch at the usual rhythm about 19 times in 20.
+      - **Suggested** = what the fund pays on pick-up 4 times in 5, never above the Maximum: always the plan's `order`,
+        one "order this" number. Status On track (above the Minimum), Watch (the Minimum and no more) or Act now
+        (`short`, below it) with two choices: the Suggested and the next batch sooner, or the Minimum with owner money
+        ready on pick-up, given as odds (what covers it 4 times in 5 and 19 times in 20), never as "up to". Owner money
+        counts as owner capital.
+      - Built in M2 (`batch_range_pods`, `batch_range_bounds`, `batch_range_at(p jsonb)`, and `batch_plan().range`)
+        with D1–D5: **D1** device buyers don't wait (lost sales) in what is left at arrival; **D2** the need is the
+        whole-piece box; **D3** the order follows the range, so `order` = `range.suggested`; **D4** the batch after's
+        order-by is the Suggested's, never before this order; **D5** the money on pick-up counts from the order-by day
+        also when nothing is on the way. The Next batch card shows Minimum · Suggested · Maximum, the status in words,
+        why (two bills close together, no devices on the shelf) and what each limit means. SOP 14, Help → Planning
+        ("The range") and three new words say the same.
+      - **D6 not built** (owner to decide): count the batch on the way's own sales in the next pick-up's money. Live on
+        1 Dec it would raise Batch 5's Suggested from ₱5,701 (32 pieces) to ₱9,054 (51 pieces). A setting for the
+        supplier's smallest order is not built either.
+      - **Batch 4** was recorded on 1 Dec at 03:18: 30 pods + 10 devices, ₱7,214, on the way (due about Tue 8 Dec),
+        nothing paid yet. It was below its Minimum at that moment (₱8,148), so Batch 5 must be ordered before Batch 4
+        arrives. Live on 1 Dec (05:29) the card plans Batch 5: order by Sat 5 Dec; Minimum ₱4,794.75 (24 + 3 = 27
+        pieces), Suggested ₱5,701 (27 + 5 = 32), Maximum ₱12,978.25 (56 + 17 = 73); On track; two bills close
+        together; Batch 6 by Sun 13 Dec.
+      - **Decisions** (lead, 1 Dec): set the inventory reserve right after an order is recorded, to the next batch's
+        Suggested and at least its Minimum (SOP 3 and 14, the Finance guide and Risk's R6 now all say so; R6 used to say
+        after the pick-up). R2 and the money cap weigh whole pick-up days (for a ₱5,639 batch on 30 Nov: 23.6% short and
+        ₱150 of waiting, against the consultant's 23.8% and ₱186 on a fixed 7-day pick-up; the register ₱2,956 against
+        ₱2,992). And the database stage's choices, each tested: Finance figures count the whole business day; balances
+        past Very late are left out of the money coming in (that ₱5,639 batch paid at order: 6.97 days, 6.7 with them);
+        no fee floor when the fixed fee is ₱0 or less, and fees never below ₱0; each earlier batch's life counts as at
+        least 1 day; with mixed costs within a kind, the order is counted down on the flavour list's own costs and the
+        Suggested follows it; no range (order 0, with a reason) before a first batch has had a day on the shelf, with no
+        sales pace, or with no money cap.
     - **D7**: after "Put back on the way", Arrived on a new day, or a new arrival date, the batch page offers to move
       pick-up payments to the new day (Move to … / Keep the day), through the existing `update_batch_payment`.
     - **The five rule fixes carried from the scorecard** (none changed the 30 Nov numbers): (1) "paid ahead" only for
@@ -164,9 +205,9 @@ the bottom. Commits on `main` hold the code for each step.
       yardstick only counts batches booked by the stretch's end.
     - **Help → Planning** (owner and manager): plan one batch at a time, Opportunity cost, Risk, Scorecard, Colours. SOP
       3 (order from Next batch; save the order when you send it; ask for pick-up terms), SOP 4 (D7), SOP 9 (chase from
-      the Late day, no new credit when Very late), SOP 13 (Monday: Scorecard and Risk, 10 minutes), SOP 14 (Next batch;
-      the next batch's reserve right after the pick-up), SOP 15 (no more than Suggested payout); new words, screens,
-      problems and four handbook pictures (next-batch, scorecard, opportunity, risk).
+      the Late day, no new credit when Very late), SOP 13 (Monday: Scorecard and Risk, 10 minutes), SOP 14 (Next batch
+      and its range; the next batch's reserve right after the order is recorded), SOP 15 (no more than Suggested
+      payout); new words, screens, problems and four handbook pictures (next-batch, scorecard, opportunity, risk).
     - Migrations: `20261130000000_collections_and_odds.sql` (credit thresholds, exact money odds, fund on pick-up),
       `20261130010000_batch_plan.sql`, `20261130020000_opportunity_report.sql`, `20261130030000_risk_report.sql`,
       `20261130040000_scorecard_reports.sql`. Database tests in `supabase/tests/` (`money_test.sql`, `plan_test.sql`,
@@ -213,7 +254,7 @@ the bottom. Commits on `main` hold the code for each step.
   not paid yet, mostly collected since).
 - Batch 2: Black TEO, 30 pieces, arrived 9 Nov, none sold yet at hand-off.
 - Since opening: net sales ₱9,600, net profit ₱3,860 (tax rate is 0%), cash ₱2,186, owed ₱1,280
-  (RODS ₱960, PAOLO ₱320), Batch 2 stock ₱5,194, safe to distribute ₱2,186, nothing distributed yet.
+  (two buyers: ₱960 and ₱320), Batch 2 stock ₱5,194, safe to distribute ₱2,186, nothing distributed yet.
 - Tax rate was set to **0%** in the app on 10 Nov (default 3%); confirm with an accountant.
 
 ## Projection and restock plan (made 10–11 Nov, from Batch 1's pace)
@@ -246,8 +287,20 @@ the bottom. Commits on `main` hold the code for each step.
   order (decision F).
 - **The assumed risk likelihoods** (R3 tax 50%, R5 supplier can't supply 5%, R6 payout leaves the next order short
   10%) are guesses: the owner replaces them at the first Monday review, and with three months of records later.
-- **Supplier terms**: whether the supplier accepts payment on pick-up (and sells by the piece, and has XBLACK MAX).
-  Until the owner says, terms are "unknown" and short at order shows Watch.
+- **Supplier terms**: whether the supplier accepts payment on pick-up, sells single pieces (not only flavour sets),
+  has a smallest order, and has XBLACK MAX. Until the owner says, terms are "unknown" and short at order shows Watch.
+  A smallest order would join the fee floor under the Minimum (a setting, not built).
+- **The order-by day keeps no spare** (found with the range, 1 Dec): a batch ordered on its order-by day itself sells
+  out before the next one arrives 56% of the time, about ₱612 of empty shelf a batch; ordering 3.8 days earlier cuts
+  that to 9.5% (₱53). An earlier order also means an earlier pick-up with less money in, so it needs its own analysis
+  (before the 4 Jan review).
+- **D6** (owner to decide): count the batch on the way's own sales in the next pick-up's money. On 1 Dec it would
+  raise Batch 5's Suggested from ₱5,701 (32 pieces) to ₱9,054 (51 pieces), and move Batch 6's order-by from about
+  13 Dec to 17 Dec.
+- **"A week" in the Minimum** could become an owner setting: at 10 days the Minimum rises 13 pieces (₱2,279) and
+  Batch 5 turns short (1 Dec).
+- **Speed with many open balances**: the money odds are exact over every open balance (16 on 1 Dec, when the first
+  `batch_plan` call took 0.19 s and `risk_report` 0.25 s live). Check the time again if many more buyers owe at once.
 - **A backup supplier**: one supplier supplies everything (Risk: supplier and lines on Watch).
 - **Tax rate**: 0% until the accountant confirms (3% percentage tax for non-VAT sellers would be ₱872 on sales to
   30 Nov, about ₱642 a month).

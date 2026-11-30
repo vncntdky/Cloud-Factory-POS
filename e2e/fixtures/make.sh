@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Rebuilds the report fixtures (e2e/fixtures/*.json) from the database itself, so the mock answers with exactly what
+# the report RPCs return: the same keys at every level, types, nulls and decimals (jsonb's own text, pretty-printed).
+#
+#   PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash e2e/fixtures/make.sh
+#
+# How: a throwaway local Postgres database with the stub, roles and migrations (as supabase/tests/run.sh), the golden
+# shop of 30 Nov 2026 (supabase/tests/fixtures/shop_20261130.sql, loaded as golden_test.sql loads it; buyers are the
+# made-up "Buyer 01".."Buyer 40"), then each report's internal *_at function at a fixed moment (the public RPC is a
+# thin wrapper over it at now()):
+#   batch_plan.json                    batch_plan_at(30 Nov 18:45)            state A: Batch 4 not ordered yet
+#   opportunity_report.json            opportunity_at(30 Nov 18:45, Quarter, This)
+#   opportunity_report.empty-now.json  opportunity_at(27 Nov 18:45, Month, This)   the shelf empty since 26 Nov 11:16
+#   risk_report.json                   risk_at(30 Nov 18:45)                  state A
+#   period_report.json, shelf_report.json                  *_at(30 Nov 18:45, Month, This): October before it
+#   period_report.quarter.json, shelf_report.quarter.json  *_at(30 Nov 18:45, Quarter, This): no quarter before it
+#   batch_plan.on-the-way.json         batch_plan_at(30 Nov 18:47)            state B: Batch 4 recorded at 18:46 as
+#                                      golden_test.sql does (23 pods + 8 devices, ₱5,639, nothing paid, on the way)
+# Two kinds of values are swapped after the database answers, nothing else:
+#   - batch_plan's product ids become the mock's (e2e/mock-restock.js), so Order this can pre-fill the mock's rows:
+#     Bubblegum → Mint (…10), Mango → Mango (…11), Grapes → Grape (…12), Black → Lychee (…13), Watermelon → Watermelon
+#     (…14), Yakult → Blueberry (…15), Strawberry → Strawberry (…16), Mix Berries → Cola (…17), the device → Peach
+#     (…18), Banana → Banana (…19); Melon → …f0, which the mock doesn't have (Order this says what it couldn't fill).
+#   - Batch 4's random id (state B) becomes ba7c0000-0000-4000-8000-000000000004.
+# Needs a local Postgres 16 (psql on PATH). The database is dropped at the end.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+out=e2e/fixtures
+db="e2e_fixtures_$$"
+psql -q -d postgres -c "create database $db"
+trap 'psql -q -d postgres -c "drop database if exists $db" >/dev/null' EXIT
+psql -q -d postgres -c "do \$\$ begin create role anon nologin; create role authenticated nologin; create role service_role nologin; exception when duplicate_object then null; end \$\$"
+psql -q -d "$db" -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql
+for f in supabase/migrations/*.sql; do psql -q -d "$db" -v ON_ERROR_STOP=1 -f "$f" >/dev/null; done
+
+# The test staff (the first sign-up is the owner) and the golden shop, as pos_test.sql, clean_shop() and golden_test.sql.
+psql -q -d "$db" -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
+set client_min_messages = warning;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('11111111-1111-1111-1111-111111111111', 'owner@x', '{"full_name": "Olive Owner"}');
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('22222222-2222-2222-2222-222222222222', 'cash@x', '{"full_name": "Cara Cashier"}'),
+  ('33333333-3333-3333-3333-333333333333', 'mgr@x', '{"full_name": "Max Manager"}');
+truncate public.sale_items, public.sale_payments, public.sales, public.reservations, public.stock_movements,
+         public.batch_order_lines, public.batch_payments, public.stock_batches, public.expenses,
+         public.fund_releases, public.fund_set_asides, public.capital_contributions, public.product_costs,
+         public.products, public.categories, public.risk_reviews cascade;
+update public.settings set tax_rate_bp = 0, restock_lead_days = 7, restock_buffer_days = 3, restock_cover_days = 14,
+  split_owner_parts = 2, split_manager_parts = 1 where id = 1;
+update public.profiles set role = 'owner', active = true where id = '11111111-1111-1111-1111-111111111111';
+update public.profiles set role = 'manager', active = true where id = '33333333-3333-3333-3333-333333333333';
+update public.profiles set role = 'cashier', active = true where id = '22222222-2222-2222-2222-222222222222';
+\ir supabase/tests/fixtures/shop_20261130.sql
+SQL
+
+# One fixture: the jsonb the function returns, pretty-printed (key order, numbers and nulls exactly the database's).
+fixture() { psql -d "$db" -v ON_ERROR_STOP=1 -Atc "select jsonb_pretty($2)" > "$out/$1.json"; }
+
+# State A, 30 Nov 18:45: everything that reads the shop before Batch 4 is recorded (Finance counts the whole business
+# day, so these must come first).
+at="'2026-11-30 18:45:00+08'::timestamptz"
+fixture batch_plan "public.batch_plan_at($at)"
+fixture opportunity_report "public.opportunity_at($at, 'quarter', 0)"
+fixture opportunity_report.empty-now "public.opportunity_at('2026-11-27 18:45:00+08'::timestamptz, 'month', 0)"
+fixture risk_report "public.risk_at($at)"
+fixture period_report "public.period_report_at($at, 'month', 0)"
+fixture shelf_report "public.shelf_report_at($at, 'month', 0)"
+fixture period_report.quarter "public.period_report_at($at, 'quarter', 0)"
+fixture shelf_report.quarter "public.shelf_report_at($at, 'quarter', 0)"
+
+# State B: Batch 4 ordered as advised, entered 30 Nov 18:46 (golden_test.sql), read at 18:47.
+b4=$(psql -q -d "$db" -v ON_ERROR_STOP=1 -At <<'SQL'
+set client_min_messages = warning;
+set role authenticated;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select public.order_batch((
+  select jsonb_build_object('shipping_cents', 24400, 'items', jsonb_agg(jsonb_build_object('product_id', p.id, 'qty', w.qty,
+           'unit_cost_cents', w.uc) order by w.n))
+    from (values (1, '04a2b3c7', 5, 16500), (2, 'a98e9345', 3, 16500), (3, 'f79721dd', 3, 16500), (4, 'c77fdb3e', 3, 16500),
+                 (5, 'e8fc0ba3', 3, 16500), (6, '038946f7', 2, 16500), (7, 'c1650427', 2, 16500), (8, '1c8ad5e7', 1, 16500),
+                 (9, '04adcf96', 1, 16500), (10, 'da86a284', 8, 20000)) w(n, p8, qty, uc)
+    join public.products p on left(p.id::text, 8) = w.p8));
+SQL
+)
+psql -q -d "$db" -v ON_ERROR_STOP=1 -c "update public.stock_batches set ordered_on = date '2026-11-30', created_at = timestamptz '2026-11-30 18:46:00+08' where id = '$b4'" \
+  -c "update public.batch_order_lines set created_at = timestamptz '2026-11-30 18:46:00+08' where batch_id = '$b4'"
+fixture batch_plan.on-the-way "public.batch_plan_at('2026-11-30 18:47:00+08'::timestamptz)"
+
+# The mock's product ids for the plan's flavours, and Batch 4's fixed id.
+for f in batch_plan batch_plan.on-the-way; do
+  sed -i -e 's/04a2b3c7-0000-4000-8000-000000000013/00000000-0000-4000-8000-000000000010/' \
+         -e 's/c77fdb3e-0000-4000-8000-000000000015/00000000-0000-4000-8000-000000000011/' \
+         -e 's/038946f7-0000-4000-8000-000000000014/00000000-0000-4000-8000-000000000012/' \
+         -e 's/f79721dd-0000-4000-8000-000000000012/00000000-0000-4000-8000-000000000013/' \
+         -e 's/e8fc0ba3-0000-4000-8000-000000000019/00000000-0000-4000-8000-000000000014/' \
+         -e 's/c1650427-0000-4000-8000-000000000020/00000000-0000-4000-8000-000000000015/' \
+         -e 's/bffb3bca-0000-4000-8000-000000000018/00000000-0000-4000-8000-000000000016/' \
+         -e 's/04adcf96-0000-4000-8000-000000000017/00000000-0000-4000-8000-000000000017/' \
+         -e 's/da86a284-0000-4000-8000-000000000021/00000000-0000-4000-8000-000000000018/' \
+         -e 's/a98e9345-0000-4000-8000-000000000011/00000000-0000-4000-8000-000000000019/' \
+         -e 's/1c8ad5e7-0000-4000-8000-000000000016/00000000-0000-4000-8000-0000000000f0/' \
+         -e "s/$b4/ba7c0000-0000-4000-8000-000000000004/" "$out/$f.json"
+done
+
+# No buyer's name or name key in any fixture.
+if grep -l -i -E 'Buyer [0-9]|customer_name' "$out"/*.json; then echo "a fixture has a buyer's name" >&2; exit 1; fi
+ls -l "$out"/*.json

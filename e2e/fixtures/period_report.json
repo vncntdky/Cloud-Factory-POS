@@ -1,12 +1,87 @@
 {
-  "run_at": "2026-11-30T18:45:00+08:00",
-  "period": {"kind": "quarter", "back": 0, "today": "2026-11-30", "first_day": "2026-10-27", "from": "2026-10-01", "last": "2026-12-31", "to": "2026-11-30", "days": 35, "prev_from": "2026-07-01", "prev_to": "2026-09-30", "prev_days": 0, "window_from": "2026-10-27"},
-  "cur": {"pcs": 87, "net_cents": 2908000, "gross_cents": 2908000, "discounts_cents": 0, "cogs_cents": 1521620, "gross_profit_cents": 1386380, "expenses_cents": 74000, "tax_cents": 0, "net_profit_cents": 1312380},
-  "prev": null,
-  "per_day": {"net_cents": 83086, "prev_net_cents": null, "pcs": 2.49, "prev_pcs": null, "profit_cents": 37497, "prev_profit_cents": null},
-  "ratios": {"margin_pct": 47.7, "prev_margin_pct": null, "price_per_pc_cents": 33425, "prev_price_per_pc_cents": null, "cost_per_pc_cents": 17490, "prev_cost_per_pc_cents": null},
-  "change": {"net_pct": null, "pcs_pct": null, "profit_pct": null, "margin_pts": null},
-  "bridge": null,
-  "cash": {"start_cents": 0, "in_cents": 1913000, "capital_cents": 0, "stock_cents": 1240800, "costs_cents": 74000, "payouts_cents": 423200, "other_cents": 0, "end_cents": 175000},
-  "now": {"cash_cents": 175000, "safe_cents": 0, "reserve_cents": 800000, "spare_cents": -625000, "on_the_way_cents": 0, "receivables_cents": 995000, "profit_kept_cents": 889180, "owner_capital_cents": 503900}
+    "cur": {
+        "pcs": 63,
+        "net_cents": 2140000,
+        "tax_cents": 0,
+        "cogs_cents": 1118500,
+        "gross_cents": 2140000,
+        "expenses_cents": 74000,
+        "discounts_cents": 0,
+        "net_profit_cents": 947500,
+        "gross_profit_cents": 1021500
+    },
+    "now": {
+        "cash_cents": 175000,
+        "safe_cents": 0,
+        "spare_cents": -625000,
+        "reserve_cents": 800000,
+        "on_the_way_cents": 0,
+        "profit_kept_cents": 889180,
+        "receivables_cents": 995000,
+        "owner_capital_cents": 503900
+    },
+    "cash": {
+        "in_cents": 1689000,
+        "end_cents": 175000,
+        "costs_cents": 74000,
+        "other_cents": 0,
+        "start_cents": 224000,
+        "stock_cents": 1240800,
+        "capital_cents": 0,
+        "payouts_cents": 423200
+    },
+    "prev": {
+        "pcs": 24,
+        "net_cents": 768000,
+        "tax_cents": 0,
+        "cogs_cents": 403120,
+        "expenses_cents": 0,
+        "net_profit_cents": 364880,
+        "gross_profit_cents": 364880
+    },
+    "bridge": {
+        "end_cents": 947500,
+        "cost_cents": -60310,
+        "price_cents": 124000,
+        "start_cents": 2189280,
+        "volume_cents": -1231470,
+        "expenses_cents": -74000
+    },
+    "change": {
+        "net_pct": -54,
+        "pcs_pct": -56,
+        "margin_pts": 0.2,
+        "profit_pct": -57
+    },
+    "period": {
+        "to": "2026-11-30",
+        "back": 0,
+        "days": 30,
+        "from": "2026-11-01",
+        "kind": "month",
+        "last": "2026-11-30",
+        "today": "2026-11-30",
+        "prev_to": "2026-10-31",
+        "first_day": "2026-10-27",
+        "prev_days": 5,
+        "prev_from": "2026-10-01",
+        "window_from": "2026-10-27"
+    },
+    "ratios": {
+        "margin_pct": 47.7,
+        "prev_margin_pct": 47.5,
+        "cost_per_pc_cents": 17754,
+        "price_per_pc_cents": 33968,
+        "prev_cost_per_pc_cents": 16797,
+        "prev_price_per_pc_cents": 32000
+    },
+    "run_at": "2026-11-30T10:45:00+00:00",
+    "per_day": {
+        "pcs": 2.10,
+        "prev_pcs": 4.80,
+        "net_cents": 71333,
+        "profit_cents": 31583,
+        "prev_net_cents": 153600,
+        "prev_profit_cents": 72976
+    }
 }

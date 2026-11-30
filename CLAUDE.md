@@ -55,7 +55,8 @@ under Help & SOPs).
     `release_profits` / `update_fund_release` refuse more. Split owner : manager is a setting (2 : 1 now).
   - Percentage tax estimate = `settings.tax_rate_bp` × net sales (owner sets it; default 3%, currently 0%).
   - Inventory reserve = what the owners decided to keep for the next restock (`fund_set_asides`); the next
-    order the company fund pays for (now or on pick-up) uses it up, then Finance asks again.
+    order the company fund pays for (now or on pick-up) uses it up, then Finance asks again. Set it right after each
+    order is recorded: the next batch's Suggested, at least its Minimum.
 - **Planning** (`supabase/migrations/20261130010000_batch_plan.sql`, `lib/batch-plan.ts`, Restock → Reorder → Next batch):
   plan **one batch at a time** until Batch 7 has sold out (the owner's decision, 30 Nov). `batch_plan()` sizes the next
   batch from the pods' and devices' steady pace, waiting buyers, the measured delivery (7 days until measured) and
@@ -63,6 +64,8 @@ under Help & SOPs).
   order-by day. It replaced the pace-based "Suggested order" (kept folded as "Pace-based plan", not used yet); the switch
   rule (7 sold out, 5 deliveries, 4 order gaps, paces within 25%) is checked in SQL, the pace-based order is built when
   it is near (about Jan 2027). A product is a device when its category name contains "device" (`product_kind`).
+  **Range** (`batch_range_at`): Minimum = bridge to a batch ordered max(7 d, delivery) later; Maximum = `need` (≤ 30 d);
+  Suggested = `order` = what the fund pays 4 times in 5, ≤ Maximum; below the Minimum = `short`, owner money as odds.
 - **Opportunity cost and Risk** (Sales → Finance → Scorecard, Opportunity cost, Risk; owner and manager,
   `can(profile, "seeCosts")`; the owner sets the assumed likelihoods, `reviewRisks`):
   - `opportunity_report(p_period, p_back)` = the approved scorecard's `ops` v5 / `gaps` v2 SQL plus five carried rule
@@ -126,8 +129,8 @@ under Help & SOPs).
 - SOPs + App handbook (the same text and pictures as Help & SOPs, updated 26 Nov for orders and payments; a third tab
   "Planning and risk" = Help → Planning, printed by `node docs/sop-doc.js` after the handbook, to add at ship):
   https://claude.ai/artifact/4AGjBD9f5jYSuAQ1N9wHyC
-- Finance guide (the same text as `docs/finance-guide.md`, updated 26 Nov; its Opportunity cost and Risk sections to add
-  at ship): https://claude.ai/artifact/HeShp2BXvro6KcmMWxegsu
+- Finance guide (the same text as `docs/finance-guide.md`, updated 26 Nov; its Opportunity cost and Risk sections and the
+  order range rules to add at ship): https://claude.ai/artifact/HeShp2BXvro6KcmMWxegsu
 - Made in the original account, now out of date and not readable from the owner's account: the old SOPs
   (JopnrD6iEhw99erbLfrG6C), Finance guide (JXSvi5AvpM9QTLDvb9te3B) and System map (AjVFzU2b6UwYdgBNuTukjb).
 

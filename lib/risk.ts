@@ -260,7 +260,7 @@ export function riskAction(row: RiskRow, r: RiskReport): string | null {
     case "R5":
       return "Ask the supplier about stock for the next batch, and find a backup supplier.";
     case "R6":
-      return "Pay out no more than the suggested payout below. Set the next batch's reserve right after pick-up.";
+      return "Pay out no more than the suggested payout below. Right after each order is recorded, set the reserve for the next batch: its Suggested on Restock → Next batch, at least its Minimum.";
     case "R7": {
       const c = r.credit;
       if (c.very_late_cents > 0) return `Chase the Very late ${peso0(c.very_late_cents)} first.`;

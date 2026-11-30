@@ -213,15 +213,18 @@ async function scrollTo(page, loc, offset = 90) {
     }
   };
 
-  // 9. Restock → Next batch
-  const card = () => page.locator("section, .card").filter({ hasText: "Next batch" }).filter({ has: page.getByRole("link", { name: /Order this/ }) }).last();
-  await report("09-next-batch", "/restock", () => page.getByRole("link", { name: /Order this/ }).first(), {
+  // 9. Restock → Next batch (components/restock/NextBatchCard.tsx): the top of the card, on one phone screen. The
+  // numbers match PICTURES next-batch: 1 by when (with its chip and the arrival), 2 Minimum · Suggested · Maximum,
+  // 3 the status line in words (two choices below the Minimum), 4 what the two limits mean. The flavour list, Order this
+  // and Copy order list sit under them, off this screen.
+  const card = () => page.locator("#next-batch");
+  await report("09-next-batch", "/restock", () => page.locator("#next-batch .plan-range"), {
     scroll: () => scrollTo(page, card(), 70),
     list: () => [
-      { loc: card().getByText(/^Order Batch \d+|is on the way/), side: "bottom", dx: 120 },
-      { loc: card().locator(".kpi", { hasText: "Order by" }), side: "right", dx: -30 },
-      { loc: card().locator("table, ul, ol").filter({ hasNotText: "Order by" }), side: "left", dy: -40 },
-      { loc: card().getByRole("link", { name: /Order this/ }), side: "top", dx: 60 },
+      { loc: card().locator(".plan-when"), side: "top", dx: 130 },
+      { loc: card().locator(".plan-range"), side: "corner" },
+      { loc: card().locator(".plan-status"), side: "top", dx: 130 },
+      { loc: card().locator(".plan-hints"), side: "corner" },
     ],
   });
 

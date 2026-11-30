@@ -1,58 +1,187 @@
 {
-  "run_at": "2026-12-05T18:45:00+08:00",
-  "period": {
-    "kind": "month", "back": 0, "today": "2026-12-05", "first_day": "2026-10-27",
-    "from": "2026-12-01", "last": "2026-12-31", "to": "2026-12-05", "days": 5,
-    "prev_from": "2026-11-01", "prev_to": "2026-11-30", "prev_days": 30, "window_from": "2026-10-27"
-  },
-  "shelf": {
-    "full_shelf": 11, "on_shelf_avg": 2.31, "shelf_pct": 21, "prev_shelf_pct": 46,
-    "empty_days": 0.86, "thin_days": 4.14, "full_days": 0,
-    "pace_open": 3.00, "pace_full": 5.19, "full_pcs_per_day": null, "thin_pcs_per_day": 3.14,
-    "pcs": 13, "credit_share": 0.8521,
-    "gp_per_pc_cents": 15935, "empty_day_cents": 47764, "full_day_cents": 82776,
-    "lead_days": 7.00, "lead_guess": false, "measured_deliveries": 1
-  },
-  "lost": {
-    "low_pcs": 2.57, "high_pcs": 13.42, "low_sales_cents": 86003, "high_sales_cents": 448567,
-    "low_cents": 40964,
-    "high_cents": 213848,
-    "saved_low_cents": 40964,
-    "saved_high_cents": 40964,
-    "sellout_cents": 334347
-  },
-  "causes": {
-    "late": { "days": 0.86, "cents": 40964 },
-    "supplier": { "days": 0, "cents": 0 },
-    "money": { "days": 0, "cents": 0 },
-    "unknown": { "days": 0, "cents": 0 }
-  },
-  "empty_now": {
-    "since": "2026-12-04T22:10:00+08:00", "days": 0.86, "cents": 40964, "batch_no": 4,
-    "due_at": "2026-12-07T18:46:00+08:00", "expected_arrival": "2026-12-07T18:46:00+08:00", "to_arrival_cents": 136525
-  },
-  "stretches": [
-    {
-      "started_at": "2026-12-04T22:10:00+08:00", "ended_at": null, "is_open": true, "ended_by": null,
-      "batch_no": 4, "ordered_on": "2026-11-30", "order_time_known": true,
-      "counted_from": null, "counted_from_time_known": null,
-      "latest_on_time": "2026-11-27T22:10:00+08:00", "money_enough_at": null, "days_late": 2.9,
-      "lead_days": 7.00, "lead_guess": false,
-      "days": 0.86, "cents": 40964,
-      "causes": {
-        "late": { "days": 0.86, "cents": 40964 },
-        "supplier": { "days": 0, "cents": 0 },
-        "money": { "days": 0, "cents": 0 },
-        "unknown": { "days": 0, "cents": 0 }
-      },
-      "due_at": "2026-12-07T18:46:00+08:00", "expected_arrival": "2026-12-07T18:46:00+08:00",
-      "to_arrival": { "cents": 136525, "late_cents": 136525, "money_cents": 0, "supplier_cents": 0 }
-    }
-  ],
-  "other": {
-    "owed_now_cents": 1012000, "owed_avg_30d_cents": 521800, "owed_avg_cost_month_cents": 15654,
-    "owed_now_cost_month_cents": 30360, "stock_cents": 0, "stock_cost_month_cents": 0, "money_rate_pct_month": 3,
-    "payout": { "uncovered_cents": 313900, "released_cents": 423200, "released_on": "2026-11-25", "next_batch_cents": 563900, "fund_cents": 250000 }
-  },
-  "status": { "lost": "red", "saved": "red", "late": "red", "supplier": "green", "money": "green", "unknown": "green", "payout": "red", "empty_now": "red" }
+    "lost": {
+        "low_pcs": 10,
+        "high_pcs": 53,
+        "low_cents": 154695,
+        "high_cents": 843524,
+        "sellout_cents": 247797,
+        "low_sales_cents": 320159,
+        "saved_low_cents": 46429,
+        "high_sales_cents": 1745769,
+        "saved_high_cents": 154685
+    },
+    "other": {
+        "payout": {
+            "fund_cents": 755400,
+            "released_on": "2026-11-25",
+            "released_cents": 423200,
+            "uncovered_cents": 0,
+            "next_batch_cents": 721400
+        },
+        "stock_cents": 0,
+        "owed_now_cents": 208000,
+        "owed_avg_30d_cents": 395667,
+        "money_rate_pct_month": 3,
+        "stock_cost_month_cents": 0,
+        "owed_avg_cost_month_cents": 11870,
+        "owed_now_cost_month_cents": 6240
+    },
+    "shelf": {
+        "pcs": 36,
+        "full_days": 7.69,
+        "lead_days": 7.00,
+        "pace_full": 3.61,
+        "pace_open": 2.22,
+        "shelf_pct": 43,
+        "thin_days": 7.10,
+        "empty_days": 4.37,
+        "full_shelf": 10,
+        "lead_guess": true,
+        "credit_share": 0.7508,
+        "on_shelf_avg": 4.32,
+        "full_day_cents": 57558,
+        "prev_shelf_pct": 79,
+        "empty_day_cents": 35400,
+        "gp_per_pc_cents": 15945,
+        "full_pcs_per_day": 2.60,
+        "thin_pcs_per_day": 0.99,
+        "measured_deliveries": 0
+    },
+    "causes": {
+        "late": {
+            "days": 1.31,
+            "cents": 46429
+        },
+        "money": {
+            "days": 0.00,
+            "cents": 10
+        },
+        "unknown": {
+            "days": 3.06,
+            "cents": 108256
+        },
+        "supplier": {
+            "days": 0.00,
+            "cents": 0
+        }
+    },
+    "period": {
+        "to": "2026-11-27",
+        "back": 0,
+        "days": 27,
+        "from": "2026-11-01",
+        "kind": "month",
+        "last": "2026-11-30",
+        "today": "2026-11-27",
+        "prev_to": "2026-10-31",
+        "first_day": "2026-10-27",
+        "prev_days": 5,
+        "prev_from": "2026-10-01",
+        "window_from": "2026-10-27"
+    },
+    "run_at": "2026-11-27T10:45:00+00:00",
+    "status": {
+        "late": "red",
+        "lost": "red",
+        "money": "green",
+        "saved": "red",
+        "payout": "green",
+        "unknown": "amber",
+        "supplier": "green",
+        "empty_now": "red"
+    },
+    "empty_now": {
+        "days": 1.31,
+        "cents": 46429,
+        "since": "2026-11-26T03:16:21.224+00:00",
+        "due_at": "2026-11-28T04:00:00+00:00",
+        "batch_no": 3,
+        "expected_arrival": "2026-11-28T04:00:00+00:00",
+        "to_arrival_cents": 71872
+    },
+    "stretches": [
+        {
+            "days": 3.06,
+            "cents": 108266,
+            "causes": {
+                "late": {
+                    "days": 0.00,
+                    "cents": 0
+                },
+                "money": {
+                    "days": 0.00,
+                    "cents": 10
+                },
+                "unknown": {
+                    "days": 3.06,
+                    "cents": 108256
+                },
+                "supplier": {
+                    "days": 0.00,
+                    "cents": 0
+                }
+            },
+            "due_at": null,
+            "is_open": false,
+            "batch_no": 2,
+            "ended_at": "2026-11-09T11:55:50.453+00:00",
+            "ended_by": "batch",
+            "days_late": null,
+            "lead_days": 7.00,
+            "lead_guess": true,
+            "ordered_on": null,
+            "started_at": "2026-11-06T10:31:43.803+00:00",
+            "to_arrival": null,
+            "counted_from": null,
+            "latest_on_time": "2026-10-30T10:31:43.803+00:00",
+            "money_enough_at": null,
+            "expected_arrival": null,
+            "order_time_known": null,
+            "counted_from_time_known": null
+        },
+        {
+            "days": 1.31,
+            "cents": 46429,
+            "causes": {
+                "late": {
+                    "days": 1.31,
+                    "cents": 46429
+                },
+                "money": {
+                    "days": 0.00,
+                    "cents": 0
+                },
+                "unknown": {
+                    "days": 0.00,
+                    "cents": 0
+                },
+                "supplier": {
+                    "days": 0.00,
+                    "cents": 0
+                }
+            },
+            "due_at": "2026-11-28T04:00:00+00:00",
+            "is_open": true,
+            "batch_no": 3,
+            "ended_at": null,
+            "ended_by": null,
+            "days_late": 2.03,
+            "lead_days": 7.00,
+            "lead_guess": true,
+            "ordered_on": "2026-11-21",
+            "started_at": "2026-11-26T03:16:21.224+00:00",
+            "to_arrival": {
+                "cents": 71872,
+                "late_cents": 71872,
+                "money_cents": 0,
+                "supplier_cents": 0
+            },
+            "counted_from": null,
+            "latest_on_time": "2026-11-19T03:16:21.224+00:00",
+            "money_enough_at": null,
+            "expected_arrival": "2026-11-28T04:00:00+00:00",
+            "order_time_known": false,
+            "counted_from_time_known": null
+        }
+    ]
 }

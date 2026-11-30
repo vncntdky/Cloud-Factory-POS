@@ -12,6 +12,10 @@ $$;
 create function pg_temp.p1_keys(p jsonb) returns text language sql as $$
   select string_agg(k, ',' order by k) from jsonb_object_keys(p) k
 $$;
+-- A range box as "pods+devices=cost cents".
+create function pg_temp.rbox(b jsonb) returns text language sql as $$
+  select format('%s+%s=%s', b ->> 'pods', b ->> 'devices', b ->> 'cost_cents')
+$$;
 -- A batch: ordered (or not), its pieces on the shelf at p_arrived (null: still on the way), paid in full by the owners.
 create function pg_temp.p1_batch(p_no int, p_ordered date, p_arrived timestamptz, p_created timestamptz, p_fees int, p_lines jsonb)
 returns uuid language plpgsql as $$
@@ -82,14 +86,19 @@ select pg_temp.check('plan: anon can''t run batch_plan; the internal plan functi
   and has_function_privilege('authenticated', 'public.batch_plan()', 'execute')
   and not has_function_privilege('authenticated', 'public.batch_plan_at(timestamptz)', 'execute')
   and not has_function_privilege('authenticated', 'public.plan_sale_lines_at(timestamptz)', 'execute')
-  and not has_function_privilege('authenticated', 'public.plan_split_at(timestamptz, uuid, timestamptz, text, int)', 'execute'));
+  and not has_function_privilege('authenticated', 'public.plan_split_at(timestamptz, uuid, timestamptz, text, int)', 'execute')
+  and not has_function_privilege('authenticated', 'public.batch_range_at(jsonb)', 'execute')
+  and not has_function_privilege('authenticated', 'public.batch_range_bounds(jsonb)', 'execute')
+  and not has_function_privilege('authenticated', 'public.batch_range_pods(bigint, bigint, bigint, bigint, bigint)', 'execute')
+  and not has_function_privilege('anon', 'public.batch_range_at(jsonb)', 'execute'));
 
 -- ───────── An empty shop ─────────
 select public.batch_plan_at(now()) as pl \gset
-select pg_temp.check('plan: an empty shop has no current batch, orders nothing and says why',
+select pg_temp.check('plan: an empty shop has no current batch and no range, orders nothing and says why',
   :'pl'::jsonb -> 'current_batch' = 'null'::jsonb and (:'pl'::jsonb -> 'order' ->> 'pieces')::int = 0
-  and length(:'pl'::jsonb -> 'rule' ->> 'reason') > 0 and :'pl'::jsonb -> 'items' = '[]'::jsonb
-  and (:'pl'::jsonb -> 'target' ->> 'batch_no')::int = 1);
+  and :'pl'::jsonb -> 'range' = 'null'::jsonb and :'pl'::jsonb -> 'need' = '{"pods": 0, "devices": 0, "pieces": 0, "cost_cents": 0}'::jsonb
+  and :'pl'::jsonb -> 'rule' ->> 'reason' = 'No batch has come in yet, so there is nothing to plan from.'
+  and :'pl'::jsonb -> 'items' = '[]'::jsonb and (:'pl'::jsonb -> 'target' ->> 'batch_no')::int = 1);
 
 -- ───────── Three batches: two sold out, the third on the shelf ─────────
 -- Apple and Berry are pods; Puff is a device. Everything sold on credit (nothing collected yet: the fund is exact).
@@ -156,10 +165,31 @@ select pg_temp.check('plan: switch not met: 2 of 7 sold out, 1 of 5 deliveries, 
   and (:'pl'::jsonb -> 'rule' -> 'switch' ->> 'order_gaps')::int = 0
   and (:'pl'::jsonb -> 'rule' -> 'switch' ->> 'spread_pct') is not null
   and position('Batch 7' in :'pl'::jsonb -> 'rule' ->> 'reason') > 0);
+-- The range for Batch 4 (RANGE.md R1-R8): the order-by has passed, so it is ordered now and arrives in 7 days. Pods:
+-- 3 − 7 × 1.923 = −10.46, so 10.46 pod buyers wait and nothing is left; the Puff runs out (1 − 7 × 0.688 < 0).
+-- Need = 1.923 × 10 + 10.46 + 1.645 √(17 × 1.923 × 2.76 + 1.923² × 1.75²) = 46.27 pods (lump 69 ÷ 25 = 2.76);
+-- 0.688 × 10 + 1.645 √(17 × 0.688 + 0.688² × 1.75²) = 12.84 devices: the box 47 + 13 = 60 (D2: was 46.27 + 12.84).
+-- Minimum = the bridge 1.923 × 7 + 10.46 = 23.92 → 24 pods, 0.688 × 7 = 4.81 → 5 devices: 29 pieces, 24 × ₱150 + 5 × ₱200
+-- + ₱58.57 + ₱6.07 × 29 = ₱4,834.64. Fee floor ⌈₱58.57 ÷ (10% × ₱150 − ₱6.07)⌉ = 7 (the profit a piece is ₱150 for both).
+select pg_temp.check('plan: what one batch needs is a box, each kind rounded up: 46.27 + 12.84 → 47 + 13 = 60 pieces, ₱10,072.86 (was 59.11 pieces: RANGE.md D2)',
+  :'pl'::jsonb -> 'need' = '{"pods": 47, "devices": 13, "pieces": 60, "cost_cents": 1007286}'::jsonb
+  and (:'pl'::jsonb -> 'range' -> 'exact') = '{"waiting_pods": 10.46, "left_pods": 0, "left_devices": 0, "bridge_pods": 23.92, "bridge_devices": 4.81, "need_pods": 46.27, "need_devices": 12.84}'::jsonb);
+select pg_temp.check('plan: the range for Batch 4: Minimum 24 + 5 = ₱4,834.64 (the bridge), Maximum = the need 47 + 13 = ₱10,072.86; fee floor 7 pieces; ordered now, arrives in 7 days',
+  pg_temp.rbox(:'pl'::jsonb -> 'range' -> 'min') = '24+5=483464' and pg_temp.rbox(:'pl'::jsonb -> 'range' -> 'max') = '47+13=1007286'
+  and (:'pl'::jsonb -> 'range' ->> 'fee_floor_pieces')::int = 7 and (:'pl'::jsonb -> 'range' ->> 'gap_days')::numeric = 7
+  and (:'pl'::jsonb -> 'range' ->> 'order_at')::timestamptz = :'pl_at'::timestamptz
+  and (:'pl'::jsonb -> 'range' ->> 'arrives_about')::timestamptz = :'pl_at'::timestamptz + interval '7 days'
+  and (:'pl'::jsonb -> 'range' ->> 'arrives_about') = (:'pl'::jsonb -> 'target' ->> 'arrives_about'));
 -- Nothing collected and nothing in the fund: the cap is ₱0.
-select pg_temp.check('plan: with ₱0 in the fund the plan orders nothing and says the money capped it',
+select pg_temp.check('plan: with ₱0 in the fund the plan orders nothing: short, the money capped it; owner money for the Minimum is all of it, needed every time',
   (:'pl'::jsonb -> 'money' ->> 'cap_cents')::int = 0 and (:'pl'::jsonb -> 'order' ->> 'pieces')::int = 0
-  and (:'pl'::jsonb -> 'order' ->> 'capped')::boolean and (:'pl'::jsonb -> 'need' ->> 'pieces')::numeric > 0);
+  and (:'pl'::jsonb -> 'order' ->> 'capped')::boolean and (:'pl'::jsonb -> 'need' ->> 'pieces')::int = 60
+  and :'pl'::jsonb -> 'range' ->> 'status' = 'short' and :'pl'::jsonb -> 'range' ->> 'rag' = 'red'
+  and :'pl'::jsonb -> 'range' -> 'reasons' = '["fund_below_min"]'::jsonb
+  and :'pl'::jsonb -> 'range' -> 'top_up' = '{"p_needed": 1, "cover_80_cents": 483464, "cover_95_cents": 483464, "mean_if_needed_cents": 483464}'::jsonb
+  and :'pl'::jsonb -> 'range' -> 'devices_out_since' = 'null'::jsonb
+  and pg_temp.order_is_suggested(:'pl'::jsonb)
+  and pg_temp.range_problems(:'pl'::jsonb -> 'range', 0, 15000, 20000, 41000 / 7.0, 4250 / 7.0) = '');
 select pg_temp.check('plan: names no buyer', position('Zed' in :'pl') = 0 and position('customer_name' in :'pl') = 0
   and position('Buyer 0' in :'pl') = 0);
 
@@ -176,24 +206,44 @@ begin;
 insert into public.capital_contributions (amount_cents, put_in_on, created_at) values (5000000, public.manila_today(), :'pl_at'::timestamptz - interval '1 hour');
 select public.batch_plan_at(:'pl_at') as pl_50k \gset
 rollback;
-select pg_temp.check('plan: never over the cap: ₱1,000 buys 5 pieces (4 pods, 1 device), ₱5,000 more, ₱50,000 all one batch needs',
+select pg_temp.check('plan: never over the cap: ₱1,000 buys 5 pieces (4 pods, 1 device), ₱5,000 30, ₱50,000 the Maximum, all one batch needs (60 pieces)',
   (:'pl_1k'::jsonb -> 'money' ->> 'cap_cents')::int = 100000 and (:'pl_1k'::jsonb -> 'order' ->> 'cost_cents')::int <= 100000
   and (:'pl_1k'::jsonb -> 'order' ->> 'pieces')::int = 5 and (:'pl_1k'::jsonb -> 'order' ->> 'pods')::int = 4
   and (:'pl_1k'::jsonb -> 'order' ->> 'capped')::boolean
   and (:'pl_5k'::jsonb -> 'order' ->> 'cost_cents')::int <= (:'pl_5k'::jsonb -> 'money' ->> 'cap_cents')::int
-  and (:'pl_5k'::jsonb -> 'order' ->> 'pieces')::int > 5
+  and (:'pl_5k'::jsonb -> 'order' ->> 'pieces')::int = 30
   and (:'pl_50k'::jsonb -> 'order' ->> 'cost_cents')::int <= (:'pl_50k'::jsonb -> 'money' ->> 'cap_cents')::int
   and not (:'pl_50k'::jsonb -> 'order' ->> 'capped')::boolean
-  and (:'pl_50k'::jsonb -> 'order' ->> 'pieces')::int = ceil((:'pl_50k'::jsonb -> 'need' ->> 'pieces')::numeric));
+  -- was: = ceil(need.pieces); the need is now the box itself (RANGE.md D2)
+  and (:'pl_50k'::jsonb -> 'order' ->> 'pieces')::int = (:'pl_50k'::jsonb -> 'need' ->> 'pieces')::int);
 select pg_temp.check('plan: cost = goods at the cost per piece + fees(T) = ₱58.57 + ₱6.07 × T (₱1,000: 4 × ₱150 + ₱200 + ₱88.93)',
   (:'pl_1k'::jsonb -> 'order' ->> 'goods_cents')::int = 80000 and (:'pl_1k'::jsonb -> 'order' ->> 'fees_cents')::int = 8893
   and (:'pl_1k'::jsonb -> 'order' ->> 'cost_cents')::int = 88893);
-select pg_temp.check('plan: pods = round(pieces × pods needed ÷ pieces needed), the rest devices',
-  (:'pl_50k'::jsonb -> 'order' ->> 'pods')::int
-    = round((:'pl_50k'::jsonb -> 'order' ->> 'pieces')::int * (:'pl_50k'::jsonb -> 'need' ->> 'pods')::numeric
-            / (:'pl_50k'::jsonb -> 'need' ->> 'pieces')::numeric)
-  and (:'pl_50k'::jsonb -> 'order' ->> 'devices')::int
-    = (:'pl_50k'::jsonb -> 'order' ->> 'pieces')::int - (:'pl_50k'::jsonb -> 'order' ->> 'pods')::int);
+-- was: "pods = round(pieces × pods needed ÷ pieces needed)". RANGE.md D3: the order walks the range's path: up to the
+-- Minimum in its shape (5 pieces: round(5 × 24 ÷ 29) = 4 pods), above it each kind from its Minimum towards its Maximum
+-- (30 pieces: 24 + round(1 × 23 ÷ 31) = 25 pods, 5 devices; 31 would be 25 + 6 = ₱5,196.79, over the ₱5,000).
+select pg_temp.check('plan: the order is the range''s suggestion along its path: ₱1,000 → 4 + 1 (short), ₱5,000 → 25 + 5 = ₱4,990.71 (between), ₱50,000 → the Maximum 47 + 13 (at_max)',
+  pg_temp.rbox(:'pl_1k'::jsonb -> 'range' -> 'suggested') = '4+1=88893' and :'pl_1k'::jsonb -> 'range' ->> 'status' = 'short'
+  and :'pl_1k'::jsonb -> 'range' -> 'reasons' = '["fund_below_min", "next_before_arrival"]'::jsonb
+  and pg_temp.rbox(:'pl_5k'::jsonb -> 'range' -> 'suggested') = '25+5=499071' and :'pl_5k'::jsonb -> 'range' ->> 'status' = 'between'
+  and :'pl_5k'::jsonb -> 'range' -> 'reasons' = '[]'::jsonb and :'pl_5k'::jsonb -> 'range' ->> 'rag' = 'green'
+  and pg_temp.rbox(:'pl_50k'::jsonb -> 'range' -> 'suggested') = '47+13=1007286' and :'pl_50k'::jsonb -> 'range' ->> 'status' = 'at_max'
+  and pg_temp.order_is_suggested(:'pl_1k'::jsonb) and pg_temp.order_is_suggested(:'pl_5k'::jsonb)
+  and pg_temp.order_is_suggested(:'pl_50k'::jsonb)
+  and pg_temp.range_problems(:'pl_1k'::jsonb -> 'range', 100000, 15000, 20000, 41000 / 7.0, 4250 / 7.0) = ''
+  and pg_temp.range_problems(:'pl_5k'::jsonb -> 'range', 500000, 15000, 20000, 41000 / 7.0, 4250 / 7.0) = ''
+  and pg_temp.range_problems(:'pl_50k'::jsonb -> 'range', 5000000, 15000, 20000, 41000 / 7.0, 4250 / 7.0) = '');
+-- RANGE.md D4: the batch after this one is due when the pods ordered run out, less the delivery, never before this
+-- order: ₱1,000's 4 pods don't cover the 10.46 buyers waiting, so it is due now; the Maximum's 47 last
+-- (47 − 10.46) ÷ 1.923 = 19.0 days after it arrives.
+select pg_temp.check('plan: next.order_by is the suggestion''s next order-by: now for ₱1,000 (4 pods for 10.46 waiting), 19.0 days on for the Maximum',
+  (:'pl_1k'::jsonb -> 'next' ->> 'order_by') = (:'pl_1k'::jsonb -> 'range' -> 'suggested' ->> 'next_order_by')
+  and (:'pl_1k'::jsonb -> 'next' ->> 'order_by')::timestamptz = :'pl_at'::timestamptz
+  and (:'pl_1k'::jsonb -> 'range' -> 'suggested' ->> 'pods_last_days')::numeric = 0
+  and (:'pl_50k'::jsonb -> 'next' ->> 'order_by') = (:'pl_50k'::jsonb -> 'range' -> 'suggested' ->> 'next_order_by')
+  and (:'pl_50k'::jsonb -> 'range' -> 'suggested' ->> 'pods_last_days')::numeric = 19.0
+  and abs(extract(epoch from (:'pl_50k'::jsonb -> 'next' ->> 'order_by')::timestamptz - :'pl_at'::timestamptz) / 86400
+          - (47 - (7 * (3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7) - 3)) / ((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7))) < 0.0001);
 select pg_temp.check('plan: the flavours add up to the pods ordered, none below 0; Apple (fastest, sold out) gets the most',
   (select sum((i ->> 'qty')::int) filter (where i ->> 'kind' = 'pod') = (:'pl_50k'::jsonb -> 'order' ->> 'pods')::int
           and sum((i ->> 'qty')::int) filter (where i ->> 'kind' = 'device') = (:'pl_50k'::jsonb -> 'order' ->> 'devices')::int
@@ -255,8 +305,10 @@ select pg_temp.check('plan: with Batch 4 on the way the target is Batch 5, order
                          - (:'pl_at'::timestamptz + interval '1 day' * (15 / ((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7)) - 7)))) < 1
   and abs(extract(epoch from (:'pl_otw'::jsonb ->> 'empty_at')::timestamptz
                          - (:'pl_at'::timestamptz + interval '1 day' * (15 / ((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7)))))) < 1);
-select pg_temp.check('plan: the BatchPlan keys, exactly (lib/batch-plan.ts)',
-  pg_temp.p1_keys(:'pl_otw'::jsonb) = 'current_batch,delivery,empty_at,items,money,need,next,on_hand,on_the_way,order,pace,rule,run_at,target,today'
+select pg_temp.check('plan: the BatchPlan keys, exactly (lib/batch-plan.ts; "range" added: RANGE.md section 2)',
+  pg_temp.p1_keys(:'pl_otw'::jsonb) = 'current_batch,delivery,empty_at,items,money,need,next,on_hand,on_the_way,order,pace,range,rule,run_at,target,today'
+  and pg_temp.range_problems(:'pl_otw'::jsonb -> 'range', (:'pl_otw'::jsonb -> 'money' ->> 'cap_cents')::numeric,
+                             15000, 20000, 41000 / 7.0, 4250 / 7.0) = ''
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'rule') = 'kind,reason,switch'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'rule' -> 'switch') = 'about,measured_deliveries,met,need_deliveries,need_gaps,need_sold_out,need_spread_pct,order_gaps,sold_out_batches,spread_pct'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'current_batch') = 'arrived_at,batch_id,batch_no,days_on_shelf'
@@ -271,3 +323,223 @@ select pg_temp.check('plan: the BatchPlan keys, exactly (lib/batch-plan.ts)',
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'items' -> 0) = 'kind,line,on_hand,product,product_id,qty,unit_cost_cents'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'next') = 'both_paid_by,both_paid_p,order_by'
   and pg_temp.p1_keys(:'pl'::jsonb) = pg_temp.p1_keys(:'pl_otw'::jsonb));
+
+-- ───────── D3: the countdown on the flavour list's own costs ─────────
+-- Apple at ₱250 (Berry ₱150): the cost a pod averages ₱190 over what Batch 3 brought, but Apple, the fastest, gets most
+-- of the pods. With ₱5,000 the estimate allows 24 pieces (20 + 4 at ₱190 = ₱4,804.29); the flavour list's own costs
+-- bring the order down to 22 (18 + 4: Apple 11, Berry 7, Puff 4 = ₱4,600 + fees ₱192.14). The suggestion is that order.
+begin;
+update public.product_costs set cost_cents = 25000 where product_id = 'c2000000-0000-4000-8000-000000000001';
+insert into public.capital_contributions (amount_cents, put_in_on, created_at) values (500000, public.manila_today(), :'pl_at'::timestamptz - interval '1 hour');
+select public.batch_plan_at(:'pl_at') as pl_mix \gset
+-- one piece more (23: 19 pods, 4 devices) at the flavour list's own costs + fees
+select (select sum(x.qty * x.unit_cost_cents) from public.plan_split_at(:'pl_at', :'pl_b3', pg_temp.p1_at(3, '10:00'), 'pod', 19) x)
+       + (select sum(x.qty * x.unit_cost_cents) from public.plan_split_at(:'pl_at', :'pl_b3', pg_temp.p1_at(3, '10:00'), 'device', 4) x)
+       + round(41000 / 7.0 + 4250 / 7.0 * 23) as pl_mix23 \gset
+rollback;
+select pg_temp.check('plan: a flavour that costs more than the average: the order counts down to what the flavour list''s own costs fit (24 → 22 pieces, ₱4,792.14), and the suggestion is that order',
+  pg_temp.rbox(:'pl_mix'::jsonb -> 'order') = '18+4=479214' and (:'pl_mix'::jsonb -> 'order' ->> 'goods_cents')::int = 460000
+  and pg_temp.order_is_suggested(:'pl_mix'::jsonb)
+  and (select sum((i ->> 'qty')::int * (i ->> 'unit_cost_cents')::int) from jsonb_array_elements(:'pl_mix'::jsonb -> 'items') i) = 460000
+  and (select string_agg(format('%s %s', i ->> 'product', i ->> 'qty'), ', ' order by i ->> 'product') from jsonb_array_elements(:'pl_mix'::jsonb -> 'items') i)
+      = 'Apple 11, Berry 7, Puff 4'
+  and :pl_mix23 > 500000 and :'pl_mix'::jsonb -> 'range' ->> 'status' = 'short'
+  and (:'pl_mix'::jsonb -> 'range' -> 'min' ->> 'cost_cents')::int > 500000
+  and pg_temp.rbox(:'pl_mix'::jsonb -> 'range' -> 'min') = '24+5=579464');
+
+-- ───────── D5: the money on pick-up is counted from the planned order, also with nothing on the way ─────────
+-- 40 more Berry in Batch 3: 43 pods last 22.4 days, so Batch 4 is ordered about 15.4 days from now (green). Its pick-up
+-- is 5 to 10 days after that order: whole days 20 to 24 (counted from now it would have been days 5 to 9).
+begin;
+update public.products set on_hand = on_hand + 40 where id = 'c2000000-0000-4000-8000-000000000002';
+insert into public.stock_movements (product_id, kind, delta, on_hand_after, unit_cost_cents, batch_id, created_at)
+select p.id, 'restock', 40, p.on_hand, 15000, :'pl_b3', :'pl_at'::timestamptz - interval '1 hour'
+  from public.products p where p.id = 'c2000000-0000-4000-8000-000000000002';
+select public.batch_plan_at(:'pl_at') as pl_ahead \gset
+rollback;
+select pg_temp.check('plan: with the order-by 15.4 days ahead and nothing on the way, the pick-up is counted from it: days 20 to 24, not 5 to 9 (RANGE.md D5)',
+  :'pl_ahead'::jsonb -> 'on_the_way' = '[]'::jsonb and :'pl_ahead'::jsonb -> 'target' ->> 'order_by_status' = 'green'
+  and abs(extract(epoch from (:'pl_ahead'::jsonb -> 'target' ->> 'order_by')::timestamptz - :'pl_at'::timestamptz) / 86400
+          - (43 / ((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7)) - 7)) < 0.0001
+  and (:'pl_ahead'::jsonb -> 'money' ->> 'pickup_from')::date = public.manila_today() + 20
+  and (:'pl_ahead'::jsonb -> 'money' ->> 'pickup_to')::date = public.manila_today() + 24
+  and (:'pl_ahead'::jsonb -> 'range' ->> 'order_at') = (:'pl_ahead'::jsonb -> 'target' ->> 'order_by'));
+
+-- ───────── The range itself: batch_range_at's hand-checkable cases (RANGE.md section 4) ─────────
+-- Shared inputs unless a case says otherwise: now = the order moment, Tue 1 Dec 00:00; pods sell 4 a day, devices 1;
+-- delivery 7 days (spread 1.5), a batch every 9 days, lumps 1; nothing on the shelf or on the way; a pod costs ₱165 (list
+-- ₱340), a device ₱200 (₱350); fees ₱174 a batch + ₱2.25 a piece; the fund on pick-up ₱14,000 4 times in 5 (= the cap)
+-- and ₱3,000 19 times in 20.
+create function pg_temp.rt(p jsonb default '{}') returns jsonb language sql as $$
+  select '{"at": "2026-12-01 00:00+08", "order_at": "2026-12-01 00:00+08", "pace_pods": 4, "pace_devices": 1,
+           "lead_days": 7, "lead_sd": 1.5, "rhythm_days": 9, "lump_pods": 1, "lump_devices": 1, "on_pods": 0,
+           "on_devices": 0, "on_the_way": [], "unit_pod_cents": 16500, "unit_device_cents": 20000,
+           "price_pod_cents": 34000, "price_device_cents": 35000, "fee_fixed_cents": 17400, "fee_per_piece_cents": 225,
+           "cap_cents": 1400000, "p20_cents": 1400000, "p5_cents": 300000}'::jsonb || p
+$$;
+-- days from Tue 1 Dec 00:00 (Manila) to a moment, 4 decimals
+create function pg_temp.rdays(t text) returns numeric language sql as $$
+  select round(extract(epoch from t::timestamptz - timestamptz '2026-12-01 00:00+08') / 86400, 4)
+$$;
+select public.batch_range_at(pg_temp.rt()) as rt1,
+       public.batch_range_at(pg_temp.rt('{"cap_cents": 800000, "p20_cents": 800000, "mix_v": [600000, 1000000, 1500000], "mix_w": [0.25, 0.25, 0.5]}')) as rt2,
+       public.batch_range_at(pg_temp.rt('{"cap_cents": 0, "p20_cents": -50000, "p5_cents": -120000}')) as rt2b,
+       public.batch_range_at(pg_temp.rt('{"cap_cents": 1095575, "p20_cents": 1095575}')) as rt3,
+       public.batch_range_at(pg_temp.rt('{"cap_cents": 2000000, "p20_cents": 2000000}')) as rt4,
+       public.batch_range_at(pg_temp.rt('{"cap_cents": 2000000, "p20_cents": 2000000, "pace_devices": 0.03}')) as rt4b,
+       public.batch_range_at(pg_temp.rt('{"pace_pods": 0.5, "pace_devices": 0.1, "on_pods": 3, "on_devices": 1, "cap_cents": 400000, "p20_cents": 400000}')) as rt5,
+       public.batch_range_at(pg_temp.rt('{"pace_pods": 3, "on_pods": 4, "on_the_way": [{"pods": 30, "devices": 15, "due_at": "2026-12-06 00:00+08"}], "order_at": "2026-12-04 00:00+08", "cap_cents": 600000, "p20_cents": 600000}')) as rt6 \gset
+-- R-T1: 4 × 7 = 28 pod buyers wait at the arrival; spare 1.645 √(16 × 4 + 16 × 2.25) = 16.45 → need 36 + 28 + 16.45 =
+-- 80.45 → 81; devices 9 + 1.645 √(16 + 2.25) = 16.03 → 17; bridge 28 + 28 = 56 and 7; profit a piece (4 × ₱175 + ₱150) ÷ 5
+-- = ₱170 → fee floor ⌈₱174 ÷ (₱17 − ₱2.25)⌉ = 12 (under the bridge).
+select pg_temp.check('range R-T1: 28 pod buyers waiting; need 80.45 + 16.03 → box 81 + 17; bridge 56 + 7; fee floor 12; a 7-day gap',
+  :'rt1'::jsonb -> 'exact' = '{"waiting_pods": 28, "left_pods": 0, "left_devices": 0, "bridge_pods": 56, "bridge_devices": 7, "need_pods": 80.45, "need_devices": 16.03}'::jsonb
+  and (:'rt1'::jsonb ->> 'fee_floor_pieces')::int = 12 and (:'rt1'::jsonb ->> 'gap_days')::numeric = 7
+  and pg_temp.rdays(:'rt1'::jsonb ->> 'order_at') = 0 and pg_temp.rdays(:'rt1'::jsonb ->> 'arrives_about') = 7);
+-- 80 pieces: 56 + round(24 × 25 ÷ 35) = 68 pods, 12 devices = ₱11,220 + ₱2,400 + ₱354 = ₱13,974; 81 pieces = 69 + 12 =
+-- ₱14,141.25, over the ₱14,000.
+select pg_temp.check('range R-T1: Minimum 56 + 7 = ₱10,955.75; Maximum 81 + 17 = ₱17,159.50; suggested 68 + 12 = ₱13,974: between, [devices_out]; owner money for the Minimum ₱0 (4 in 5) and ₱7,955.75 (19 in 20)',
+  pg_temp.rbox(:'rt1'::jsonb -> 'min') = '56+7=1095575' and pg_temp.rbox(:'rt1'::jsonb -> 'max') = '81+17=1715950'
+  and pg_temp.rbox(:'rt1'::jsonb -> 'suggested') = '68+12=1397400'
+  and (:'rt1'::jsonb -> 'suggested' ->> 'goods_cents')::int = 1362000 and (:'rt1'::jsonb -> 'suggested' ->> 'fees_cents')::int = 35400
+  and :'rt1'::jsonb ->> 'status' = 'between' and :'rt1'::jsonb ->> 'rag' = 'green' and :'rt1'::jsonb -> 'reasons' = '["devices_out"]'::jsonb
+  and :'rt1'::jsonb -> 'top_up' = '{"p_needed": 0, "cover_80_cents": 0, "cover_95_cents": 795575, "mean_if_needed_cents": null}'::jsonb);
+-- The pods of each box last (P − 28) ÷ 4 days after the arrival: 7 at the Minimum (the batch after is due the day this
+-- one arrives), 10 at the suggestion, 13.25 at the Maximum.
+select pg_temp.check('range R-T1: the batch after is due at +7 days (the arrival) at the Minimum, +10 at the suggestion, +13.25 at the Maximum',
+  pg_temp.rdays(:'rt1'::jsonb -> 'min' ->> 'next_order_by') = 7 and pg_temp.rdays(:'rt1'::jsonb -> 'suggested' ->> 'next_order_by') = 10
+  and pg_temp.rdays(:'rt1'::jsonb -> 'max' ->> 'next_order_by') = 13.25
+  and (:'rt1'::jsonb -> 'min' ->> 'pods_last_days')::numeric = 7 and (:'rt1'::jsonb -> 'suggested' ->> 'pods_last_days')::numeric = 10
+  and (:'rt1'::jsonb -> 'max' ->> 'pods_last_days')::numeric = 13.3);
+-- R-T2: 45 pieces: round(45 × 56 ÷ 63) = 40 pods, 5 devices = ₱7,875.25; 46 = 41 + 5 = ₱8,042.50 > ₱8,000. Its 40 pods
+-- last (40 − 28) ÷ 4 = 3 days, so the batch after is due before this one arrives. The mixture: ₱6,000 and ₱10,000 are
+-- under the Minimum's ₱10,955.75 (1 time in 2), short by ₱4,955.75 and ₱955.75: ₱2,955.75 on average when short.
+select pg_temp.check('range R-T2: a ₱8,000 cap: suggested 40 + 5 = ₱7,875.25, short, [fund_below_min, next_before_arrival, devices_out]; owner money ₱2,955.75 (4 in 5), ₱7,955.75 (19 in 20), needed 1 time in 2',
+  pg_temp.rbox(:'rt2'::jsonb -> 'suggested') = '40+5=787525' and :'rt2'::jsonb ->> 'status' = 'short' and :'rt2'::jsonb ->> 'rag' = 'red'
+  and :'rt2'::jsonb -> 'reasons' = '["fund_below_min", "next_before_arrival", "devices_out"]'::jsonb
+  and pg_temp.rdays(:'rt2'::jsonb -> 'suggested' ->> 'next_order_by') = 3
+  and :'rt2'::jsonb -> 'top_up' = '{"p_needed": 0.5, "cover_80_cents": 295575, "cover_95_cents": 795575, "mean_if_needed_cents": 295575}'::jsonb);
+select pg_temp.check('range R-T2 with no money (cap ₱0, P20 −₱500, P5 −₱1,200): nothing suggested, short, [fund_below_min, devices_out]; owner money ₱11,455.75 and ₱12,155.75',
+  pg_temp.rbox(:'rt2b'::jsonb -> 'suggested') = '0+0=0' and (:'rt2b'::jsonb -> 'suggested' ->> 'pieces')::int = 0
+  and :'rt2b'::jsonb ->> 'status' = 'short' and :'rt2b'::jsonb -> 'reasons' = '["fund_below_min", "devices_out"]'::jsonb
+  and (:'rt2b'::jsonb -> 'top_up' ->> 'cover_80_cents')::int = 1145575 and (:'rt2b'::jsonb -> 'top_up' ->> 'cover_95_cents')::int = 1215575);
+select pg_temp.check('range R-T3: a cap of exactly the Minimum''s ₱10,955.75: at_min (amber), the suggestion is the Minimum',
+  :'rt3'::jsonb ->> 'status' = 'at_min' and :'rt3'::jsonb ->> 'rag' = 'amber' and :'rt3'::jsonb -> 'suggested' = :'rt3'::jsonb -> 'min'
+  and :'rt3'::jsonb -> 'reasons' = '["devices_out"]'::jsonb);
+select pg_temp.check('range R-T4: a ₱20,000 cap: at_max (green), the suggestion is the Maximum 81 + 17',
+  :'rt4'::jsonb ->> 'status' = 'at_max' and :'rt4'::jsonb ->> 'rag' = 'green' and :'rt4'::jsonb -> 'suggested' = :'rt4'::jsonb -> 'max'
+  and pg_temp.rbox(:'rt4'::jsonb -> 'max') = '81+17=1715950');
+-- R-T4 with devices at 0.03 a day: need 0.27 + 1.645 √(16 × 0.03 + 0.0009 × 2.25) = 1.41 → 2; 30 days of sales 0.9 → 1;
+-- bridge 0.21 → 1.
+select pg_temp.check('range R-T4 with devices at 0.03 a day: the 30-day guard cuts the devices to 1 (the need box says 2): Minimum 56 + 1 = ₱9,742.25, Maximum 81 + 1 = ₱13,923.50, [max_30_days, devices_out]',
+  pg_temp.rbox(:'rt4b'::jsonb -> 'min') = '56+1=974225' and pg_temp.rbox(:'rt4b'::jsonb -> 'max') = '81+1=1392350'
+  and (:'rt4b'::jsonb -> 'exact' ->> 'need_devices')::numeric = 1.41 and (:'rt4b'::jsonb -> 'exact' ->> 'bridge_devices')::numeric = 0.21
+  and :'rt4b'::jsonb ->> 'status' = 'at_max' and :'rt4b'::jsonb -> 'reasons' = '["max_30_days", "devices_out"]'::jsonb);
+-- R-T5: 3 − 0.5 × 7 = −0.5 pods (0.5 buyer waiting); 1 − 0.1 × 7 = 0.3 devices left; bridge 4.0 + 0.4 → 4 + 1 = 5, under
+-- the fee floor ⌈₱174 ÷ (10% × ₱170.83 − ₱2.25)⌉ = 12: the 7 more go in the need's shape (9.81 pods, 2.70 devices:
+-- round(7 × 0.7845) = 5 pods), Minimum 9 + 3.
+select pg_temp.check('range R-T5: slow lines: the fee floor (12) lifts the Minimum to 9 + 3 = ₱2,286; Maximum 10 + 3 = ₱2,453.25; at_max, no reasons',
+  :'rt5'::jsonb -> 'exact' = '{"waiting_pods": 0.5, "left_pods": 0, "left_devices": 0.3, "bridge_pods": 4, "bridge_devices": 0.4, "need_pods": 9.81, "need_devices": 2.70}'::jsonb
+  and (:'rt5'::jsonb ->> 'fee_floor_pieces')::int = 12
+  and pg_temp.rbox(:'rt5'::jsonb -> 'min') = '9+3=228600' and pg_temp.rbox(:'rt5'::jsonb -> 'max') = '10+3=245325'
+  and :'rt5'::jsonb ->> 'status' = 'at_max' and :'rt5'::jsonb -> 'reasons' = '[]'::jsonb
+  and :'rt5'::jsonb -> 'devices_out_since' = 'null'::jsonb);
+-- R-T6: ordered at +3 days, arrives +10; the batch on the way (due +5) brings 30 pods and 15 devices first:
+-- pods 4 + 30 − 3 × 10 = 4 left; devices sell out by +5 (lost sales, D1: no buyer waits for a device), then 15 − 5 = 10
+-- left. Need 27 + 13.59 − 4 = 36.59 → 37, 9 + 7.03 − 10 = 6.03 → 7; bridge 21 − 4 = 17 and 0. 33 pieces: 17 +
+-- round(16 × 20 ÷ 27) = 29 pods, 4 devices = ₱5,833.25; 34 = 30 + 4 = ₱6,000.50 > ₱6,000.
+select pg_temp.check('range R-T6: a batch on the way, due before this one arrives: 4 pods and 10 devices left (D1); Minimum 17 + 0 = ₱3,017.25, Maximum 37 + 7 = ₱7,778, suggested 29 + 4 = ₱5,833.25: between, [two_on_the_way, devices_out]',
+  (:'rt6'::jsonb -> 'exact' ->> 'left_pods')::numeric = 4 and (:'rt6'::jsonb -> 'exact' ->> 'left_devices')::numeric = 10
+  and (:'rt6'::jsonb -> 'exact' ->> 'need_pods')::numeric = 36.59 and (:'rt6'::jsonb -> 'exact' ->> 'need_devices')::numeric = 6.03
+  and pg_temp.rbox(:'rt6'::jsonb -> 'min') = '17+0=301725' and pg_temp.rbox(:'rt6'::jsonb -> 'max') = '37+7=777800'
+  and pg_temp.rbox(:'rt6'::jsonb -> 'suggested') = '29+4=583325'
+  and :'rt6'::jsonb ->> 'status' = 'between' and :'rt6'::jsonb -> 'reasons' = '["two_on_the_way", "devices_out"]'::jsonb
+  and pg_temp.rdays(:'rt6'::jsonb ->> 'order_at') = 3 and pg_temp.rdays(:'rt6'::jsonb ->> 'arrives_about') = 10
+  and pg_temp.rdays(:'rt6'::jsonb -> 'min' ->> 'next_order_by') = 10 and pg_temp.rdays(:'rt6'::jsonb -> 'suggested' ->> 'next_order_by') = 14);
+select pg_temp.check('range: every hand case passes the range checks (never above the Maximum or the cap; short ⇔ below the Minimum ⇔ the Minimum over the cap; one piece more wouldn''t fit; boxes add up; keys)',
+  pg_temp.range_problems(:'rt1'::jsonb, 1400000, 16500, 20000, 17400, 225) = ''
+  and pg_temp.range_problems(:'rt2'::jsonb, 800000, 16500, 20000, 17400, 225) = ''
+  and pg_temp.range_problems(:'rt2b'::jsonb, 0, 16500, 20000, 17400, 225) = ''
+  and pg_temp.range_problems(:'rt3'::jsonb, 1095575, 16500, 20000, 17400, 225) = ''
+  and pg_temp.range_problems(:'rt4'::jsonb, 2000000, 16500, 20000, 17400, 225) = ''
+  and pg_temp.range_problems(:'rt4b'::jsonb, 2000000, 16500, 20000, 17400, 225) = ''
+  and pg_temp.range_problems(:'rt5'::jsonb, 400000, 16500, 20000, 17400, 225) = ''
+  and pg_temp.range_problems(:'rt6'::jsonb, 600000, 16500, 20000, 17400, 225) = '');
+-- No fixed fees: no fee floor (null, not "never under 0 pieces"); a supplier's fee line that falls with the pieces never
+-- makes the fees go below ₱0; a moment when devices ran out is shown only while none are on the shelf.
+select pg_temp.check('range: no fixed fees means no fee floor; fees never go below ₱0; devices_out_since only while no device is on the shelf',
+  public.batch_range_at(pg_temp.rt('{"fee_fixed_cents": 0}')) -> 'fee_floor_pieces' = 'null'::jsonb
+  and (public.batch_range_at(pg_temp.rt('{"fee_fixed_cents": 2000, "fee_per_piece_cents": -100}')) -> 'max' ->> 'fees_cents')::int = 0
+  and public.batch_range_at(pg_temp.rt('{"devices_out_since": "2026-11-30 08:14+08"}')) ->> 'devices_out_since' is not null
+  and public.batch_range_at(pg_temp.rt('{"devices_out_since": "2026-11-30 08:14+08", "on_devices": 2}')) -> 'devices_out_since' = 'null'::jsonb);
+
+-- ───────── Batches that sold within minutes; a range only once there is something to plan from ─────────
+reset role;
+select pg_temp.clean_shop();
+insert into public.categories (id, name) values ('c1000000-0000-4000-8000-000000000001', 'Test Pods');
+insert into public.products (id, category_id, brand, name, price_cents) values
+  ('c2000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000001', 'Test Pods', 'Apple', 30000);
+-- Batch 1 came 3 days ago at 10:00 and its 10 pods sold within 5 minutes; Batch 2 came 2 days ago at 10:00, nothing sold.
+select pg_temp.p1_batch(1, null, pg_temp.p1_at(3, '10:00'), pg_temp.p1_at(3, '10:00'), 10000,
+  format('[%s, "qty": 10, "cost": 15000}]', :'pl_apple')::jsonb) as pl_f1 \gset
+select pg_temp.p1_sell(pg_temp.p1_at(3, '10:01'), 'Buyer 01', format('[%s, "qty": 3}]', :'pl_apple')::jsonb) as pl_x \gset
+select pg_temp.p1_sell(pg_temp.p1_at(3, '10:03'), 'Buyer 02', format('[%s, "qty": 3}]', :'pl_apple')::jsonb) as pl_x \gset
+select pg_temp.p1_sell(pg_temp.p1_at(3, '10:05'), 'Buyer 03', format('[%s, "qty": 4}]', :'pl_apple')::jsonb) as pl_x \gset
+select pg_temp.p1_batch(2, null, pg_temp.p1_at(2, '10:00'), pg_temp.p1_at(2, '10:00'), 10000,
+  format('[%s, "qty": 10, "cost": 15000}]', :'pl_apple')::jsonb) as pl_f2 \gset
+select public.batch_plan_at(:'pl_at') as pl_fast \gset
+-- μ = 10 pods ÷ 1 day (the life is 5 minutes; counted as 1 day), not 10 ÷ 5 minutes = 2,880 a day. Pace = (0 − 0 + 7 × 10)
+-- ÷ (1 day 14 hours + 7).
+select pg_temp.check('plan: a batch whose pods all sold within 5 minutes counts a life of 1 day: μ = 10 a day (not 2,880), pace 70 ÷ 8.58 = 8.155',
+  (:'pl_fast'::jsonb -> 'pace' ->> 'pods_history')::numeric = 10
+  and (:'pl_fast'::jsonb -> 'pace' ->> 'pods')::numeric = round(70 / (38 / 24.0 + 7), 3)
+  and (:'pl_fast'::jsonb -> 'rule' -> 'switch' ->> 'sold_out_batches')::int = 1
+  and not (:'pl_fast'::jsonb -> 'pace' ->> 'guess')::boolean and :'pl_fast'::jsonb -> 'range' <> 'null'::jsonb);
+
+-- The first batch, on the shelf 12 hours (2 sold): a starting guess from half a day is too early to plan from.
+begin;
+select pg_temp.clean_shop();
+insert into public.categories (id, name) values ('c1000000-0000-4000-8000-000000000001', 'Test Pods');
+insert into public.products (id, category_id, brand, name, price_cents) values
+  ('c2000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000001', 'Test Pods', 'Apple', 30000);
+select pg_temp.p1_batch(1, null, :'pl_at'::timestamptz - interval '12 hours', :'pl_at'::timestamptz - interval '12 hours', 10000,
+  format('[%s, "qty": 10, "cost": 15000}]', :'pl_apple')::jsonb) as pl_x \gset
+select pg_temp.p1_sell(:'pl_at'::timestamptz - interval '6 hours', 'Buyer 01', format('[%s, "qty": 2}]', :'pl_apple')::jsonb) as pl_x \gset
+select public.batch_plan_at(:'pl_at') as pl_young \gset
+rollback;
+-- The first batch, 3 days on the shelf, nothing sold: no pace to plan from.
+begin;
+select pg_temp.clean_shop();
+insert into public.categories (id, name) values ('c1000000-0000-4000-8000-000000000001', 'Test Pods');
+insert into public.products (id, category_id, brand, name, price_cents) values
+  ('c2000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000001', 'Test Pods', 'Apple', 30000);
+select pg_temp.p1_batch(1, null, pg_temp.p1_at(3, '10:00'), pg_temp.p1_at(3, '10:00'), 10000,
+  format('[%s, "qty": 10, "cost": 15000}]', :'pl_apple')::jsonb) as pl_x \gset
+select public.batch_plan_at(:'pl_at') as pl_unsold \gset
+rollback;
+select pg_temp.check('plan: no range (and no order) while the first batch has been on the shelf under a day: "Too early"',
+  :'pl_young'::jsonb -> 'range' = 'null'::jsonb and (:'pl_young'::jsonb -> 'order' ->> 'pieces')::int = 0
+  and not (:'pl_young'::jsonb -> 'order' ->> 'capped')::boolean and (:'pl_young'::jsonb -> 'pace' ->> 'guess')::boolean
+  and :'pl_young'::jsonb -> 'rule' ->> 'reason' = 'Too early: the first batch has been on the shelf less than a day.'
+  and :'pl_young'::jsonb -> 'next' ->> 'order_by' is null and (:'pl_young'::jsonb -> 'current_batch' ->> 'batch_no')::int = 1);
+select pg_temp.check('plan: no range (and no order) while nothing has sold: no pace to plan from',
+  :'pl_unsold'::jsonb -> 'range' = 'null'::jsonb and (:'pl_unsold'::jsonb -> 'order' ->> 'pieces')::int = 0
+  and (:'pl_unsold'::jsonb -> 'pace' ->> 'pods')::numeric = 0 and (:'pl_unsold'::jsonb -> 'pace' ->> 'devices')::numeric = 0
+  and :'pl_unsold'::jsonb -> 'rule' ->> 'reason' = 'Nothing has sold from this batch yet, so there is no pace to plan from.'
+  and :'pl_unsold'::jsonb -> 'need' = '{"pods": 0, "devices": 0, "pieces": 0, "cost_cents": 0}'::jsonb);
+-- The other plan moments pass the range checks too, each with its own fee line: before Batch 3 came the line of 2
+-- batches falls (₱200 − ₱10 a piece: the fees never go below ₱0); with one batch, its ₱100; 40 more Berry make Batch 3
+-- 54 pieces. Every order is its range's suggestion.
+select pg_temp.check('plan: every other moment passes the range checks, and its order is the suggestion',
+  pg_temp.range_problems(:'pl_early'::jsonb -> 'range', (:'pl_early'::jsonb -> 'money' ->> 'cap_cents')::numeric, 15000, 0, 20000, -1000) = ''
+  and pg_temp.range_problems(:'pl_first'::jsonb -> 'range', (:'pl_first'::jsonb -> 'money' ->> 'cap_cents')::numeric, 15000, 0, 10000, 0) = ''
+  and pg_temp.range_problems(:'pl_fast'::jsonb -> 'range', (:'pl_fast'::jsonb -> 'money' ->> 'cap_cents')::numeric, 15000, 0, 10000, 0) = ''
+  and (select pg_temp.range_problems(:'pl_ahead'::jsonb -> 'range', (:'pl_ahead'::jsonb -> 'money' ->> 'cap_cents')::numeric, 15000, 20000,
+                                     regr_intercept(f, n)::numeric, regr_slope(f, n)::numeric) = ''
+         from (values (10000, 10), (12000, 8), (15000, 54)) v(f, n))
+  and pg_temp.order_is_suggested(:'pl_early'::jsonb) and pg_temp.order_is_suggested(:'pl_first'::jsonb)
+  and pg_temp.order_is_suggested(:'pl_fast'::jsonb) and pg_temp.order_is_suggested(:'pl_ahead'::jsonb)
+  and pg_temp.order_is_suggested(:'pl_otw'::jsonb)
+  and :'pl_early'::jsonb -> 'range' -> 'reasons' ? 'two_on_the_way'
+  and (:'pl_early'::jsonb -> 'range' -> 'max' ->> 'fees_cents')::int = 0
+  and position('Buyer' in :'pl_otw') + position('Buyer' in :'pl_mix') + position('Buyer' in :'pl_fast') = 0);

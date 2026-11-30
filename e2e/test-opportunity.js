@@ -1,10 +1,12 @@
 // End-to-end: Sales → Finance → Opportunity cost against mock-restock.js (its report fixtures block answers
-// opportunity_report from e2e/fixtures/opportunity_report.json, the Quarter of 30 Nov 18:45). Owner: package P5.
+// opportunity_report from e2e/fixtures/opportunity_report.json: the database's own answer, opportunity_at on the golden
+// shop at 30 Nov 18:45, Quarter This; e2e/fixtures/make.sh rebuilds it). Owner: package P5.
 // Owner and manager: the chip on Finance, the period chips (URL and the database call), the answer and the tiles,
 // the reasons in order with their status words, each empty stretch (the 26-28 Nov paragraph says "Ordered late" and
 // then the supplier in one paragraph), other costs, a 360px phone and dark mode with no sideways scroll.
-// OPP=empty (mock and suite): "The shelf is empty now" comes first. Staff: no chip, the page says who it is for, and
-// the data is never asked for. ROLE=owner|manager|cashier (the same as the mock's).
+// OPP=empty (mock and suite): opportunity_report.empty-now.json, the same shop at 27 Nov 18:45 (Month This), the shelf
+// empty since Thu 26 Nov 11:16 and Batch 3 due Sat 28 Nov 12:00: "The shelf is empty now" comes first. Staff: no chip,
+// the page says who it is for, and the data is never asked for. ROLE=owner|manager|cashier (the same as the mock's).
 // BASE / MOCK override the app and mock addresses (default 127.0.0.1:3100 and :54321).
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
@@ -67,11 +69,17 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
     // Tile labels are upper case on screen (innerText follows the CSS), so compare in lower case.
     const tl = t.toLowerCase();
     check("…before the answer and the tiles", now >= 0 && now < tl.indexOf("empty shelves cost") && now < tl.indexOf("profit lost to empty shelves"));
-    check("…since when, so far, and the batch due", /since Fri 4 Dec 22:10 \(about ₱410 so far\)\. Batch 4 is due Mon 7 Dec\./.test(t), t.slice(now, now + 160));
+    check("…since when, so far, the batch due, and what the stretch costs if it comes then",
+      t.slice(now).startsWith("The shelf is empty now, since Thu 26 Nov 11:16 (about ₱464 so far). Batch 3 is due Sat 28 Nov. If it comes on Sat 28 Nov 12:00, this empty stretch costs about ₱719 in all."),
+      t.slice(now, now + 200));
     check("…with a way to Restock", (await page.locator(".opp-now").getByRole("link", { name: "Open Restock" }).count()) === 1);
     const first = (await page.locator(".opp-stretch").first().innerText()).replace(/\s+/g, " ");
-    check("the open stretch runs to now", /Fri 4 Dec 22:10 to now/.test(first) && /0\.9 days so far/.test(first), first);
-    check("…and says what it costs by the time the batch comes", /Batch 4 is expected Mon 7 Dec 18:46; by then this stretch costs about ₱1,365\./.test(first), first);
+    check("the open stretch runs to now", /^Thu 26 Nov 11:16 to now Batch 3 · 1\.3 days so far · about ₱464 /.test(first), first);
+    check("…ordered late so far, and what it costs by the time the batch comes",
+      first.endsWith("Ordered late, 1.3 days (it had to be ordered by Thu 19 Nov 11:16): ₱464. Batch 3 is expected Sat 28 Nov 12:00; by then this stretch costs about ₱719."), first);
+    check("the answer and the first tile count the open stretch too: about ₱1,547 this month (4.4 days × ₱354)",
+      t.includes("Act now Empty shelves cost about ₱1,547 of profit this month (4.4 days). Ordering on time would have saved ₱464.")
+        && /about ₱1,547 4\.4 days × ₱354 an empty day/.test(t), t.slice(t.indexOf("Act now"), t.indexOf("Act now") + 200));
     check("no sideways scroll", !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
     await page.screenshot({ path: `${__dirname}/shots/opportunity-${ROLE}-empty-now.png`, fullPage: true });
     return done();
@@ -94,7 +102,7 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
   const days = await tile("Empty days");
   check("Empty days 5.4, 1.1 a week", /5\.4/.test(days) && /1\.1 a week/.test(days), days);
   const sell = await tile("Ordering only at sell-out costs");
-  check("Sell-out yardstick ₱3,343 a batch, 7-day delivery", /₱3,343/.test(sell) && /a batch, 7-day delivery/.test(sell), sell);
+  check("Sell-out yardstick ₱3,344 a batch, 7-day delivery", /₱3,344/.test(sell) && /a batch, 7-day delivery$/.test(sell), sell);
 
   // Why the shelf was empty: the bar to scale, then one line per reason in order with its status words.
   check("the bar has Ordered late, Supplier and No order day parts", (await page.locator(".rpt-part--opp-late, .rpt-part--opp-supplier, .rpt-part--opp-unknown").count()) >= 5);
@@ -140,9 +148,11 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
 
   // Other costs (This period only) and the "up to" hint.
   const other = (await page.locator("section", { has: page.getByRole("heading", { name: "Other costs" }) }).innerText()).replace(/\s+/g, " ");
-  check("the payout made too early, Act now", /A payout made before the next order was covered/.test(other) && /₱3,722 of the ₱4,232 paid out on Wed 25 Nov/.test(other) && /Act now/.test(other), other);
+  check("the payout made too early, Act now: the plan's next batch (₱5,402) less the fund (₱1,750), of the ₱4,232 paid out",
+    /A payout made before the next order was covered Act now ₱3,652 of the ₱4,232 paid out on Wed 25 Nov\. The next batch costs about ₱5,402; the fund holds ₱1,750\./.test(other), other);
   check("money tied up in what buyers owe and in stock", /about ₱123 a month/.test(other) && /about ₱67 a month/.test(other), other);
-  check("the up-to hint, no colour", (await page.locator(".opp-upto").innerText()) === "Up to ₱14,608 if thin shelves lose sales too." && (await page.locator(".opp-upto .chip").count()) === 0);
+  const upto = await page.locator(".opp-upto").innerText();
+  check("the up-to hint, no colour", upto === "Up to ₱14,609 if thin shelves lose sales too." && (await page.locator(".opp-upto .chip").count()) === 0, upto);
   await page.getByText("How it's worked out").click();
   check("How it's worked out opens", /Profit a piece: ₱159\.35/.test(await text()));
   check("no buyer names", !/Zed|Buyer \d|customer_name/.test(await text()));

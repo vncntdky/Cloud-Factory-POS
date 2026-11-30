@@ -5,14 +5,55 @@
 .plan__title { font-size: 17px; line-height: 24px; font-weight: 600; margin: 0; }
 .plan__title--rule { padding-top: var(--space-4); border-top: 1px solid var(--line); }
 
-/* The answer line: what to order, by when, and what it costs. */
+/* The answer line: by when to order (with a range), or what to order and by when (without one). */
 .plan-lead { font-size: 17px; line-height: 26px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 
-/* Tiles: the Order by status chip and its "passed 2 days ago" side by side, wrapping on a narrow phone. */
+/* Under it: the order-by status chip, how far the day is, and when the batch arrives. */
+.plan-when { display: grid; gap: 6px; }
+.plan-when__meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); row-gap: 2px; margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.plan-when__arrives { flex-basis: 100%; }
+
+/* Minimum · Suggested · Maximum: three tiles in one row at every width (the app's grid has two on a phone, four on a
+   tablet), with smaller figures so ₱15,195 fits a 104 px tile at 360 px. The suggestion, the order, is outlined. */
+.kpi-grid.plan-range { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.plan-range .kpi { padding: var(--space-3); }
+.plan-range .kpi__label { font-size: 11px; letter-spacing: .04em; }
+.plan-range .kpi__value { font-size: clamp(15px, 4.6vw, 22px); }
+.plan-range .kpi__meta { display: flex; flex-direction: column; }
+.plan-range__pick { box-shadow: inset 0 0 0 2px var(--brand), var(--shadow-card); }
+@media (min-width: 768px) {
+  .kpi-grid.plan-range { gap: var(--space-3); }
+  .plan-range .kpi { padding: var(--space-3) var(--space-4) var(--space-4); }
+  .plan-range .kpi__label { font-size: 12px; letter-spacing: .08em; }
+}
+.plan-each { margin: 0; }
+
+/* The status line: its chip (words) first, then what to order. Watch and Act now sit in a soft box; when short, the
+   two choices are listed under "Choose one:". */
+.plan-status { display: grid; gap: var(--space-2); }
+.plan-status--amber,
+.plan-status--red { padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
+.plan-status--amber { box-shadow: inset 4px 0 0 var(--warn), var(--shadow-card); }
+.plan-status--red { box-shadow: inset 4px 0 0 var(--alert), var(--shadow-card); }
+.plan-status__head { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.plan-status__chip { margin-right: 4px; vertical-align: 2px; }
+.plan-status__choose { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
+.plan-choices { margin: 0; padding-left: 22px; display: grid; gap: var(--space-2); font-size: 15px; line-height: 22px; overflow-wrap: anywhere; }
+.plan-choices > li::marker { font-weight: 600; }
+
+/* Worth knowing: one line per reason (two bills close together, devices out, …). */
+.plan-reasons { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+
+/* The two hint lines: what the Minimum and the Maximum mean. */
+.plan-hints { margin: 0; display: grid; gap: var(--space-2); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.plan-hints dt { font-weight: 600; color: var(--ink); }
+.plan-hints dd { margin: 0; }
+
+/* Tiles without a range: the Order by status chip and its "passed 2 days ago" side by side, wrapping on a narrow phone. */
 .plan-kpis .kpi__meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); row-gap: 4px; }
 .plan-kpis .kpi__value { overflow-wrap: anywhere; }
 
-/* "The fund can pay for 30 of the 84 pieces…": amber, with an icon and words. */
+/* "The fund can pay for 30 of the 84 pieces…" (no range): amber, with an icon and words. */
 .plan-notice--warn { background: var(--warn-soft); }
 .plan-notice--warn > svg { color: var(--warn); }
 

@@ -1,16 +1,27 @@
-// End-to-end: Restock tab (Next batch card from batch_plan, copy order, alerts, order stock, batches, the pace-based
-// plan folded away). The Next batch card reads e2e/fixtures/batch_plan.json (Batch 4 not ordered yet: 30 pcs, ₱5,471.50,
-// order-by Sat 28 Nov passed); its items use the mock's product ids with the live flavours' names and pieces:
-//   Bubblegum 5 → Mint (…10), Mango 2 → Mango (…11), Grapes 2 → Grape (…12), Black 3 → Lychee (…13),
-//   Watermelon 3 → Watermelon (…14), Yakult 2 → Blueberry (…15), Melon 1 → Strawberry (…16), Mix Berries 1 → Cola (…17),
-//   the device 8 → Peach (…18), Banana 3 → Banana (…19); Strawberry 0 has no mock row (nothing to order).
-// PLAN=otw (mock and test both started with it): batch_plan.on-the-way.json, Batch 4 on the way, planning Batch 5.
+// End-to-end: Restock tab (Next batch card from batch_plan with its range, copy order, alerts, order stock, batches,
+// the pace-based plan folded away). The Next batch card reads e2e/fixtures/batch_plan.json, the database's own answer
+// (batch_plan_at on the golden shop at 30 Nov 18:45; e2e/fixtures/make.sh rebuilds it): state A, Batch 4 not ordered
+// yet, its order-by day (Sat 28 Nov 01:11, shown as Fri 27 Nov) passed; the range: minimum ₱6,810 (38 pcs), suggested =
+// the order ₱5,402 (24 pods, 6 devices), maximum ₱15,195 (85 pcs), "short", with its two choices.
+// Its items carry the mock's product ids (make.sh swaps them in for the shop's; names and pieces are the database's):
+//   Bubblegum 5 → Mint (…10), Mango 3 → Mango (…11), Grapes 3 → Grape (…12), Black 3 → Lychee (…13),
+//   Watermelon 3 → Watermelon (…14), Yakult 2 → Blueberry (…15), Strawberry 0 → Strawberry (…16), Mix Berries 1 → Cola
+//   (…17), the device 6 → Peach (…18), Banana 3 → Banana (…19); Melon 1 has no mock row (…f0), so Order this fills 29 of
+//   the 30 pieces and says so.
+// PLAN=otw (mock and test both started with it): batch_plan.on-the-way.json, the same shop at 18:47 with Batch 4 recorded
+// at 18:46 (23 pods + 8 devices, ₱5,639, nothing paid, on the way, due Mon 7 Dec 18:46), planning Batch 5: ₱4,865
+// (27 pcs) to ₱12,379 (69 pcs), suggested ₱6,308 (27 pods, 8 devices), "between"; its Melon 2 has no mock row, so Order
+// this fills 33 of the 35 pieces and says so.
+// ROLE=cashier (mock and test; or ONLY=cashier): no Restock tab, the page says it's for owners and managers.
+const fs = require("fs");
+const path = require("path");
 const { chromium } = require("playwright");
 
 const BASE = "http://127.0.0.1:3100";
 const MOCK = "http://127.0.0.1:54321";
 const DIR = __dirname;
-const ONLY = process.env.ONLY; // "cashier" for the staff check
+const ROLE = process.env.ROLE || "owner"; // the mock's role (the test signs in as its one user)
+const STAFF = process.env.ONLY === "cashier" || ROLE === "cashier"; // the staff check
 const OTW = process.env.PLAN === "otw"; // the mock answers batch_plan with the on-the-way fixture
 
 const b64url = (s) => Buffer.from(s).toString("base64url");
@@ -21,6 +32,87 @@ const session = { access_token: jwt, refresh_token: "r", token_type: "bearer", e
 const results = [];
 const check = (name, ok, extra = "") => results.push(`${ok ? "ok  " : "FAIL"} ${name}${extra ? ` (${extra})` : ""}`);
 const mock = async (p) => (await fetch(MOCK + p)).json();
+const squeeze = (s) => s.replace(/\s+/g, " ").trim();
+const texts = async (loc) => (await loc.allInnerTexts()).map(squeeze);
+
+// The Next batch card with its range, as the owner reads it: the order-by line, the three tiles, the status line and
+// its choices, the reason lines and the two hints.
+async function rangeCard(page) {
+  const card = page.locator("#next-batch");
+  const one = async (sel) => ((await card.locator(sel).count()) ? squeeze(await card.locator(sel).first().innerText()) : "");
+  return {
+    lead: await one(".plan-lead"),
+    when: await one(".plan-when__meta"),
+    whenChip: await one(".plan-when__meta .chip"),
+    whenChipClass: (await card.locator(".plan-when__meta .chip").getAttribute("class")) ?? "",
+    tiles: await texts(card.locator(".plan-range .kpi")),
+    pick: await one(".plan-range .plan-range__pick .kpi__label"),
+    each: await one(".plan-each"),
+    status: await one(".plan-status__head"),
+    statusChip: await one(".plan-status__head .chip"),
+    statusChipClass: (await card.locator(".plan-status__head .chip").getAttribute("class")) ?? "",
+    choose: await one(".plan-status__choose"),
+    choices: await texts(card.locator(".plan-choices > li")),
+    reasons: await texts(card.locator(".plan-reasons > li")),
+    hints: await texts(card.locator(".plan-hints > div")),
+    text: squeeze(await card.innerText()),
+  };
+}
+const HINT_MIN = "Minimum Less than this is expected to run out before a batch ordered a week later arrives. Even at this amount it does about 1 time in 2.";
+const HINT_MAX = "Maximum One batch plus its safety stock: it lasts until the next batch at the usual rhythm about 19 times in 20. More is stock for the batch after.";
+const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+
+// The fixture the mock serves keeps batch_plan()'s contract (RANGE.md sections 2 and 4), so a fixture rebuilt from the
+// database's own output is checked too: the range's keys, whole pieces and centavos, order = range.suggested, short
+// exactly when the minimum costs more than the money cap, need = the maximum box, the items adding up to the order.
+function fixtureChecks(file, tag) {
+  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", file), "utf8"));
+  const r = fx.range;
+  const boxes = [r.min, r.max, r.suggested];
+  const keys = (o) => Object.keys(o).sort().join();
+  check(`${tag} fixture: the range has exactly RANGE.md's keys`,
+    keys(r) === "arrives_about,devices_out_since,exact,fee_floor_pieces,gap_days,max,min,order_at,rag,reasons,status,suggested,top_up"
+      && boxes.every((b) => keys(b) === "cost_cents,devices,fees_cents,goods_cents,next_order_by,pieces,pods,pods_last_days")
+      && keys(r.top_up) === "cover_80_cents,cover_95_cents,mean_if_needed_cents,p_needed"
+      && keys(r.exact) === "bridge_devices,bridge_pods,left_devices,left_pods,need_devices,need_pods,waiting_pods", keys(r));
+  check(`${tag} fixture: whole pieces and centavos; pieces = pods + devices; cost = goods + fees`,
+    boxes.every((b) => [b.pods, b.devices, b.pieces, b.goods_cents, b.fees_cents, b.cost_cents].every(Number.isInteger)
+      && b.pieces === b.pods + b.devices && b.cost_cents === b.goods_cents + b.fees_cents)
+      && [fx.need.pods, fx.need.devices, fx.need.pieces].every(Number.isInteger));
+  const cap = fx.money.cap_cents;
+  check(`${tag} fixture: order = range.suggested, never above the maximum per kind nor the money cap`,
+    ["pods", "devices", "pieces", "goods_cents", "fees_cents", "cost_cents"].every((k) => fx.order[k] === r.suggested[k])
+      && r.suggested.pods <= r.max.pods && r.suggested.devices <= r.max.devices && r.suggested.cost_cents <= cap
+      && fx.order.capped === r.suggested.pieces < r.max.pieces);
+  const short = r.status === "short";
+  check(`${tag} fixture: short exactly when below the minimum, exactly when the minimum costs more than the cap; colour by status`,
+    short === r.suggested.pieces < r.min.pieces && short === r.min.cost_cents > cap && short === r.reasons.includes("fund_below_min")
+      && r.rag === { short: "red", at_min: "amber", between: "green", at_max: "green" }[r.status]);
+  check(`${tag} fixture: need = the maximum box (no 30-day cut here); the minimum's batch after it not due before it arrives`,
+    (r.reasons.includes("max_30_days") || r.reasons.includes("floor_over_need")
+      || (fx.need.pods === r.max.pods && fx.need.devices === r.max.devices && fx.need.cost_cents === r.max.cost_cents))
+      && Date.parse(r.min.next_order_by) >= Date.parse(r.arrives_about) && fx.next.order_by === r.suggested.next_order_by);
+  const sum = (kind) => fx.items.filter((i) => i.kind === kind).reduce((n, i) => n + i.qty, 0);
+  check(`${tag} fixture: the flavour list adds up to the order; no buyer's name or name key in it`,
+    sum("pod") === fx.order.pods && sum("device") === fx.order.devices && !/customer/i.test(JSON.stringify(fx)));
+}
+
+// 360 px, light and dark, every fold open: no sideways scroll; a screenshot of each for a look.
+async function narrow(browser, tag) {
+  for (const scheme of ["light", "dark"]) {
+    const c360 = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: scheme, deviceScaleFactor: 2 });
+    await c360.addCookies([{ name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" }]);
+    const p360 = await c360.newPage();
+    await p360.goto(`${BASE}/restock`);
+    await p360.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    const tiles = await p360.locator("#next-batch .plan-range .kpi").evaluateAll((els) =>
+      els.map((k) => [...k.querySelectorAll(".kpi__label, .kpi__value")].every((e) => e.scrollWidth <= e.clientWidth + 1)));
+    check(`${tag} 360 px ${scheme}: no sideways scroll with every fold open; the three tiles' labels and figures fit`,
+      !(await sideways(p360)) && tiles.length === 3 && tiles.every(Boolean), JSON.stringify(tiles));
+    await p360.locator("#next-batch").screenshot({ path: `${DIR}/shots/r-plan-${tag}-360-${scheme}.png` });
+    await c360.close();
+  }
+}
 
 async function context(browser, viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
@@ -33,13 +125,19 @@ async function context(browser, viewport) {
   const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const errors = [];
 
-  if (ONLY === "cashier") {
+  if (STAFF) {
     const ctx = await context(browser, { width: 390, height: 844 });
     const page = await ctx.newPage();
     await page.goto(`${BASE}/inventory`);
     check("staff: no Restock tab", (await page.locator('.tabbar a[href="/restock"]').count()) === 0);
     await page.goto(`${BASE}/restock`);
     check("staff: Restock page explains it's for owners and managers", (await page.getByText("Restocking is for owners and managers.").count()) === 1);
+    check("staff: no Next batch card, no plan figures", (await page.locator("#next-batch").count()) === 0 && !/Minimum|Suggested|Maximum/.test(await page.locator("main").innerText()));
+    await page.goto(`${BASE}/restock/order?plan=1`);
+    check("staff: Order stock from the plan is for owners and managers too", (await page.getByText("Ordering stock is for owners and managers.").count()) === 1
+      && (await page.locator("#next-batch, .actionbar__total").count()) === 0);
+    const st = await mock("/__log");
+    check("staff: the plan is never asked for", !st.log.some((l) => l.rpc === "batch_plan"));
     await browser.close();
     console.log(results.join("\n"));
     return;
@@ -55,24 +153,62 @@ async function context(browser, viewport) {
   const pieces = (page, label) => page.getByLabel(`Pieces of ${label}`).inputValue();
 
   if (OTW) {
-    // A batch is on the way: the card plans the one after it.
-    const ctx = await context(browser, { width: 360, height: 800 });
+    // A batch is on the way: the card plans the one after it (golden state B at 18:47: Batch 5, "between").
+    fixtureChecks("batch_plan.on-the-way.json", "on the way");
+    const ctx = await context(browser, { width: 390, height: 844 });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`${BASE}/restock`);
-    const lead = await page.locator(".plan-lead").innerText();
-    check("on the way: Batch 4 is on the way, order Batch 5 by Sat 5 Dec", /^Batch 4 is on the way, due Mon 7 Dec\. Order Batch 5 by Sat 5 Dec: about 33 pieces, ₱6,008\.$/.test(lead), lead);
-    const tiles = (await page.locator("#next-batch .kpi").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
-    check("on the way: order-by Sat 5 Dec, On track, in 5 days", /Sat 5 Dec On track in 5 days/i.test(tiles[0]), tiles[0]);
-    check("on the way: the money tile counts Batch 4's bill first", /₱6,148/.test(tiles[3]) && /after paying Batch 4/.test(tiles[3]), tiles[3]);
-    check("on the way: capped text", /The fund can pay for 33 of the 73 pieces one batch needs\./.test(await page.locator("#next-batch").innerText()));
-    check("on the way: no sideways scroll at 360 px", !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)));
+    const c = await rangeCard(page);
+    check("on the way: Batch 4 is on the way, due Mon 7 Dec; order Batch 5 by Sat 5 Dec",
+      c.lead === "Batch 4 is on the way, due Mon 7 Dec. Order Batch 5 by Sat 5 Dec.", c.lead);
+    check("on the way: the order-by day (Sat 5 Dec 14:31) is On track (words), in 5 days; Batch 5 arrives about Sat 12 Dec",
+      c.when === "On track in 5 days Arrives about Sat 12 Dec" && /chip--success/.test(c.whenChipClass), c.when);
+    check("on the way: three tiles, Minimum ₱4,865 (27 pcs), Suggested ₱6,308 (27 pods, 8 devices), Maximum ₱12,379 (69 pcs)",
+      c.tiles.length === 3 && /^MINIMUM ₱4,865 27 pcs$/i.test(c.tiles[0]) && /^SUGGESTED ₱6,308 27 pods 8 devices$/i.test(c.tiles[1])
+        && /^MAXIMUM ₱12,379 69 pcs$/i.test(c.tiles[2]) && /^Suggested$/i.test(c.pick), c.tiles.join(" | "));
+    check("on the way: about 3 of each flavour (27 pods, 10 flavours)", c.each === "Suggested: about 3 of each flavour, if the supplier sells in sets.", c.each);
+    check("on the way: status On track (words), the suggestion and the range in one line, no choices",
+      c.status === "On track Order ₱6,308 (35 pcs: 27 pods, 8 devices) for Batch 5: the most the fund pays on pick-up 4 times in 5. The range is ₱4,865 (27 pcs) to ₱12,379 (69 pcs)."
+        && /chip--success/.test(c.statusChipClass) && c.choices.length === 0 && c.choose === "", c.status);
+    check("on the way: two bills close together (Risk → Money, a link), then devices out since Mon 30 Nov 08:14",
+      c.reasons.length === 2 && c.reasons[0] === "Batch 4 is still on the way when Batch 5 is due: two bills close together (Risk → Money)."
+        && c.reasons[1] === "No devices on the shelf since Mon 30 Nov 08:14."
+        && (await page.locator('#next-batch .plan-reasons a[href="/sales/risk#money"]').innerText()) === "Risk → Money", c.reasons.join(" | "));
+    check("on the way: the two hints, a week later", c.hints.length === 2 && c.hints[0] === HINT_MIN && c.hints[1] === HINT_MAX, c.hints.join(" | "));
+    check("on the way: one order-this number: no Pieces, Cost with fees or Money on pick-up tiles, no capped line",
+      !/Cost with fees|Money on pick.up|The fund can pay for|\bPIECES\b/i.test(c.text), c.text.slice(0, 160));
+    const flav = await texts(page.locator('#next-batch [aria-label="Batch 5 by flavour"] li'));
+    check("on the way: by flavour, 9 flavours then the device; Bubblegum 5 first, 8 devices last, Strawberry has enough; 35 pcs",
+      flav.length === 10 && flav[0] === "Bubblegum 0 on the shelf 5 to order" && flav[1] === "Banana 1 on the shelf 3 to order"
+        && flav[8] === "Mix Berries 2 on the shelf 2 to order" && flav[9] === "Transparent Device · V5 Device · 0 on the shelf 8 to order"
+        && c.text.includes("Nothing to order for Strawberry (3 left): it has enough on the shelf for now.")
+        && (await page.locator("#next-batch .plan-list .section-head__count").innerText()) === "35 pcs", flav.join(" | "));
+    await page.locator("#next-batch .plan-how > summary").click();
+    const how = squeeze(await page.locator("#next-batch .plan-how").innerText());
+    check("on the way: how it's worked out: what's left at arrival (Batch 4's devices), the range's sums, the money after Batch 4, Batch 6 next",
+      how.includes("When Batch 5 arrives (about Sat 12 Dec): 0 pods and 2.8 devices left, and no buyers waiting.")
+        && how.includes("21.3 pods and 4.9 devices. Rounded up: 22 + 5 = 27 pcs, ₱4,864.75. Never under 12 pcs")
+        && how.includes("49.7 pods and 18.2 devices. Rounded up: 50 + 19 = 69 pcs, ₱12,379.25.")
+        && how.includes("at least ₱6,402 on pick-up day (Fri 11 Dec to Tue 15 Dec), after paying ₱5,639 still owed on the batch on the way.")
+        && how.includes("27 + 8 = 35 pcs, ₱6,307.75 (goods ₱6,055 + fees ₱252.75). At that cost the fund is short on pick-up 17% of the time.")
+        && how.includes("Order Batch 6 by about Mon 14 Dec. The fund should have the money for Batches 4 and 5 by about Sat 12 Dec, 19 times in 20.")
+        && how.includes("2 of 7 sold out, 1 of 5 deliveries measured, 1 of 4 order gaps."), how.slice(0, 240));
+    check("on the way: no sideways scroll at 390 px", !(await sideways(page)));
     await page.screenshot({ path: `${DIR}/shots/r-phone-plan-otw.png`, fullPage: true });
+    await narrow(browser, "otw");
+    await page.goto(`${BASE}/restock`);
     await page.getByRole("link", { name: "Order this" }).click();
     await page.waitForURL(/\/restock\/order\?plan=1/, { waitUntil: "commit" });
     await page.getByText("Started from the Next batch plan for Batch 5").waitFor();
-    check("on the way: Order this starts at Batch 5's pieces (Bubblegum 5 on Mint, 9 devices on Peach)",
-      (await pieces(page, "XBLACK MAX Pods · Mint")) === "5" && (await pieces(page, "XBLACK MAX Pods · Peach")) === "9" && /33 pcs/.test(await page.locator(".actionbar__total").innerText()));
+    const note = squeeze(await page.locator(".notice--info").innerText());
+    check("on the way: Order this starts at Batch 5's suggestion (between: no minimum to add) and says what it couldn't fill",
+      note === "Started from the Next batch plan for Batch 5: 35 pieces, about ₱6,308 with fees. Change any number before you save. 1 product of the plan isn't in the list: add it by hand.", note);
+    check("on the way: Bubblegum 5 on Mint, Black 3 on Lychee, Yakult 3 on Blueberry, 8 devices on Peach: 33 pcs (Melon by hand)",
+      (await pieces(page, "XBLACK MAX Pods · Mint")) === "5" && (await pieces(page, "XBLACK MAX Pods · Lychee")) === "3"
+        && (await pieces(page, "XBLACK MAX Pods · Blueberry")) === "3" && (await pieces(page, "XBLACK MAX Pods · Peach")) === "8"
+        && (await pieces(page, "XBLACK MAX Pods · Strawberry")) === ""
+        && /^33 pcs/.test(await page.locator(".actionbar__total").innerText()), await page.locator(".actionbar__total").innerText());
     check("no page errors", errors.length === 0, errors.join("; "));
     await browser.close();
     console.log(results.join("\n"));
@@ -80,6 +216,7 @@ async function context(browser, viewport) {
   }
 
   // Phone first: look and nav
+  fixtureChecks("batch_plan.json", "state A");
   {
     const ctx = await context(browser, { width: 390, height: 844 });
     const page = await ctx.newPage();
@@ -93,41 +230,52 @@ async function context(browser, viewport) {
     // The Next batch card comes first, before the stock by product.
     const heads = await page.locator("main h2").allInnerTexts();
     check("phone: Next batch first, then Stock by product", heads[0] === "Next batch" && heads.indexOf("Stock by product") > 0, heads.join(" / "));
-    const lead = await page.locator(".plan-lead").innerText();
-    check("phone: order Batch 4 today, 30 pieces, about ₱5,472, its order-by day passed",
-      lead === "Order Batch 4 today: 30 pieces, about ₱5,472 (22 pods, 8 devices). Its order-by day was Sat 28 Nov.", lead);
-    const tiles = (await page.locator("#next-batch .kpi").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
-    check("phone: order by Sat 28 Nov, Act now (words, not colour alone)", /ORDER BY Sat 28 Nov Act now passed 2 days ago/i.test(tiles[0])
-      && (await page.locator("#next-batch .kpi .chip--danger").innerText()) === "Act now", tiles[0]);
-    check("phone: 30 pieces, 22 pods and 8 devices", /PIECES 30 22 pods · 8 devices/i.test(tiles[1]), tiles[1]);
-    check("phone: cost with fees ₱5,471.50", /COST WITH FEES ₱5,471\.50 goods ₱5,230 \+ fees ₱241\.50/i.test(tiles[2]), tiles[2]);
-    check("phone: money on pick-up 4 times in 5, ₱5,574, links to Risk",
-      /MONEY ON PICK.UP ₱5,574 the fund has this 4 times in 5/i.test(tiles[3]) && (await page.locator('#next-batch a.kpi[href="/sales/risk#money"]').count()) === 1, tiles[3]);
-    check("phone: capped: the fund pays for 30 of the 84 pieces",
-      /The fund can pay for 30 of the 84 pieces one batch needs\. Collect what's owed or ask to pay on pick-up to order more\./.test(await page.locator("#next-batch").innerText()));
-    const flav = (await page.locator('#next-batch [aria-label="Batch 4 by flavour"] li').allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
-    check("phone: by flavour, most first, devices last; Strawberry has enough", flav.length === 10 && /Bubblegum 0 on the shelf 5 to order/.test(flav[0])
-      && /Device · 0 on the shelf 8 to order/.test(flav[9]) && /Nothing to order for BLXCK Signature Strawberry \(3 left\)/.test(await page.locator("#next-batch").innerText()), flav.join(" | "));
+    const c = await rangeCard(page);
+    check("phone: order Batch 4 today; its order-by day (Sat 28 Nov 01:12) shows as the evening before, Fri 27 Nov",
+      c.lead === "Order Batch 4 today. Its order-by day was Fri 27 Nov.", c.lead);
+    check("phone: the order-by day is Act now (words, not colour alone), passed 3 days ago; Batch 4 arrives about Mon 7 Dec",
+      c.when === "Act now passed 3 days ago Arrives about Mon 7 Dec" && /chip--danger/.test(c.whenChipClass), c.when);
+    check("phone: three tiles, Minimum ₱6,810 (38 pcs), Suggested ₱5,402 (24 pods, 6 devices, below the minimum), Maximum ₱15,195 (85 pcs)",
+      c.tiles.length === 3 && /^MINIMUM ₱6,810 38 pcs$/i.test(c.tiles[0]) && /^SUGGESTED ₱5,402 24 pods 6 devices below the minimum$/i.test(c.tiles[1])
+        && /^MAXIMUM ₱15,195 85 pcs$/i.test(c.tiles[2]) && /^Suggested$/i.test(c.pick), c.tiles.join(" | "));
+    check("phone: about 2 of each flavour (24 pods, 10 flavours)", c.each === "Suggested: about 2 of each flavour, if the supplier sells in sets.", c.each);
+    check("phone: status Act now (words): the fund pays ₱5,402, below the minimum ₱6,810",
+      c.status === "Act now The fund pays ₱5,402 (30 pcs: 24 pods, 6 devices) on pick-up 4 times in 5. That is below the minimum, ₱6,810 (38 pcs)."
+        && /chip--danger/.test(c.statusChipClass), c.status);
+    check("phone: short: choose one of two: the suggestion and Batch 5 by Sat 5 Dec, or the minimum with owner money as odds",
+      c.choose === "Choose one:" && c.choices.length === 2 && c.choices[0] === "Order ₱5,402 and order Batch 5 by Sat 5 Dec."
+        && c.choices[1] === "Or order the minimum with owner money ready on pick-up: ₱1,235 covers it 4 times in 5, ₱2,335 19 times in 20 (any is needed about 5 times in 10). Owner money counts as owner capital.",
+      c.choices.join(" | "));
+    check("phone: owner money is given as odds, never as up to", !/up to/i.test(c.text));
+    check("phone: one reason line: devices out since Mon 30 Nov 08:14 (Batch 5 before arrival is in the choice when short)",
+      c.reasons.length === 1 && c.reasons[0] === "No devices on the shelf since Mon 30 Nov 08:14.", c.reasons.join(" | "));
+    check("phone: the two hints, a week later", c.hints.length === 2 && c.hints[0] === HINT_MIN && c.hints[1] === HINT_MAX, c.hints.join(" | "));
+    check("phone: one order-this number: no Pieces, Cost with fees or Money on pick-up tiles, no capped line",
+      !/Cost with fees|Money on pick.up|The fund can pay for|\bPIECES\b/i.test(c.text) && !/5,472|5,471/.test(c.text), c.text.slice(0, 160));
+    const flav = await texts(page.locator('#next-batch [aria-label="Batch 4 by flavour"] li'));
+    check("phone: by flavour (the database's flavour names), most first, devices last; Strawberry has enough; 30 pcs",
+      flav.length === 10 && flav[0] === "Bubblegum 0 on the shelf 5 to order" && flav[1] === "Banana 1 on the shelf 3 to order"
+      && flav[6] === "Yakult 1 on the shelf 2 to order" && flav[9] === "Transparent Device · V5 Device · 0 on the shelf 6 to order"
+      && c.text.includes("Nothing to order for Strawberry (3 left): it has enough on the shelf for now.")
+      && (await page.locator("#next-batch .plan-list .section-head__count").innerText()) === "30 pcs", flav.join(" | "));
     const outside = await outsidePace(page);
     check("phone: no Suggested order tile and no pace-based total outside its fold", !/Suggested order/i.test(outside) && !/\b112\b/.test(outside), outside.slice(0, 120));
     const pace = (await page.locator("#pace-plan > summary").innerText()).replace(/\s+/g, " ");
     check("phone: the pace-based plan is folded, with its total, not used yet", (await page.locator("#pace-plan[open]").count()) === 0
       && /Pace-based plan \(used after Batch 7 has sold out\) 112 pcs, about ₱23,520 at cost · not used yet/.test(pace), pace);
     await page.locator("#next-batch .plan-how > summary").click();
-    const how = (await page.locator("#next-batch .plan-how").innerText()).replace(/\s+/g, " ");
-    check("phone: how it's worked out: pace, delivery, one batch's need, money, the switch", /pods 3\.0 a day, devices 1\.1 a day/.test(how) && /about 7 days from order to shelf \(5 to 10; 1 measured\)/.test(how)
-      && /every 12\.5 days/.test(how) && /One batch needs 84 pieces/.test(how) && /at least ₱5,574/.test(how)
-      && /Plan one batch at a time until Batch 7 has sold out: 2 of 7 sold out, 1 of 5 deliveries measured, 0 of 4 order gaps\./.test(how), how.slice(0, 200));
+    const how = squeeze(await page.locator("#next-batch .plan-how").innerText());
+    check("phone: how it's worked out: pace, delivery, what's left at arrival, the minimum and maximum sums, the money, the suggestion, the switch",
+      /pods 3\.0 a day, devices 1\.1 a day/.test(how) && /about 7 days from order to shelf \(5 to 10; 1 measured\)/.test(how) && /every 12\.5 days/.test(how)
+        && /When Batch 4 arrives \(about Mon 7 Dec\): 0 pods and 0 devices left, and buyers waiting for about 8\.3 pods\./.test(how)
+        && /Minimum: what sells in the 7 days after it arrives, plus the buyers waiting, less what's left: 29\.6 pods and 7\.6 devices\. Rounded up: 30 \+ 8 = 38 pcs, ₱6,809\.50\. Never under 12 pcs/.test(how)
+        && /Maximum: .* 61\.9 pods and 22\.5 devices\. Rounded up: 62 \+ 23 = 85 pcs, ₱15,195\.25\. Never more than 30 days of sales\./.test(how)
+        && /at least ₱5,574 on pick-up day \(Sun 6 Dec to Thu 10 Dec\)\./.test(how)
+        && /never above the maximum: 24 \+ 6 = 30 pcs, ₱5,401\.50 \(goods ₱5,160 \+ fees ₱241\.50\)\. At that cost the fund is short on pick-up 18% of the time\./.test(how)
+        && /Order Batch 5 by about Sat 5 Dec\./.test(how)
+        && /Plan one batch at a time until Batch 7 has sold out: 2 of 7 sold out, 1 of 5 deliveries measured, 0 of 4 order gaps\./.test(how), how.slice(0, 240));
     await page.screenshot({ path: `${DIR}/shots/r-phone-reorder.png`, fullPage: true });
-    for (const scheme of ["light", "dark"]) {
-      const c360 = await browser.newContext({ viewport: { width: 360, height: 800 }, colorScheme: scheme });
-      await c360.addCookies([{ name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" }]);
-      const p360 = await c360.newPage();
-      await p360.goto(`${BASE}/restock`);
-      await p360.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
-      check(`360 px ${scheme}: no sideways scroll with every fold open`, !(await p360.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)));
-      await c360.close();
-    }
+    await narrow(browser, "a");
     await page.goto(`${BASE}/restock/receive?suggested=1`);
     await page.screenshot({ path: `${DIR}/shots/r-phone-receive.png`, fullPage: true });
     await page.goto(`${BASE}/restock?view=batches`);
@@ -166,16 +314,24 @@ async function context(browser, viewport) {
   await page.getByRole("button", { name: "Copy order list" }).click();
   await page.getByText("Order list copied.").waitFor();
   const clip = await page.evaluate(() => navigator.clipboard.readText());
-  check("Next batch's order list copied for the supplier", clip.startsWith("Order for Cloud Factory: Batch 4") && clip.includes("• BLXCK Signature Bubblegum × 5")
-    && clip.includes("• XBLACK Transparent Device · V5 × 8") && !clip.includes("Strawberry") && clip.endsWith("Total: 30 pcs"), clip.split("\n").slice(0, 2).join(" | "));
+  // batch_plan names each item by its flavour and keeps its line apart, so the rows go under their line.
+  check("Next batch's order list copied for the supplier: the suggestion, each flavour under its line",
+    clip === ["Order for Cloud Factory: Batch 4 (Mon 30 Nov)", "BLXCK Signature 88000:", "• Bubblegum × 5", "• Banana × 3", "• Black × 3",
+      "• Grapes × 3", "• Mango × 3", "• Watermelon × 3", "• Yakult × 2", "• Melon × 1", "• Mix Berries × 1", "Device:",
+      "• Transparent Device · V5 × 6", "Total: 30 pcs"].join("\n"),
+    clip.split("\n").join(" | "));
 
   // 3a. Order this: Order stock starts at the plan's pieces (the mock's rows the fixture names).
   await page.getByRole("link", { name: "Order this" }).click();
   await page.waitForURL(/\/restock\/order\?plan=1$/, { waitUntil: "commit" });
-  await page.getByText("Started from the Next batch plan for Batch 4: 30 pieces, about ₱5,472 with fees.").waitFor();
-  check("Order this pre-fills the plan: Bubblegum's 5 on Mint, the 8 devices on Peach, Banana 3, 30 pcs in all",
-    (await pieces(page, "XBLACK MAX Pods · Mint")) === "5" && (await pieces(page, "XBLACK MAX Pods · Peach")) === "8" && (await pieces(page, "XBLACK MAX Pods · Banana")) === "3"
-      && /30 pcs/.test(await page.locator(".actionbar__total").innerText()), await page.locator(".actionbar__total").innerText());
+  await page.getByText("Started from the Next batch plan for Batch 4: 30 pieces, about ₱5,402 with fees.").waitFor();
+  const note = squeeze(await page.locator(".notice--info").innerText());
+  check("Order this: short, so the note says what to add to order the minimum instead, and what it couldn't fill",
+    note === "Started from the Next batch plan for Batch 4: 30 pieces, about ₱5,402 with fees. The minimum is 38 pieces, about ₱6,810: to order it, add 6 pods and 2 devices. Change any number before you save. 1 product of the plan isn't in the list: add it by hand.", note);
+  check("Order this pre-fills the suggestion: Bubblegum's 5 on Mint, Mango 3, Banana 3, the 6 devices on Peach, 29 pcs (Melon by hand)",
+    (await pieces(page, "XBLACK MAX Pods · Mint")) === "5" && (await pieces(page, "XBLACK MAX Pods · Mango")) === "3" && (await pieces(page, "XBLACK MAX Pods · Banana")) === "3"
+      && (await pieces(page, "XBLACK MAX Pods · Peach")) === "6" && (await pieces(page, "XBLACK MAX Pods · Strawberry")) === ""
+      && /^29 pcs/.test(await page.locator(".actionbar__total").innerText()), await page.locator(".actionbar__total").innerText());
   st = await mock("/__log");
   check("the plan comes from batch_plan", st.log.some((l) => l.rpc === "batch_plan"));
   await page.goto(`${BASE}/restock`);

@@ -11,7 +11,7 @@
 -- Part 2 reads the shop at p_at = 30 Nov 18:45 through the report functions (M1 collection_stats_at / fund_on_pickup_at,
 -- M2 batch_plan_at, M3 opportunity_at, M4 risk_at), then records Batch 4 as advised (state B) and reads it at 18:47.
 -- Every check runs in every build (no guards): a report function that is missing or raises an error records a FAIL row
--- instead of stopping the suite (pg_temp.golden_run), and the last check counts that all 40 report checks ran.
+-- instead of stopping the suite (pg_temp.golden_run), and the last check counts that all 45 report checks ran.
 -- The figures are the consultant's at 30 Nov 18:45 (state A: Batch 4 not recorded) and after recording it (state B).
 -- Where the app's figure differs by design (whole pick-up days, the rule's Very late balances left out) the check says
 -- why and the oracle figure it uses. A rule change in M1-M4 that moves them (for example a minimum or maximum per batch)
@@ -155,9 +155,10 @@ select pg_temp.check('golden opportunity, Week of Mon 2 Nov: about ₱978 (2.23 
   pg_temp.gt('opp_w4', '{period,from}') = '2026-11-02'
   and pg_temp.near(pg_temp.gn('opp_w4', '{lost,low_cents}') / 100, 978, 3)
   and pg_temp.near(pg_temp.gn('opp_w4', '{shelf,empty_days}'), 2.23, 0.006));
-select pg_temp.check('golden opportunity: the 25 Nov payout leaves ₱3,721.50 of the plan''s ₱5,471.50 uncovered (fund now ₱1,750)',
-  pg_temp.gn('opp_m', '{other,payout,uncovered_cents}') = 372150
-  and pg_temp.gn('opp_m', '{other,payout,next_batch_cents}') = 547150
+-- was ₱3,721.50 of ₱5,471.50: the plan's order is now 24 + 6 = ₱5,401.50 (RANGE.md D3)
+select pg_temp.check('golden opportunity: the 25 Nov payout leaves ₱3,651.50 of the plan''s ₱5,401.50 uncovered (fund now ₱1,750)',
+  pg_temp.gn('opp_m', '{other,payout,uncovered_cents}') = 365150
+  and pg_temp.gn('opp_m', '{other,payout,next_batch_cents}') = 540150
   and pg_temp.gn('opp_m', '{other,payout,fund_cents}') = 175000
   and pg_temp.gn('opp_m', '{other,payout,released_cents}') = 423200);
 select pg_temp.check('golden opportunity: no buyer names in any result',
@@ -187,19 +188,40 @@ select pg_temp.check('golden scorecard: no buyer names in the money and shelf re
 select pg_temp.golden_run('plan', format('select public.batch_plan_at(%L::timestamptz)', :'g_at'));
 select pg_temp.check('golden plan: pods sell 3.045 a day, devices 1.088 (steady pace)',
   pg_temp.near(pg_temp.gn('plan', '{pace,pods}'), 3.045, 0.002) and pg_temp.near(pg_temp.gn('plan', '{pace,devices}'), 1.088, 0.002));
-select pg_temp.check('golden plan: delivery 7.0 days (spread 1.75), a batch every 12.5 days, one batch needs 84.4 pieces',
+-- G-A (RANGE.md section 4). It replaces "one batch needs 84.4 pieces" (61.93 + 22.46: the need is now a box, D2) and
+-- "order 22 + 8 = ₱5,471.50" (the order is now the range's suggestion along its path, D3).
+select pg_temp.check('golden plan: delivery 7.0 days (spread 1.75), a batch every 12.5 days; one batch needs 61.93 + 22.46 → the box 62 + 23 = 85 pieces, ₱15,195.25 (was 84.4: RANGE.md D2)',
   pg_temp.near(pg_temp.gn('plan', '{delivery,lead_days}'), 7.0, 0.006) and pg_temp.near(pg_temp.gn('plan', '{delivery,lead_sd}'), 1.75, 0.006)
-  and pg_temp.near(pg_temp.gn('plan', '{delivery,rhythm_days}'), 12.5, 0.006) and pg_temp.near(pg_temp.gn('plan', '{need,pieces}'), 84.4, 0.2));
+  and pg_temp.near(pg_temp.gn('plan', '{delivery,rhythm_days}'), 12.5, 0.006)
+  and pg_temp.g('plan') -> 'need' = '{"pods": 62, "devices": 23, "pieces": 85, "cost_cents": 1519525}'::jsonb
+  and pg_temp.near(pg_temp.gn('plan', '{range,exact,need_pods}'), 61.93, 0.006)
+  and pg_temp.near(pg_temp.gn('plan', '{range,exact,need_devices}'), 22.46, 0.006));
 select pg_temp.check('golden plan: the money caps the order at ₱5,574 (the fund on pick-up 4 times in 5)',
   pg_temp.near(pg_temp.gn('plan', '{money,cap_cents}') / 100, 5574, 5));
-select pg_temp.check('golden plan: order 22 pods + 8 devices = 30 pieces for ₱5,471.50, capped by the money',
-  pg_temp.gn('plan', '{order,pods}') = 22 and pg_temp.gn('plan', '{order,devices}') = 8 and pg_temp.gn('plan', '{order,pieces}') = 30
-  and pg_temp.gn('plan', '{order,cost_cents}') = 547150 and pg_temp.gt('plan', '{order,capped}') = 'true');
-select pg_temp.check('golden plan: by flavour Bubblegum 5; Banana, Black, Watermelon 3; Grapes, Mango, Yakult 2; Melon, Mix Berries 1; Strawberry 0; devices 8',
+select pg_temp.check('golden plan (G-A): Batch 4''s range: Minimum 30 + 8 = ₱6,809.50, Maximum = the need 62 + 23 = ₱15,195.25; short (red): [fund_below_min, next_before_arrival, devices_out]',
+  pg_temp.gn('plan', '{range,min,pods}') = 30 and pg_temp.gn('plan', '{range,min,devices}') = 8
+  and pg_temp.gn('plan', '{range,min,cost_cents}') = 680950
+  and pg_temp.gn('plan', '{range,max,pods}') = 62 and pg_temp.gn('plan', '{range,max,devices}') = 23
+  and pg_temp.gn('plan', '{range,max,cost_cents}') = 1519525
+  and pg_temp.gt('plan', '{range,status}') = 'short' and pg_temp.gt('plan', '{range,rag}') = 'red'
+  and pg_temp.g('plan') -> 'range' -> 'reasons' = '["fund_below_min", "next_before_arrival", "devices_out"]'::jsonb
+  and pg_temp.gm('plan', '{range,devices_out_since}') = '2026-11-30 08:14');
+select pg_temp.check('golden plan (G-A): owner money for the Minimum: ₱1,235 covers it 4 times in 5, ₱2,335 19 times in 20, needed 48% of the time',
+  pg_temp.near(pg_temp.gn('plan', '{range,top_up,cover_80_cents}'), 123516, 500)
+  and pg_temp.near(pg_temp.gn('plan', '{range,top_up,cover_95_cents}'), 233537, 500)
+  and pg_temp.near(pg_temp.gn('plan', '{range,top_up,p_needed}'), 0.477, 0.003));
+select pg_temp.check('golden plan (G-A): the order is the suggestion: 24 pods + 6 devices = 30 pieces for ₱5,401.50, capped by the money (was 22 + 8 = ₱5,471.50: RANGE.md D3)',
+  pg_temp.gn('plan', '{order,pods}') = 24 and pg_temp.gn('plan', '{order,devices}') = 6 and pg_temp.gn('plan', '{order,pieces}') = 30
+  and pg_temp.gn('plan', '{order,cost_cents}') = 540150 and pg_temp.gt('plan', '{order,capped}') = 'true'
+  and pg_temp.order_is_suggested(pg_temp.g('plan'))
+  and pg_temp.range_problems(pg_temp.g('plan') -> 'range', pg_temp.gn('plan', '{money,cap_cents}'), 16500, 20000, 17400, 225) = '');
+-- was "Bubblegum 5; Banana, Black, Watermelon 3; Grapes, Mango, Yakult 2; Melon, Mix Berries 1; Strawberry 0; devices 8"
+-- (22 pods): the order is now 24 pods + 6 devices
+select pg_temp.check('golden plan (G-A): by flavour Bubblegum 5; Banana, Black, Grapes, Mango, Watermelon 3; Yakult 2; Melon, Mix Berries 1; Strawberry 0; devices 6',
   not exists (
     select 1
-      from (values ('04a2b3c7', 5), ('a98e9345', 3), ('f79721dd', 3), ('e8fc0ba3', 3), ('038946f7', 2), ('c77fdb3e', 2),
-                   ('c1650427', 2), ('1c8ad5e7', 1), ('04adcf96', 1), ('bffb3bca', 0), ('da86a284', 8)) w(p8, n)
+      from (values ('04a2b3c7', 5), ('a98e9345', 3), ('f79721dd', 3), ('038946f7', 3), ('c77fdb3e', 3), ('e8fc0ba3', 3),
+                   ('c1650427', 2), ('1c8ad5e7', 1), ('04adcf96', 1), ('bffb3bca', 0), ('da86a284', 6)) w(p8, n)
      where w.n <> coalesce((select sum((i ->> 'qty')::int) from jsonb_array_elements(pg_temp.g('plan') -> 'items') i
                              where left(i ->> 'product_id', 8) = w.p8), 0))
   and (select sum((i ->> 'qty')::int) from jsonb_array_elements(pg_temp.g('plan') -> 'items') i) = 30);
@@ -249,10 +271,26 @@ select pg_temp.check('golden risk: its credit block is collection_stats_at''s',
 select pg_temp.check('golden risk: the 13 pods last 4.27 days (empty about Sat 5 Dec 01:12)',
   pg_temp.near(pg_temp.gn('risk', '{stock,days_left}'), 4.27, 0.01)
   and abs(extract(epoch from (pg_temp.gt('risk', '{stock,empty_at}'))::timestamptz - timestamptz '2026-12-05 01:12:00+08')) <= 600);
-select pg_temp.check('golden risk: the next batch is the plan''s ₱5,471.50; R6 (a payout leaves it short) costs the ₱3,721.50 the payout left uncovered',
-  pg_temp.gt('risk', '{next_batch,source}') = 'plan' and pg_temp.gn('risk', '{next_batch,cost_cents}') = 547150
-  and pg_temp.gn('risk', '{next_batch,fund_now_cents}') = 175000 and pg_temp.gn('risk', '{next_batch,short_at_order_cents}') = 372150
-  and (select (r ->> 'impact_cents')::numeric from jsonb_array_elements(pg_temp.g('risk') -> 'register') r where r ->> 'id' = 'R6') = 372150);
+-- was ₱5,471.50, short ₱3,721.50 at order and R6 ₱3,721.50: the plan's order is now 24 + 6 = ₱5,401.50 (RANGE.md D3)
+select pg_temp.check('golden risk: the next batch is the plan''s ₱5,401.50; R6 (a payout leaves it short) costs the ₱3,651.50 the payout left uncovered',
+  pg_temp.gt('risk', '{next_batch,source}') = 'plan' and pg_temp.gn('risk', '{next_batch,cost_cents}') = 540150
+  and pg_temp.gn('risk', '{next_batch,fund_now_cents}') = 175000 and pg_temp.gn('risk', '{next_batch,short_at_order_cents}') = 365150
+  and (select (r ->> 'impact_cents')::numeric from jsonb_array_elements(pg_temp.g('risk') -> 'register') r where r ->> 'id' = 'R6') = 365150);
+-- R2, the hold, B1 (paid at order) and the register read the plan's order too. Each "was" is its value at 22 + 8 =
+-- ₱5,471.50: the plan's order is now 24 + 6 = ₱5,401.50 (RANGE.md D3).
+-- R2 was 18.39% likely, ₱118.15 expected; hold was ₱2,281.46; paid at order was 6.97 days; the register was ₱2,907.14
+-- (R6 expected ₱372.15 → ₱365.15).
+select pg_temp.check('golden risk (state A, the plan''s ₱5,401.50 order): R2 18.4% likely, ₱117.74 expected; hold ₱2,211.46; paid at order the money is there after 6.92 days; the register adds up to ₱2,899.73 (R1, R3, R6, R4, R7, R5, R2)',
+  (select pg_temp.near((r ->> 'likelihood')::numeric, 0.1836, 0.003) and pg_temp.near((r ->> 'expected_cents')::numeric / 100, 117.74, 1)
+     from jsonb_array_elements(pg_temp.g('risk') -> 'register') r where r ->> 'id' = 'R2')
+  and pg_temp.near(pg_temp.gn('risk', '{payout,hold_cents}') / 100, 2211.46, 1)
+  and pg_temp.near(pg_temp.gn('risk', '{next_batch,wait_days_at_order}'), 6.92, 0.006)
+  and (select (r ->> 'expected_cents')::numeric from jsonb_array_elements(pg_temp.g('risk') -> 'register') r where r ->> 'id' = 'R6') = 36515
+  and pg_temp.near(pg_temp.gn('risk', '{total_expected_cents}') / 100, 2899.73, 5)
+  and pg_temp.gn('risk', '{total_expected_cents}')
+      = (select sum((r ->> 'expected_cents')::numeric) from jsonb_array_elements(pg_temp.g('risk') -> 'register') r)
+  and (select string_agg(r ->> 'id', ',' order by (r ->> 'rank')::int) from jsonb_array_elements(pg_temp.g('risk') -> 'register') r)
+      = 'R1,R3,R6,R4,R7,R5,R2');
 select pg_temp.check('golden risk: no buyer names', pg_temp.no_names('risk'));
 
 -- ── State B: Batch 4 recorded as advised (31 pieces, fees ₱244, ₱5,639, nothing paid), entered 30 Nov 18:46 ──
@@ -313,6 +351,29 @@ select pg_temp.check('golden state B: the plan now targets Batch 5, to order by 
   and pg_temp.gn('plan_b', '{on_the_way,0,batch_no}') = 4);
 select pg_temp.check('golden state B: the fund pays Batch 4 and Batch 5 by 12 Dec, 9 times in 10 or more',
   pg_temp.gn('plan_b', '{next,both_paid_p}') >= 0.89 and pg_temp.gt('plan_b', '{next,both_paid_by}') <= '2026-12-12');
+-- G-B (RANGE.md section 4): Batch 5, ordered on its order-by (Sat 5 Dec 14:31) while Batch 4 is still on the way.
+select pg_temp.check('golden state B (G-B): Batch 5 by Sat 5 Dec 14:31; Minimum 22 + 5 = ₱4,864.75; Maximum = the need 50 + 19 = ₱12,379.25; the order = the suggestion 27 + 8 = ₱6,307.75; between, [two_on_the_way, devices_out]; the fund pays ₱6,402 on pick-up 4 times in 5 after Batch 4''s ₱5,639',
+  abs(extract(epoch from (pg_temp.gt('plan_b', '{target,order_by}'))::timestamptz - timestamptz '2026-12-05 14:31:00+08')) <= 600
+  and pg_temp.gt('plan_b', '{range,order_at}') = pg_temp.gt('plan_b', '{target,order_by}')
+  and pg_temp.gn('plan_b', '{range,min,pods}') = 22 and pg_temp.gn('plan_b', '{range,min,devices}') = 5
+  and pg_temp.gn('plan_b', '{range,min,cost_cents}') = 486475
+  and pg_temp.gn('plan_b', '{range,max,pods}') = 50 and pg_temp.gn('plan_b', '{range,max,devices}') = 19
+  and pg_temp.gn('plan_b', '{range,max,cost_cents}') = 1237925
+  and pg_temp.g('plan_b') -> 'need' = '{"pods": 50, "devices": 19, "pieces": 69, "cost_cents": 1237925}'::jsonb
+  and pg_temp.gn('plan_b', '{order,pods}') = 27 and pg_temp.gn('plan_b', '{order,devices}') = 8
+  and pg_temp.gn('plan_b', '{order,cost_cents}') = 630775 and pg_temp.order_is_suggested(pg_temp.g('plan_b'))
+  and pg_temp.gt('plan_b', '{range,status}') = 'between' and pg_temp.gt('plan_b', '{range,rag}') = 'green'
+  and pg_temp.g('plan_b') -> 'range' -> 'reasons' = '["two_on_the_way", "devices_out"]'::jsonb
+  and pg_temp.near(pg_temp.gn('plan_b', '{money,cap_cents}') / 100, 6402, 5)
+  and pg_temp.range_problems(pg_temp.g('plan_b') -> 'range', pg_temp.gn('plan_b', '{money,cap_cents}'), 16500, 20000, 17400, 225) = '');
+-- D1: Batch 4's 8 devices come on 7 Dec 18:46 and sell at 1.088 a day: about 2.75 are left when Batch 5 arrives
+-- (12 Dec 14:31). The rule as first built took the device sales of the empty days before Batch 4 off Batch 4 (as if
+-- device buyers waited): 0 left, and 21 devices in the need instead of 19.
+select pg_temp.check('golden state B (D1, D4): device buyers don''t wait: 2.75 devices left when Batch 5 arrives (the Maximum has 19 devices, not 21); Batch 6 by Mon 14 Dec, the suggestion''s next order-by',
+  pg_temp.near(pg_temp.gn('plan_b', '{range,exact,left_devices}'), 2.75, 0.006)
+  and pg_temp.near(pg_temp.gn('plan_b', '{range,exact,need_devices}'), 18.21, 0.006)
+  and pg_temp.gt('plan_b', '{next,order_by}') = pg_temp.gt('plan_b', '{range,suggested,next_order_by}')
+  and left(pg_temp.gm('plan_b', '{next,order_by}'), 10) = '2026-12-14');
 
 select (select count(*) from results) - :g_before_reports as g_report_checks \gset
-select pg_temp.check('golden: all 40 report checks ran (got ' || :g_report_checks || ')', :g_report_checks = 40);
+select pg_temp.check('golden: all 45 report checks ran (got ' || :g_report_checks || ')', :g_report_checks = 45);
