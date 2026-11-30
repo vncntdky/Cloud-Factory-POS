@@ -1,1 +1,206 @@
--- money checks. Owner: package P1. Stub; included from pos_test.sql.
+-- money checks (M1: collections v3, the exact money odds, the fund on pick-up). Owner: package P1.
+-- Included from pos_test.sql after report_helpers.sql. Runs as postgres on the emptied test shop; each statement is its
+-- own transaction. Days are relative to today (Manila); buyers are made up.
+reset role;
+select pg_temp.clean_shop();
+
+-- A Not-paid-yet sale p_days_ago days ago (10:00), paid in full p_paid_after days later (11:00), or still owed.
+create function pg_temp.p1_credit(p_days_ago int, p_total int, p_buyer text, p_paid_after int default null)
+returns uuid language plpgsql as $$
+declare
+  v_day date := public.manila_today() - p_days_ago;
+  v_id  uuid;
+begin
+  insert into public.sales (client_ref, business_date, subtotal_cents, total_cents, payment_method, age_verified,
+                            customer_name, balance_cents, created_at)
+  values (gen_random_uuid(), v_day, p_total, p_total, 'unpaid', true, p_buyer,
+          case when p_paid_after is null then p_total else 0 end,
+          case when p_days_ago > 0 then (v_day + time '10:00') at time zone 'Asia/Manila' else now() - interval '1 second' end)
+  returning id into v_id;
+  if p_paid_after is not null then
+    insert into public.sale_payments (sale_id, amount_cents, payment_method, business_date, created_at)
+    values (v_id, p_total, 'cash', v_day + p_paid_after,
+            case when v_day + p_paid_after < public.manila_today()
+                 then (v_day + p_paid_after + time '11:00') at time zone 'Asia/Manila' else now() - interval '1 second' end);
+  end if;
+  return v_id;
+end $$;
+
+-- ───────── Pods and devices ─────────
+insert into public.categories (id, name) values ('b1000000-0000-4000-8000-000000000001', 'XBLACK Device'),
+                                                ('b1000000-0000-4000-8000-000000000002', 'Pods');
+select pg_temp.check('money: a category named like "device" holds devices; any other category, or none, holds pods',
+  public.product_kind('b1000000-0000-4000-8000-000000000001') = 'device'
+  and public.product_kind('b1000000-0000-4000-8000-000000000002') = 'pod' and public.product_kind(null) = 'pod');
+
+-- ───────── Collections v3: thresholds from sales paid in full only ─────────
+select pg_temp.p1_credit(40, 10000, 'Buyer 01', d) from unnest(array[1, 1, 2, 2, 3, 3, 4, 5, 8]) d;
+select public.collection_stats_at(now()) as m_s \gset
+select pg_temp.check('money: under 10 sales paid in full the thresholds are the starting guess 7 / 7 / 30',
+  (:'m_s'::jsonb ->> 'guess')::boolean and (:'m_s'::jsonb ->> 'paid_count')::int = 9
+  and (:'m_s'::jsonb ->> 'usual_days')::int = 7 and (:'m_s'::jsonb ->> 'late_after')::int = 7
+  and (:'m_s'::jsonb ->> 'very_late_after')::int = 30);
+select pg_temp.p1_credit(40, 10000, 'Buyer 02', 10);
+select public.collection_stats_at(now()) as m_s \gset
+select pg_temp.check('money: 10 paid in {1,1,2,2,3,3,4,5,8,10} days: usual 3, Late after 5, Very late after 12 (max(p95, p80 + 7))',
+  not (:'m_s'::jsonb ->> 'guess')::boolean and (:'m_s'::jsonb ->> 'paid_count')::int = 10
+  and (:'m_s'::jsonb ->> 'usual_days')::int = 3 and (:'m_s'::jsonb ->> 'late_after')::int = 5
+  and (:'m_s'::jsonb ->> 'very_late_after')::int = 12);
+select pg_temp.p1_credit(40, 20000, 'Buyer 03') as m_old \gset
+select public.collection_stats_at(now()) as m_s \gset
+select pg_temp.check('money: a balance still open after 40 days does not move the thresholds (v3: paid in full only)',
+  (:'m_s'::jsonb ->> 'paid_count')::int = 10 and (:'m_s'::jsonb ->> 'usual_days')::int = 3
+  and (:'m_s'::jsonb ->> 'late_after')::int = 5 and (:'m_s'::jsonb ->> 'very_late_after')::int = 12
+  and (:'m_s'::jsonb ->> 'very_late_cents')::int = 20000 and (:'m_s'::jsonb ->> 'oldest_days')::int = 40);
+delete from public.sales where id = :'m_old';
+
+-- ───────── What is owed: ages, buyers, bad debt ─────────
+-- ₱300 aged 5 (Usual: Late after 5 is inclusive below), ₱100 aged 12 (Late), ₱100 aged 13 (Very late), three buyers.
+select pg_temp.p1_credit(5, 30000, 'Zed Buyer');
+select pg_temp.p1_credit(12, 10000, 'Buyer 04');
+select pg_temp.p1_credit(13, 10000, 'Buyer 05');
+select public.collection_stats_at(now()) as m_s \gset
+select pg_temp.check('money: owed by age: ₱300 Usual (age 5 = Late after), ₱100 Late (age 12 = Very late after), ₱100 Very late',
+  (:'m_s'::jsonb ->> 'usual_cents')::int = 30000 and (:'m_s'::jsonb ->> 'late_cents')::int = 10000
+  and (:'m_s'::jsonb ->> 'very_late_cents')::int = 10000 and (:'m_s'::jsonb ->> 'late_sales')::int = 1
+  and (:'m_s'::jsonb ->> 'very_late_sales')::int = 1 and (:'m_s'::jsonb ->> 'oldest_days')::int = 13);
+select pg_temp.check('money: the age groups add up to what is owed, on 3 sales by 3 buyers',
+  (:'m_s'::jsonb ->> 'usual_cents')::int + (:'m_s'::jsonb ->> 'late_cents')::int + (:'m_s'::jsonb ->> 'very_late_cents')::int
+    = (:'m_s'::jsonb ->> 'owed_cents')::int
+  and (:'m_s'::jsonb ->> 'owed_cents')::int = 50000 and (:'m_s'::jsonb ->> 'owed_sales')::int = 3
+  and (:'m_s'::jsonb ->> 'owed_buyers')::int = 3);
+select pg_temp.check('money: largest buyer 60%, top 3 100%, about 2.27 equal buyers (1 / (0.36 + 0.04 + 0.04))',
+  (:'m_s'::jsonb ->> 'top_buyer_share')::numeric = 0.6 and (:'m_s'::jsonb ->> 'top3_share')::numeric = 1
+  and (:'m_s'::jsonb ->> 'buyers_equivalent')::numeric = 2.27);
+select pg_temp.check('money: Jeffreys PD 0.5/11, 0.5/3 (2 paid sales took 6 days or more), 0.5/1; expected bad debt ₱80.30',
+  (:'m_s'::jsonb -> 'pd' ->> 'usual')::numeric = 0.0455 and (:'m_s'::jsonb -> 'pd' ->> 'late')::numeric = 0.1667
+  and (:'m_s'::jsonb -> 'pd' ->> 'very_late')::numeric = 0.5
+  and (:'m_s'::jsonb ->> 'expected_bad_debt_cents')::int = round(30000 * 0.5 / 11 + 10000 * 0.5 / 3 + 10000 * 0.5));
+select pg_temp.check('money: owed in days of sales = owed ÷ (last 30 days'' net sales ÷ 30) = 30 days; all of it on credit',
+  (:'m_s'::jsonb ->> 'days_of_sales')::numeric = 30 and (:'m_s'::jsonb ->> 'credit_share_30d')::numeric = 1
+  and (:'m_s'::jsonb ->> 'credit_share_7d')::numeric = 1 and (:'m_s'::jsonb ->> 'credit_share_to_date')::numeric = 1);
+select pg_temp.check('money: statuses: Very late red, 30 days of sales red, credit share amber, one buyer 60% red, bad debt 16% red',
+  :'m_s'::jsonb -> 'status' = '{"buckets": "red", "days_of_sales": "red", "credit_share": "amber", "concentration": "red", "bad_debt": "red"}'::jsonb);
+select pg_temp.check('money: collection_stats_at returns exactly the credit object of the Risk report (lib/risk.ts)',
+  (select string_agg(k, ',' order by k) from jsonb_object_keys(:'m_s'::jsonb) k)
+    = 'buyers_equivalent,credit_share_30d,credit_share_7d,credit_share_to_date,days_of_sales,expected_bad_debt_cents,guess,'
+      'late_after,late_cents,late_sales,oldest_days,owed_buyers,owed_cents,owed_sales,paid_count,pd,status,top3_share,'
+      'top_buyer_share,usual_cents,usual_days,very_late_after,very_late_cents,very_late_sales'
+  and (select string_agg(k, ',' order by k) from jsonb_object_keys(:'m_s'::jsonb -> 'pd') k) = 'late,usual,very_late'
+  and (select string_agg(k, ',' order by k) from jsonb_object_keys(:'m_s'::jsonb -> 'status') k)
+    = 'bad_debt,buckets,concentration,credit_share,days_of_sales');
+select pg_temp.check('money: what is owed names no buyer',
+  position('Zed' in :'m_s') = 0 and position('customer_name' in :'m_s') = 0 and position('buyer 0' in lower(:'m_s')) = 0);
+begin;
+select pg_temp.p1_credit(1, 10000, '  zed   BUYER ') as m_x \gset
+select (public.collection_stats_at(now()) ->> 'owed_buyers')::int = 3
+       and (public.collection_stats_at(now()) ->> 'top_buyer_share')::numeric = round(40000 / 60000.0, 4) as m_ok \gset
+rollback;
+select pg_temp.check('money: a buyer typed with other spaces and capitals is the same buyer', :'m_ok'::boolean);
+
+-- ───────── The exact odds of what buyers pay ─────────
+delete from public.sales where balance_cents > 0;
+select pg_temp.p1_credit(0, 10000, 'Buyer 06');
+select pg_temp.p1_credit(2, 20000, 'Buyer 07');
+select pg_temp.check('money: by the end of day 2, ₱100 aged 0 (p 4/10) and ₱200 aged 2 (p 5/8): 0 22.5%, ₱100 15%, ₱200 37.5%, ₱300 25%',
+  (select count(*) = 4 and bool_and(abs(o.p - e.p) < 1e-9)
+     from public.collection_odds_at(now(), 2) o
+     join (values (0, 0.225), (10000, 0.15), (20000, 0.375), (30000, 0.25)) e(cents, p) on e.cents = o.cents));
+select pg_temp.check('money: the chances add up to 1 on every day from 0 to 20',
+  (select bool_and(abs(t.s - 1) < 1e-9) from (select d, sum(o.p) as s from generate_series(0, 20) d
+                                               cross join lateral public.collection_odds_at(now(), d) o group by d) t));
+select pg_temp.check('money: the chance of collecting at least ₱100, ₱200 or ₱300 never falls as the days go by',
+  (select bool_and(t.p >= t.prev - 1e-12) from (
+     select x.cents, d, sum(o.p) filter (where o.cents >= x.cents) as p,
+            lag(sum(o.p) filter (where o.cents >= x.cents), 1, 0::float8) over (partition by x.cents order by d) as prev
+       from generate_series(0, 20) d cross join lateral public.collection_odds_at(now(), d) o
+       cross join (values (10000), (20000), (30000)) x(cents)
+      group by x.cents, d) t));
+select pg_temp.check('money: collections twice as slow: ₱200 aged 2 is no longer sure by day 10 (each day ⌈d × 2⌉)',
+  (select sum(o.p) filter (where o.cents >= 20000) from public.collection_odds_at(now(), 10, 2) o) < 1
+  and abs((select sum(o.p) filter (where o.cents >= 20000) from public.collection_odds_at(now(), 10) o) - 1) < 1e-9);
+
+-- ───────── The fund on pick-up ─────────
+-- Fixed delivery that picks up on day 3 (sees buyers' money through day 2), no shelf, no expenses: the hand distribution
+-- shifted by the fund (₱1,000 collected so far).
+select 3.5 - extract(epoch from now() - (public.manila_today()::timestamp at time zone 'Asia/Manila')) / 86400 as m_lead \gset
+select public.fund_on_pickup_at(now(), jsonb_build_object('cost_cents', 115000, 'lead_lo', :m_lead, 'lead', :m_lead,
+                                                          'lead_hi', :m_lead)) as m_f \gset
+select pg_temp.check('money: the fund now is Finance''s cash (₱1,000), and the pick-up is on day 3',
+  (public.finance_now() ->> 'cash')::numeric = 100000
+  and (:'m_f'::jsonb ->> 'pickup_from')::date = public.manila_today() + 3
+  and (:'m_f'::jsonb ->> 'pickup_to')::date = public.manila_today() + 3);
+select pg_temp.check('money: on pick-up: mean ₱1,165, P5 ₱1,000, P20 ₱1,000, P50 ₱1,200 (fund + the hand distribution)',
+  (:'m_f'::jsonb ->> 'mean_cents')::int = 116500 and (:'m_f'::jsonb ->> 'p5_cents')::int = 100000
+  and (:'m_f'::jsonb ->> 'p20_cents')::int = 100000 and (:'m_f'::jsonb ->> 'p50_cents')::int = 120000
+  and (:'m_f'::jsonb ->> 'p5_cents')::int <= (:'m_f'::jsonb ->> 'p20_cents')::int
+  and (:'m_f'::jsonb ->> 'p20_cents')::int <= (:'m_f'::jsonb ->> 'p50_cents')::int);
+select pg_temp.check('money: short of ₱1,150 in 37.5% of cases, by ₱41.25 on average',
+  (:'m_f'::jsonb ->> 'p_short')::numeric = 0.375 and (:'m_f'::jsonb ->> 'e_short_cents')::int = 4125);
+select pg_temp.check('money: no wait when the fund already covers the cost',
+  (public.fund_on_pickup_at(now(), '{"cost_cents": 50000, "lead_lo": 5, "lead": 7, "lead_hi": 10}') ->> 'wait_days')::numeric = 0
+  and (public.fund_on_pickup_at(now(), '{"cost_cents": 50000, "lead": 0}') ->> 'wait_days')::numeric = 0);
+select pg_temp.check('money: paid at order with ₱300 more to find: short now, and the money is there only after more than 2 days',
+  (public.fund_on_pickup_at(now(), '{"cost_cents": 130000, "lead": 0}') ->> 'wait_days')::numeric > 2
+  and (public.fund_on_pickup_at(now(), '{"cost_cents": 130000, "lead": 0}') ->> 'p_short')::numeric = 1);
+select pg_temp.check('money: a delivery triangle picks up on whole days inside it, weights adding up (mean between the fixed ends)',
+  (select (t ->> 'pickup_from')::date >= public.manila_today() + 5 and (t ->> 'pickup_to')::date <= public.manila_today() + 11
+          and (t ->> 'mean_cents')::int between 100000 and 130000
+     from (select public.fund_on_pickup_at(now(), '{"lead_lo": 5, "lead": 7, "lead_hi": 10}') as t) x));
+-- The shelf's own sales: 10 pieces at ₱300 a day for a 7-day delivery; every sale so far was on credit and the days to
+-- collect are 1-10, so pieces sold in the first days add their price × the share paid by pick-up.
+select pg_temp.check('money: the shelf''s sales add to the fund on pick-up; without new sales they don''t',
+  (public.fund_on_pickup_at(now(), '{"lead": 7, "lines": [{"pieces": 10, "pace": 1, "price_cents": 30000}]}') ->> 'mean_cents')::int
+    > (public.fund_on_pickup_at(now(), '{"lead": 7}') ->> 'mean_cents')::int
+  and (public.fund_on_pickup_at(now(), '{"lead": 7, "with_new_sales": false, "lines": [{"pieces": 10, "pace": 1, "price_cents": 30000}]}') ->> 'mean_cents')::int
+    = (public.fund_on_pickup_at(now(), '{"lead": 7}') ->> 'mean_cents')::int);
+select pg_temp.expect_error('money: delivery days must be in order',
+  $$select public.fund_on_pickup_at(now(), '{"lead_lo": 8, "lead": 7, "lead_hi": 10}')$$, 'lead_lo ≤ lead ≤ lead_hi');
+
+-- A balance past Very late alone never counts; nothing owed: ₱0 for sure.
+delete from public.sales where balance_cents > 0;
+select pg_temp.p1_credit(13, 10000, 'Buyer 08');
+select pg_temp.check('money: a balance past Very late (13 days > 12) is left out: ₱0 for sure',
+  (select count(*) = 1 and bool_and(o.cents = 0 and abs(o.p - 1) < 1e-12) from public.collection_odds_at(now(), 30) o));
+delete from public.sales where balance_cents > 0;
+select pg_temp.check('money: nothing owed: ₱0 for sure',
+  (select count(*) = 1 and bool_and(o.cents = 0 and o.p = 1) from public.collection_odds_at(now(), 5) o));
+
+-- ───────── The fund now = cash − tax still owed − what arrived batches still owe ─────────
+update public.settings set tax_rate_bp = 300;
+insert into public.products (id, category_id, name, price_cents) values ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000002', 'Test Pod', 30000);
+insert into public.stock_batches (id, batch_no, received_on, shipping_cents, created_at)
+values ('b3000000-0000-4000-8000-000000000001', 1, public.manila_today() - 1, 2000, now() - interval '1 day');
+insert into public.stock_movements (product_id, kind, delta, on_hand_after, unit_cost_cents, batch_id, created_at)
+values ('b2000000-0000-4000-8000-000000000001', 'restock', 4, 4, 12000, 'b3000000-0000-4000-8000-000000000001', now() - interval '1 day');
+insert into public.batch_payments (batch_id, amount_cents, paid_on, source) values ('b3000000-0000-4000-8000-000000000001', 20000, public.manila_today() - 1, 'company');
+select public.finance_now() as m_now \gset
+select pg_temp.check('money: the fund now = Finance''s cash − tax still owed − owed to suppliers (₱300 owed on an arrived batch, 3% tax)',
+  (public.fund_on_pickup_at(now(), '{"lead": 0, "with_new_sales": false}') ->> 'mean_cents')::numeric
+    = round((:'m_now'::jsonb ->> 'cash')::numeric - (:'m_now'::jsonb ->> 'tax_reserve')::numeric
+            - (:'m_now'::jsonb ->> 'supplier_reserve')::numeric)
+  and (:'m_now'::jsonb ->> 'supplier_reserve')::numeric = 30000 and (:'m_now'::jsonb ->> 'tax_reserve')::numeric > 0);
+insert into public.stock_batches (id, batch_no, ordered_on, received_on, created_at)
+values ('b3000000-0000-4000-8000-000000000002', 2, public.manila_today() - 1, null, now() - interval '1 day');
+insert into public.batch_order_lines (batch_id, product_id, qty, unit_cost_cents) values ('b3000000-0000-4000-8000-000000000002', 'b2000000-0000-4000-8000-000000000001', 3, 12000);
+select pg_temp.check('money: what a batch on the way still owes is not taken off the fund now (it is the cost tested, or paid first)',
+  (public.fund_on_pickup_at(now(), '{"lead": 0, "with_new_sales": false}') ->> 'mean_cents')::numeric
+    = round((:'m_now'::jsonb ->> 'cash')::numeric - (:'m_now'::jsonb ->> 'tax_reserve')::numeric
+            - (:'m_now'::jsonb ->> 'supplier_reserve')::numeric)
+  and (public.finance_now() ->> 'supplier_reserve')::numeric = 30000 + 36000);
+select pg_temp.check('money: due_first_cents comes off the fund on pick-up',
+  (public.fund_on_pickup_at(now(), '{"lead": 0, "with_new_sales": false, "due_first_cents": 36000}') ->> 'mean_cents')::numeric
+    = (public.fund_on_pickup_at(now(), '{"lead": 0, "with_new_sales": false}') ->> 'mean_cents')::numeric - 36000);
+update public.settings set tax_rate_bp = 0;
+
+-- ───────── Internal only ─────────
+select pg_temp.check('money: the money functions are internal (no execute for anon or authenticated)',
+  not exists (select 1
+                from (values ('public.product_kind(uuid)'), ('public.credit_sales_at(timestamptz)'),
+                             ('public.collection_basis_at(timestamptz)'), ('public.collection_stats_at(timestamptz)'),
+                             ('public.collection_chances(int[], int[], int, int)'), ('public.collection_mix(int[], float8[])'),
+                             ('public.collection_odds_at(timestamptz, int, numeric)'), ('public.money_basis_at(timestamptz, numeric)'),
+                             ('public.fund_shelf_cash(int[], float8[], float8[], float8, int, float8, float8, float8[], boolean)'),
+                             ('public.fund_odds(jsonb, jsonb)'), ('public.fund_on_pickup_at(timestamptz, jsonb)')) f(sig)
+               cross join (values ('anon'), ('authenticated')) r(role)
+               where has_function_privilege(r.role, f.sig, 'execute')));
