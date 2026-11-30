@@ -29,7 +29,8 @@ begin
   c1 := public.finance_derive(public.finance_totals(w.e));
   v0 := public.finance_derive(public.finance_totals(w.pf - 1));
   nw := case when w.e = w.today then c1 else public.finance_derive(public.finance_totals(w.today)) end;
-  v_kept := (public.funds_summary() ->> 'kept_cents')::numeric;
+  -- the inventory reserve as of p_at (funds_summary's rule by entry time; = finance_now()'s at p_at = now())
+  v_kept := public.inventory_reserve_at(p_at);
   return (
   with
   x as (
@@ -181,7 +182,10 @@ begin
             where s.status = 'completed' and s.business_date between w.f and w.e group by i.product_id),
   r as (select pr.id, concat_ws(' ', nullif(btrim(pr.brand), ''), pr.name, nullif(btrim(pr.variant), '')) as product,
                coalesce(c.name, 'Other') as line, coalesce(so.pcs, 0) as pcs, coalesce(so.net, 0) as net,
-               coalesce(sh.shelf_days, 0) as shelf_days, pr.on_hand
+               coalesce(sh.shelf_days, 0) as shelf_days,
+               -- on the shelf as of p_at (its movements entered by then; = products.on_hand now)
+               coalesce((select sum(m.delta) from public.stock_movements m
+                          where m.product_id = pr.id and m.created_at <= p_at), 0)::int as on_hand
           from public.products pr left join shelf sh on sh.product_id = pr.id left join sold so on so.product_id = pr.id
           left join public.categories c on c.id = pr.category_id
          where pr.active and (coalesce(sh.shelf_days, 0) > 0.04 or coalesce(so.pcs, 0) > 0)),

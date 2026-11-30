@@ -1,28 +1,23 @@
 -- Golden shop: Cloud Factory's records as they stood on Mon 30 Nov 2026 18:45 (Manila), checked against the strategy
 -- consultant's numbers (analysis/risk-and-opportunity.md, its oracle risk-and-opportunity.py and _metrics.json).
--- Owner: package P4. Included last from pos_test.sql (it empties the test shop, so nothing runs after it).
+-- Owner: package P4 (now the DB integration). Included last from pos_test.sql (it empties the test shop, so nothing runs
+-- after it).
 --
 -- Fixture: fixtures/shop_20261130.sql, written by fixtures/make_shop_20261130.py from the consultant's anonymised
 -- record blocks (buyers are the made-up "Buyer 01".."Buyer 40"). Rebuild it with
 --   python3 supabase/tests/fixtures/make_shop_20261130.py
 --
--- Part 1 always runs: Finance on 30 Nov, the balance identity and the shelf, with the migrations as they are.
+-- Part 1: Finance on 30 Nov, the balance identity and the shelf.
 -- Part 2 reads the shop at p_at = 30 Nov 18:45 through the report functions (M1 collection_stats_at / fund_on_pickup_at,
 -- M2 batch_plan_at, M3 opportunity_at, M4 risk_at), then records Batch 4 as advised (state B) and reads it at 18:47.
--- GUARD: each block of part 2 runs only when its function exists in this build (psql \if on to_regprocedure). Until
--- M1-M4 are merged a block is skipped and says so on the output ("golden: SKIPPED ..."); once they are, every block
--- runs by itself, nothing to switch on. A report function that raises an error records a FAIL row instead of stopping
--- the suite (pg_temp.golden_run). Counts: part 1 has 11 checks; part 2 has 35 once M1-M4 are merged (10 opportunity,
--- 7 plan, 2 fund, 5 credit, 4 risk, then state B: 1 Batch 4, 4 risk, 2 plan); the last output line says how many ran.
+-- Every check runs in every build (no guards): a report function that is missing or raises an error records a FAIL row
+-- instead of stopping the suite (pg_temp.golden_run), and the last check counts that all 40 report checks ran.
 -- The figures are the consultant's at 30 Nov 18:45 (state A: Batch 4 not recorded) and after recording it (state B).
--- A rule change in M1-M4 that moves them (for example a minimum or maximum per batch) must update these figures too.
+-- Where the app's figure differs by design (whole pick-up days, the rule's Very late balances left out) the check says
+-- why and the oracle figure it uses. A rule change in M1-M4 that moves them (for example a minimum or maximum per batch)
+-- must update these figures too.
 reset role;
 select pg_temp.clean_shop();
--- risk_reviews (M4) is not emptied by clean_shop: an earlier test's review would change R3, R5 and R6 here
-select to_regclass('public.risk_reviews') is not null as g_has_reviews \gset
-\if :g_has_reviews
-truncate public.risk_reviews;
-\endif
 \ir fixtures/shop_20261130.sql
 
 -- ───────── Part 1: Finance, the balance identity, the shelf ─────────
@@ -76,7 +71,7 @@ select pg_temp.check('golden 30 Nov: 34 credit sales paid in full, 17 still open
   and (select count(*) from public.sales where status = 'completed' and balance_cents > 0) = 17
   and (select count(*) from public.sales where status = 'voided') = 1);
 
--- ───────── Part 2: the reports at 30 Nov 18:45 (each block only when its function is in this build) ─────────
+-- ───────── Part 2: the reports at 30 Nov 18:45 ─────────
 create temporary table golden_out (k text primary key, r jsonb);
 -- Run one report call; an error records a FAIL row (and an empty result) instead of stopping the whole suite.
 create function pg_temp.golden_run(p_k text, p_sql text) returns void language plpgsql as $$
@@ -103,15 +98,9 @@ create function pg_temp.no_names(p_k text) returns boolean language sql stable a
      and position('customer_name' in pg_temp.g(p_k)::text) = 0 $$;
 \set g_at '2026-11-30 18:45:00+08'
 
-select to_regprocedure('public.opportunity_at(timestamptz, text, integer)') is not null as g_has_opp,
-       to_regprocedure('public.batch_plan_at(timestamptz)') is not null as g_has_plan,
-       to_regprocedure('public.fund_on_pickup_at(timestamptz, jsonb)') is not null as g_has_fund,
-       to_regprocedure('public.collection_stats_at(timestamptz)') is not null as g_has_credit,
-       to_regprocedure('public.risk_at(timestamptz)') is not null as g_has_risk \gset
 select (select count(*) from results) as g_before_reports \gset
 
 -- ── Opportunity cost (M3): the consultant's Quarter, Month, and two weeks ──
-\if :g_has_opp
 select pg_temp.golden_run('opp_q', format('select public.opportunity_at(%L::timestamptz, %L, %s)', :'g_at', 'quarter', 0));
 select pg_temp.golden_run('opp_m', format('select public.opportunity_at(%L::timestamptz, %L, %s)', :'g_at', 'month', 0));
 select pg_temp.golden_run('opp_w1', format('select public.opportunity_at(%L::timestamptz, %L, %s)', :'g_at', 'week', 1));
@@ -173,12 +162,28 @@ select pg_temp.check('golden opportunity: the 25 Nov payout leaves ₱3,721.50 o
   and pg_temp.gn('opp_m', '{other,payout,released_cents}') = 423200);
 select pg_temp.check('golden opportunity: no buyer names in any result',
   pg_temp.no_names('opp_q') and pg_temp.no_names('opp_m') and pg_temp.no_names('opp_w1') and pg_temp.no_names('opp_w4'));
-\else
-\echo 'golden: SKIPPED the opportunity_at checks (10): M3 is not in this build yet'
-\endif
+
+-- ── Scorecard (M5, and the shelf block of M3): the approved preview's Quarter and November ──
+select pg_temp.golden_run('period_m', format('select public.period_report_at(%L::timestamptz, %L, %s)', :'g_at', 'month', 0));
+select pg_temp.golden_run('shelf_m', format('select public.shelf_report_at(%L::timestamptz, %L, %s)', :'g_at', 'month', 0));
+select pg_temp.golden_run('shelf_q', format('select public.shelf_report_at(%L::timestamptz, %L, %s)', :'g_at', 'quarter', 0));
+select public.finance_derive(public.finance_totals('2026-11-30')) as g_f1, public.finance_derive(public.finance_totals('2026-10-31')) as g_f0 \gset
+select pg_temp.check('golden scorecard, November: net sales, cost of goods and net profit are Finance''s for 1-30 Nov; cash ends at ₱1,750; 30 days on the shelf chart',
+  pg_temp.gn('period_m', '{cur,net_cents}') = (:'g_f1'::jsonb ->> 'net')::numeric - (:'g_f0'::jsonb ->> 'net')::numeric
+  and pg_temp.gn('period_m', '{cur,cogs_cents}') = (:'g_f1'::jsonb ->> 'cogs')::numeric - (:'g_f0'::jsonb ->> 'cogs')::numeric
+  and pg_temp.gn('period_m', '{cur,net_profit_cents}') = (:'g_f1'::jsonb ->> 'net_profit')::numeric - (:'g_f0'::jsonb ->> 'net_profit')::numeric
+  and pg_temp.gn('period_m', '{cash,end_cents}') = 175000 and pg_temp.gn('period_m', '{now,reserve_cents}') = 800000
+  and jsonb_array_length(pg_temp.g('shelf_m') -> 'daily') = 30
+  and (select sum((d ->> 'pcs')::int) from jsonb_array_elements(pg_temp.g('shelf_m') -> 'daily') d) = pg_temp.gn('period_m', '{cur,pcs}'));
+select pg_temp.check('golden scorecard, Quarter (the approved preview): in stock 46%; empty / thin / full 5.4 / 7.1 / 12.3 days; 3.0 pieces a day with stock, 5.2 with the shelf full',
+  pg_temp.gn('opp_q', '{shelf,shelf_pct}') = 46
+  and pg_temp.near(pg_temp.gn('opp_q', '{shelf,empty_days}'), 5.4, 0.05) and pg_temp.near(pg_temp.gn('opp_q', '{shelf,thin_days}'), 7.1, 0.05)
+  and pg_temp.near(pg_temp.gn('opp_q', '{shelf,full_days}'), 12.3, 0.05)
+  and pg_temp.near(pg_temp.gn('opp_q', '{shelf,pace_open}'), 3.0, 0.05) and pg_temp.near(pg_temp.gn('opp_q', '{shelf,pace_full}'), 5.2, 0.05));
+select pg_temp.check('golden scorecard: no buyer names in the money and shelf reports',
+  pg_temp.no_names('period_m') and pg_temp.no_names('shelf_m') and pg_temp.no_names('shelf_q'));
 
 -- ── Per-batch plan (M2): state A, nothing on the way ──
-\if :g_has_plan
 select pg_temp.golden_run('plan', format('select public.batch_plan_at(%L::timestamptz)', :'g_at'));
 select pg_temp.check('golden plan: pods sell 3.045 a day, devices 1.088 (steady pace)',
   pg_temp.near(pg_temp.gn('plan', '{pace,pods}'), 3.045, 0.002) and pg_temp.near(pg_temp.gn('plan', '{pace,devices}'), 1.088, 0.002));
@@ -206,12 +211,8 @@ select pg_temp.check('golden plan: target Batch 4, order by Sat 28 Nov 01:12 (pa
   and pg_temp.gn('plan', '{rule,switch,measured_deliveries}') = 1 and pg_temp.gn('plan', '{rule,switch,order_gaps}') = 0
   and pg_temp.gt('plan', '{rule,kind}') = 'per_batch');
 select pg_temp.check('golden plan: no buyer names', pg_temp.no_names('plan'));
-\else
-\echo 'golden: SKIPPED the batch_plan_at checks (7): M2 is not in this build yet'
-\endif
 
 -- ── The fund on pick-up (M1) for Batch 4 as advised (₱5,639), the shelf's 13 pods at 3.0453 a day ──
-\if :g_has_fund
 select pg_temp.golden_run('fund', format('select public.fund_on_pickup_at(%L::timestamptz, %L::jsonb)', :'g_at',
   '{"cost_cents": 563900, "lead_lo": 5, "lead": 7, "lead_hi": 10, "lines": [{"pieces": 13, "pace": 3.0453, "price_cents": 34000}, {"pieces": 0, "pace": 1.0875, "price_cents": 35000}]}'));
 select pg_temp.golden_run('fund_d5', format('select public.fund_on_pickup_at(%L::timestamptz, %L::jsonb)', :'g_at',
@@ -224,12 +225,8 @@ select pg_temp.check('golden fund on pick-up of ₱5,639 (whole days): short 23.
   and pg_temp.gn('fund', '{p5_cents}') <= pg_temp.gn('fund', '{p20_cents}') and pg_temp.gn('fund', '{p20_cents}') <= pg_temp.gn('fund', '{p50_cents}'));
 select pg_temp.check('golden fund on pick-up: a fixed 5-day delivery is short 90.5% of the time; buyers paying 1.5 times slower, 92.0%',
   pg_temp.near(pg_temp.gn('fund_d5', '{p_short}'), 0.905, 0.01) and pg_temp.near(pg_temp.gn('fund_slow', '{p_short}'), 0.920, 0.01));
-\else
-\echo 'golden: SKIPPED the fund_on_pickup_at checks (2): M1 is not in this build yet'
-\endif
 
 -- ── Credit (M1's collection_stats_at = the credit block of risk_report) ──
-\if :g_has_credit
 select pg_temp.golden_run('credit', format('select public.collection_stats_at(%L::timestamptz)', :'g_at'));
 select pg_temp.check('golden credit: 34 paid-in-full credit sales: usual 9 days, Late after 11, Very late after 18',
   pg_temp.gn('credit', '{paid_count}') = 34 and pg_temp.gt('credit', '{guess}') = 'false' and pg_temp.gn('credit', '{usual_days}') = 9
@@ -244,12 +241,8 @@ select pg_temp.check('golden credit: 13.9 days of sales owed; credit share 93.1%
 select pg_temp.check('golden credit: expected bad debt ₱222 (Jeffreys: 1.4% Usual, 25% Very late)',
   pg_temp.near(pg_temp.gn('credit', '{expected_bad_debt_cents}') / 100, 222.29, 0.5));
 select pg_temp.check('golden credit: no buyer names', pg_temp.no_names('credit'));
-\else
-\echo 'golden: SKIPPED the collection_stats_at checks (5): M1 is not in this build yet'
-\endif
 
 -- ── Risk (M4) in state A ──
-\if :g_has_risk
 select pg_temp.golden_run('risk', format('select public.risk_at(%L::timestamptz)', :'g_at'));
 select pg_temp.check('golden risk: its credit block is collection_stats_at''s',
   pg_temp.g('risk') -> 'credit' = pg_temp.g('credit'));
@@ -261,19 +254,8 @@ select pg_temp.check('golden risk: the next batch is the plan''s ₱5,471.50; R6
   and pg_temp.gn('risk', '{next_batch,fund_now_cents}') = 175000 and pg_temp.gn('risk', '{next_batch,short_at_order_cents}') = 372150
   and (select (r ->> 'impact_cents')::numeric from jsonb_array_elements(pg_temp.g('risk') -> 'register') r where r ->> 'id' = 'R6') = 372150);
 select pg_temp.check('golden risk: no buyer names', pg_temp.no_names('risk'));
-\else
-\echo 'golden: SKIPPED the risk_at checks in state A (4): M4 is not in this build yet'
-\endif
 
 -- ── State B: Batch 4 recorded as advised (31 pieces, fees ₱244, ₱5,639, nothing paid), entered 30 Nov 18:46 ──
-\if :g_has_risk
-\set g_state_b true
-\elif :g_has_plan
-\set g_state_b true
-\else
-\set g_state_b false
-\endif
-\if :g_state_b
 select jsonb_build_object('shipping_cents', 24400, 'items', jsonb_agg(jsonb_build_object('product_id', p.id, 'qty', w.qty,
          'unit_cost_cents', w.uc) order by w.n)) as g_b4_order
   from (values (1, '04a2b3c7', 5, 16500), (2, 'a98e9345', 3, 16500), (3, 'f79721dd', 3, 16500), (4, 'c77fdb3e', 3, 16500),
@@ -289,11 +271,7 @@ select pg_temp.check('golden state B: Batch 4 is on the way: 31 pieces, ₱5,639
   (select batch_no = 4 and received_on is null and pieces = 31 and cost_cents = 563900 and paid_cents = 0
      from public.batch_money(:'g_b4')));
 \set g_at2 '2026-11-30 18:47:00+08'
-\else
-\echo 'golden: SKIPPED recording Batch 4 (state B, 1 check): neither M2 nor M4 is in this build yet'
-\endif
 
-\if :g_has_risk
 select pg_temp.golden_run('risk_b', format('select public.risk_at(%L::timestamptz)', :'g_at2'));
 select pg_temp.check('golden state B: the next batch is Batch 4 on the way: ₱3,889 short at order, short on pick-up 23.6% of the time',
   pg_temp.gt('risk_b', '{next_batch,source}') = 'on_the_way' and pg_temp.gn('risk_b', '{next_batch,batch_no}') = 4
@@ -302,16 +280,32 @@ select pg_temp.check('golden state B: the next batch is Batch 4 on the way: ₱3
 select pg_temp.check('golden state B: R1, the shelf empty before Batch 4 arrives: 100% x ₱1,305',
   (select pg_temp.near((r ->> 'likelihood')::numeric, 1, 0.001) and pg_temp.near((r ->> 'impact_cents')::numeric / 100, 1305, 5)
      from jsonb_array_elements(pg_temp.g('risk_b') -> 'register') r where r ->> 'id' = 'R1'));
-select pg_temp.check('golden state B: the register adds up to about ₱2,992 a batch',
-  pg_temp.near(pg_temp.gn('risk_b', '{total_expected_cents}') / 100, 2992, 40)
+-- R2 and B4 (waiting for the money on pick-up): the app weighs every whole pick-up day of the 5-7-10 delivery (design §9:
+-- the page shows the app's whole-day figure). The oracle's own functions on those days (fund_on_pickup with LS_APP,
+-- summing P(pick-up day <= d) x P(fund on day d < cost)) give 23.6% short and 0.3149 day of waiting: ₱150.4 at ₱477.64
+-- an empty day. The consultant's ₱186 (0.3889 day) used a delivery of exactly 7 days for the wait and 23.8% from the
+-- continuous triangle. The pesos use the unrounded days (0.31 x ₱477.64 would be ₱148.1).
+select pg_temp.check('golden state B: R2, the fund short on Batch 4''s pick-up: 23.6% likely, 0.31 day of waiting (whole pick-up days), about ₱150',
+  (select pg_temp.near((r ->> 'likelihood')::numeric, 0.2362, 0.003) and pg_temp.near((r ->> 'expected_cents')::numeric / 100, 150.4, 1)
+     from jsonb_array_elements(pg_temp.g('risk_b') -> 'register') r where r ->> 'id' = 'R2')
+  and pg_temp.near(pg_temp.gn('risk_b', '{next_batch,pickup,wait_days}'), 0.31, 0.006)
+  and pg_temp.near(pg_temp.gn('risk_b', '{next_batch,pickup,wait_cost_cents}') / 100, 150.4, 1));
+-- B1 (paid at order): the rule leaves the Very late ₱340 out of the money that can come in (credit v3), so the money
+-- is there after 6.97 days on average (the oracle's collections with max_age = Very late after: 6.9728). The
+-- consultant's "about 6.7 days" (6.6930) counted that balance.
+select pg_temp.check('golden state B: paid at order, ₱3,889 short: the money is there after 6.97 days on average (Very late left out), about ₱3,330 of profit',
+  pg_temp.near(pg_temp.gn('risk_b', '{next_batch,wait_days_at_order}'), 6.97, 0.006)
+  and pg_temp.near(pg_temp.gn('risk_b', '{next_batch,wait_cost_at_order_cents}') / 100, 3330.5, 1));
+-- The register: the consultant's ₱2,991.39 with R2 on whole pick-up days (₱185.73 -> ₱150.4) is ₱2,956; the rest
+-- (R1 ₱1,304.5, R3 ₱436.2, R6 ₱388.9, R4 ₱286.6, R7 ₱222.3, R5 ₱167.2) moves by under ₱1 between 18:45 and 18:47.
+select pg_temp.check('golden state B: the register adds up to about ₱2,956 a batch (the consultant''s ₱2,992 with R2 on whole pick-up days)',
+  pg_temp.near(pg_temp.gn('risk_b', '{total_expected_cents}') / 100, 2956, 5)
   and pg_temp.gn('risk_b', '{total_expected_cents}')
-      = (select sum((r ->> 'expected_cents')::numeric) from jsonb_array_elements(pg_temp.g('risk_b') -> 'register') r));
+      = (select sum((r ->> 'expected_cents')::numeric) from jsonb_array_elements(pg_temp.g('risk_b') -> 'register') r)
+  and (select string_agg(r ->> 'id', ',' order by (r ->> 'rank')::int) from jsonb_array_elements(pg_temp.g('risk_b') -> 'register') r)
+      = 'R1,R3,R6,R4,R7,R5,R2');
 select pg_temp.check('golden state B: no buyer names', pg_temp.no_names('risk_b'));
-\else
-\echo 'golden: SKIPPED the risk_at checks in state B (4): M4 is not in this build yet'
-\endif
 
-\if :g_has_plan
 select pg_temp.golden_run('plan_b', format('select public.batch_plan_at(%L::timestamptz)', :'g_at2'));
 select pg_temp.check('golden state B: the plan now targets Batch 5, to order by Sat 5 Dec, with Batch 4''s ₱5,639 paid first',
   pg_temp.gn('plan_b', '{target,batch_no}') = 5 and left(pg_temp.gm('plan_b', '{target,order_by}'), 10) = '2026-12-05'
@@ -319,9 +313,6 @@ select pg_temp.check('golden state B: the plan now targets Batch 5, to order by 
   and pg_temp.gn('plan_b', '{on_the_way,0,batch_no}') = 4);
 select pg_temp.check('golden state B: the fund pays Batch 4 and Batch 5 by 12 Dec, 9 times in 10 or more',
   pg_temp.gn('plan_b', '{next,both_paid_p}') >= 0.89 and pg_temp.gt('plan_b', '{next,both_paid_by}') <= '2026-12-12');
-\else
-\echo 'golden: SKIPPED the batch_plan_at checks in state B (2): M2 is not in this build yet'
-\endif
 
 select (select count(*) from results) - :g_before_reports as g_report_checks \gset
-\echo 'golden: report checks run in this build:' :g_report_checks 'of 35 (all 35 run once M1-M4 are merged)'
+select pg_temp.check('golden: all 40 report checks ran (got ' || :g_report_checks || ')', :g_report_checks = 40);

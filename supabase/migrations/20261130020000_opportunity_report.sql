@@ -161,6 +161,7 @@ declare
   v_rel      record;
   v_fund     numeric;
   v_next     numeric;
+  v_plan     jsonb;
   v_avg      numeric;
   v_owed     numeric;
   v_stock    numeric;
@@ -602,12 +603,19 @@ begin
              (select bm.owed from bm where not bm.arrived and bm.created_at <= p_at and bm.owed > 0
                order by bm.ordered_day, bm.batch_no limit 1)
         into v_fund, v_next;
+      -- else the plan's order; when the fund can't pay for any piece of it, the batch the shop needs (one batch's
+      -- need); no next batch when nothing is needed. The same next batch as the Risk report's (risk_at), so D1 there
+      -- (R6) and here are one figure
       if v_next is null then
-        v_next := coalesce((public.batch_plan_at(p_at) -> 'order' ->> 'cost_cents')::numeric, 0);
+        v_plan := public.batch_plan_at(p_at);
+        v_next := case when (v_plan -> 'order' ->> 'pieces')::int > 0 then (v_plan -> 'order' ->> 'cost_cents')::numeric
+                       when (v_plan -> 'need' ->> 'pieces')::numeric > 0 then (v_plan -> 'need' ->> 'cost_cents')::numeric end;
       end if;
-      v_payout := jsonb_build_object('uncovered_cents', least(v_rel.amount_cents, greatest(0, v_next - v_fund))::bigint,
-                                     'released_cents', v_rel.amount_cents, 'released_on', v_rel.released_on,
-                                     'next_batch_cents', v_next::bigint, 'fund_cents', v_fund::bigint);
+      if v_next is not null then
+        v_payout := jsonb_build_object('uncovered_cents', least(v_rel.amount_cents, greatest(0, v_next - v_fund))::bigint,
+                                       'released_cents', v_rel.amount_cents, 'released_on', v_rel.released_on,
+                                       'next_batch_cents', v_next::bigint, 'fund_cents', v_fund::bigint);
+      end if;
     end if;
     v_other := jsonb_build_object(
       'owed_now_cents', v_owed::bigint, 'owed_avg_30d_cents', round(coalesce(v_avg, 0))::bigint,

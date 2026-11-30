@@ -80,6 +80,25 @@ select pg_temp.check('scorecard now: cash, payout limit and spare cash follow Fi
   (:'p'::jsonb -> 'now' ->> 'cash_cents')::int = 960000 and (:'p'::jsonb -> 'now' ->> 'reserve_cents')::int = 0
   and (:'p'::jsonb -> 'now' ->> 'spare_cents')::int = 960000 and (:'p'::jsonb -> 'now' ->> 'on_the_way_cents')::int = 0
   and (:'p'::jsonb -> 'now' ->> 'safe_cents')::numeric = greatest(0, least((:'fr'::jsonb -> 'end' ->> 'retained')::numeric, 960000)));
+-- As of p_at: a reserve decided and a count entered after the moment leave its report as it was; now they show
+begin;
+set local session_replication_role = replica;
+insert into public.fund_set_asides (amount_cents, created_at) values (40000, now());
+insert into public.stock_movements (product_id, kind, delta, on_hand_after, created_at)
+select p.id, 'count', 3, p.on_hand + 3, now() from public.products p where p.name = 'P1';
+update public.products set on_hand = on_hand + 3 where name = 'P1';
+select public.period_report_at(pg_temp.opp_at(:'d0', 20.5), 'month', 0) -> 'now' as p_then,
+       public.period_report_at(now(), 'month', 0) -> 'now' as p_today, public.finance_now() as f_today,
+       (select e from jsonb_array_elements(public.shelf_report_at(pg_temp.opp_at(:'d0', 20.5), 'month', 0) -> 'flavours') e
+         where e ->> 'product' = 'P1') as s_then,
+       (select e from jsonb_array_elements(public.shelf_report_at(now(), 'month', 1) -> 'flavours') e
+         where e ->> 'product' = 'P1') as s_today \gset
+rollback;
+select pg_temp.check('scorecard as of p_at: a reserve set and a count entered later leave that report as it was (reserve ₱0, P1 2 on hand); now they show (₱400 = Finance''s reserve, 5 on hand)',
+  (:'p_then'::jsonb ->> 'reserve_cents')::int = 0 and (:'s_then'::jsonb ->> 'on_hand')::int = 2
+  and (:'p_today'::jsonb ->> 'reserve_cents')::int = 40000
+  and (:'p_today'::jsonb ->> 'reserve_cents')::numeric = (:'f_today'::jsonb ->> 'inventory_reserve')::numeric
+  and (:'s_today'::jsonb ->> 'on_hand')::int = 5);
 select pg_temp.check('scorecard bridge: from the month before at this length to this month''s net profit',
   (:'p'::jsonb -> 'bridge' ->> 'end_cents') = (:'p'::jsonb -> 'cur' ->> 'net_profit_cents')
   and (:'p'::jsonb -> 'bridge' ->> 'start_cents')::numeric = round((:'p'::jsonb -> 'prev' ->> 'net_profit_cents')::numeric * 21 / 20)

@@ -33,6 +33,21 @@ select pg_temp.check('money: a category named like "device" holds devices; any o
   public.product_kind('b1000000-0000-4000-8000-000000000001') = 'device'
   and public.product_kind('b1000000-0000-4000-8000-000000000002') = 'pod' and public.product_kind(null) = 'pod');
 
+-- ───────── Nothing owed yet, and owed with nothing paid in full yet ─────────
+-- (the outer joins in collection_stats_at keep one empty row: count the balances and the paid sales, not the rows)
+select public.collection_stats_at(now()) as m_s \gset
+select pg_temp.check('money: an empty shop owes ₱0 on 0 sales by 0 buyers, with no bad debt',
+  (:'m_s'::jsonb ->> 'owed_cents')::int = 0 and (:'m_s'::jsonb ->> 'owed_sales')::int = 0
+  and (:'m_s'::jsonb ->> 'owed_buyers')::int = 0 and (:'m_s'::jsonb ->> 'expected_bad_debt_cents')::int = 0);
+begin;
+select pg_temp.p1_credit(2, 10000, 'Buyer 09');
+select public.collection_stats_at(now()) as m_s \gset
+rollback;
+select pg_temp.check('money: ₱100 owed and no credit sale paid in full yet: PD ½ in every age group (Jeffreys with nothing to learn from), bad debt ₱50',
+  (:'m_s'::jsonb ->> 'owed_sales')::int = 1 and (:'m_s'::jsonb ->> 'paid_count')::int = 0
+  and :'m_s'::jsonb -> 'pd' = '{"usual": 0.5, "late": 0.5, "very_late": 0.5}'::jsonb
+  and (:'m_s'::jsonb ->> 'expected_bad_debt_cents')::int = 5000);
+
 -- ───────── Collections v3: thresholds from sales paid in full only ─────────
 select pg_temp.p1_credit(40, 10000, 'Buyer 01', d) from unnest(array[1, 1, 2, 2, 3, 3, 4, 5, 8]) d;
 select public.collection_stats_at(now()) as m_s \gset
@@ -119,6 +134,24 @@ select pg_temp.check('money: the chance of collecting at least ₱100, ₱200 or
 select pg_temp.check('money: collections twice as slow: ₱200 aged 2 is no longer sure by day 10 (each day ⌈d × 2⌉)',
   (select sum(o.p) filter (where o.cents >= 20000) from public.collection_odds_at(now(), 10, 2) o) < 1
   and abs((select sum(o.p) filter (where o.cents >= 20000) from public.collection_odds_at(now(), 10) o) - 1) < 1e-9);
+
+-- The step that adds one balance at a time (collection_mix) against every one of the 2^10 ways ten balances can come in
+-- or not: the same chance for each total, chances 0 and 1 among them
+with b(i, st, p) as (values (1, 34, 0.25::float8), (2, 69, 0.5), (3, 34, 1.0), (4, 3, 0.0), (5, 104, 0.125), (6, 69, 0.75),
+                            (7, 1, 0.9), (8, 34, 0.33), (9, 200, 0.05), (10, 17, 0.6)),
+     sub as (select m, (select coalesce(sum(b.st), 0) from b where (m >> (b.i - 1)) & 1 = 1) as s,
+                    (select case when bool_or(f.f = 0) then 0 else exp(sum(ln(nullif(f.f, 0)))) end
+                       from (select case when (m >> (b.i - 1)) & 1 = 1 then b.p else 1 - b.p end as f from b) f) as pr
+               from generate_series(0, 1023) m),
+     brute as (select sub.s, sum(sub.pr) as p from sub where sub.pr > 0 group by sub.s),
+     mix as (select u.s, u.c from public.collection_mix((select array_agg(b.st order by b.i) from b),
+                                                        (select array_agg(b.p order by b.i) from b)) x,
+                                 unnest(x.steps, x.chances) u(s, c))
+select count(*) = (select count(*) from brute) and count(*) = (select count(*) from mix)
+       and coalesce(max(abs(brute.p - mix.c)), 0) < 1e-12 as m_mix_ok
+  from brute join mix on mix.s = brute.s \gset
+select pg_temp.check('money: adding the balances one at a time gives each total the same chance as counting all 1,024 ways ten balances come in or not',
+  :'m_mix_ok'::boolean);
 
 -- ───────── The fund on pick-up ─────────
 -- Fixed delivery that picks up on day 3 (sees buyers' money through day 2), no shelf, no expenses: the hand distribution

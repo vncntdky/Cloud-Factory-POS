@@ -178,6 +178,9 @@ declare
   v_money    jsonb;
   v_cap      numeric;
   v_pcs        int := 0;
+  v_tlo      int;
+  v_thi      int;
+  v_tmid     int;
   v_op       int := 0;
   v_od       int := 0;
   v_goods    numeric := 0;
@@ -446,7 +449,23 @@ begin
     v_cap := greatest(0, (v_money ->> 'p20_cents')::numeric);
 
     -- ── 6. Compose: the most pieces the cap pays for ──
-    v_pcs := ceil(v_need)::int;
+    -- First the largest T up to ⌈need⌉ whose estimate (pods and devices at the average cost a piece + fees(T)) fits the
+    -- cap, found by halving: the estimate grows with T, and counting down one piece at a time from ⌈need⌉ took minutes
+    -- when a batch that sold within minutes of coming made the pace (and the need) huge. Then down from there until
+    -- the flavour list's own costs fit too (the same answer as counting down from ⌈need⌉).
+    v_tlo := 0;
+    v_thi := least(ceil(v_need), 1000000)::int;
+    while v_tlo < v_thi loop
+      v_tmid := (v_tlo + v_thi + 1) / 2;
+      v_op := round(v_tmid * v_need_p / v_need)::int;
+      if v_op * coalesce(v_unit_p, 0) + (v_tmid - v_op) * coalesce(v_unit_d, 0)
+         + round(greatest(0, v_fee_a + v_fee_b * v_tmid)) <= v_cap then
+        v_tlo := v_tmid;
+      else
+        v_thi := v_tmid - 1;
+      end if;
+    end loop;
+    v_pcs := v_tlo;
     while v_pcs >= 1 loop
       v_op := round(v_pcs * v_need_p / v_need)::int;
       v_od := v_pcs - v_op;

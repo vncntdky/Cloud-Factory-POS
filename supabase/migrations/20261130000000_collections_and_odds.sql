@@ -89,11 +89,12 @@ as $$
                case when t.today - c.sold_on <= b.late_after then 'usual'
                     when t.today - c.sold_on <= b.very_late_after then 'late' else 'very_late' end as grp
           from public.credit_sales_at(p_at) c, t, b where c.balance_cents > 0),
-  pd as (select 0.5 / (count(*) + 1) as usual,
+  -- (count the paid sales and the open balances, not the rows: the outer joins keep one empty row when there are none)
+  pd as (select 0.5 / (count(u.d) + 1) as usual,
                 0.5 / (count(*) filter (where u.d >= b.late_after + 1) + 1) as late,
                 0.5 / (count(*) filter (where u.d >= b.very_late_after + 1) + 1) as very_late
            from b left join lateral unnest(b.paid_days) u(d) on true),
-  tot as (select coalesce(sum(o.bal), 0)::numeric as owed, count(*) as n, count(distinct o.buyer) as buyers,
+  tot as (select coalesce(sum(o.bal), 0)::numeric as owed, count(o.bal) as n, count(distinct o.buyer) as buyers,
                  coalesce(sum(o.bal) filter (where o.grp = 'usual'), 0) as usual_c,
                  coalesce(sum(o.bal) filter (where o.grp = 'late'), 0) as late_c,
                  coalesce(sum(o.bal) filter (where o.grp = 'very_late'), 0) as very_late_c,
@@ -165,32 +166,33 @@ as $$
 $$;
 
 -- Each balance (in ₱10 steps) comes in with its chance or not, independently: the reachable totals and their chances,
--- smallest first (dp'[s] = dp[s] × (1 − p) + dp[s − b] × p, kept sparse).
+-- smallest first (dp'[s] = dp[s] × (1 − p) + dp[s − b] × p). Kept as one dense array indexed by the step: the same sums
+-- as merging the two shifted lists and adding equal totals, about 3 times faster with many open balances (one pass of
+-- array lookups per balance instead of a sort or hash of every reachable total); totals with chance 0 are left out.
 create function public.collection_mix(p_steps int[], p_chances float8[], out steps int[], out chances float8[])
 language plpgsql immutable set search_path = ''
 as $$
 declare
-  v_i int;
-  v_q float8;
-  v_n int;
+  v_i   int;
+  v_q   float8;
+  v_n   int;
+  v_dp  float8[] := array[1::float8];   -- v_dp[s + 1] = the chance of s steps in all
+  v_len int := 1;
 begin
-  steps := array[0];
-  chances := array[1::float8];
   for v_i in 1 .. coalesce(array_length(p_steps, 1), 0) loop
     v_q := p_chances[v_i];
     v_n := p_steps[v_i];
     continue when v_q is null or v_q <= 0 or v_n is null or v_n <= 0;
     if v_q >= 1 then
-      steps := array(select u.s + v_n from unnest(steps) with ordinality u(s, o) order by u.o);
-      continue;
+      v_dp := array_fill(0::float8, array[v_n]) || v_dp;
+    else
+      v_dp := array(select coalesce(v_dp[g], 0) * (1 - v_q) + coalesce(v_dp[g - v_n], 0) * v_q
+                      from generate_series(1, v_len + v_n) g order by g);
     end if;
-    select array_agg(x.s order by x.s), array_agg(x.c order by x.s) into steps, chances
-      from (select u.s, sum(u.c) as c
-              from (select v.s, v.c * (1 - v_q) as c from unnest(steps, chances) v(s, c)
-                    union all
-                    select v.s + v_n, v.c * v_q from unnest(steps, chances) v(s, c)) u
-             group by u.s) x;
+    v_len := v_len + v_n;
   end loop;
+  select array_agg(g - 1 order by g), array_agg(v_dp[g] order by g) into steps, chances
+    from generate_series(1, v_len) g where v_dp[g] > 0;
 end;
 $$;
 
@@ -263,6 +265,23 @@ begin
 end;
 $$;
 
+-- The inventory reserve as of p_at (funds_summary's rule, by entry time): the owners' latest decision entered by p_at,
+-- less what batches entered since (by p_at) cost the company fund (their cost less the owners' and investors' payments).
+-- Equals finance_now()'s inventory_reserve when p_at = now().
+create function public.inventory_reserve_at(p_at timestamptz)
+returns numeric
+language sql stable set search_path = ''
+as $$
+  select coalesce((
+    select greatest(0, d.amount_cents
+                       - coalesce((select sum(x.cost_cents - x.paid_owner_cents - x.paid_investment_cents)
+                                     from public.batch_money() x join public.stock_batches b on b.id = x.batch_id
+                                    where b.created_at > d.created_at and b.created_at <= p_at
+                                      and x.cost_cents - x.paid_owner_cents - x.paid_investment_cents > 0), 0))
+      from (select f.amount_cents, f.created_at from public.fund_set_asides f where f.created_at <= p_at
+             order by f.created_at desc limit 1) d), 0)::numeric
+$$;
+
 -- The shelf's own sales by x days from now, as money in the fund (expected values), counting buyers' money in by the
 -- end of day p_j from today: each line {pieces, pace, price} sells min(pieces, pace × x) pieces; the cash share is
 -- paid at the till, and each piece sold on credit adds its price × the share of buyers who pay within the days from
@@ -299,8 +318,9 @@ end;
 $$;
 
 -- The odds themselves, from a basis (money_basis_at) and the question p (see fund_on_pickup_at). Also takes, for the
--- callers in this build: wait (default true: work out wait_days), mixture (default false: return the weighted values
--- as mix_v / mix_w), cover_cents (the first day the fund covers that much at 90%: cover_by, cover_p).
+-- callers in this build: wait (default true: work out wait_days, and wait_exact unrounded for the pesos), mixture
+-- (default false: return the weighted values as mix_v / mix_w), cover_cents (the first day the fund covers that much at
+-- 90%: cover_by, cover_p).
 create function public.fund_odds(p_basis jsonb, p jsonb)
 returns jsonb
 language plpgsql stable set search_path = ''
@@ -489,6 +509,8 @@ begin
       'p_short', round(((select coalesce(sum(m.w), 0) from m where m.v < v_cost) / tw.tw)::numeric, 4),
       'e_short_cents', round((select coalesce(sum(greatest(0, v_cost - m.v) * m.w), 0) from m) / tw.tw)::bigint,
       'wait_days', case when v_want_wait then round(v_wait::numeric, 2) end,
+      -- unrounded, for the pesos worked out from it (the reports show wait_days; fund_on_pickup_at leaves this out)
+      'wait_exact', case when v_want_wait then v_wait end,
       'pickup_from', v_today + v_pk[1], 'pickup_to', v_today + v_pk[array_length(v_pk, 1)])
       || case when v_want_mix then jsonb_build_object('mix_v', to_jsonb(v_mv), 'mix_w', to_jsonb(v_mw)) else '{}'::jsonb end
       || case when v_cover is not null then jsonb_build_object('cover_by', v_cover_by, 'cover_p', round(v_cover_p::numeric, 4))
@@ -529,6 +551,7 @@ revoke all on function public.collection_chances(int[], int[], int, int) from pu
 revoke all on function public.collection_mix(int[], float8[]) from public, anon, authenticated;
 revoke all on function public.collection_odds_at(timestamptz, int, numeric) from public, anon, authenticated;
 revoke all on function public.money_basis_at(timestamptz, numeric) from public, anon, authenticated;
+revoke all on function public.inventory_reserve_at(timestamptz) from public, anon, authenticated;
 revoke all on function public.fund_shelf_cash(int[], float8[], float8[], float8, int, float8, float8, float8[], boolean)
   from public, anon, authenticated;
 revoke all on function public.fund_odds(jsonb, jsonb) from public, anon, authenticated;

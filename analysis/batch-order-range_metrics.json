@@ -1,0 +1,3058 @@
+{
+ "case_now": {
+  "label": "Live now (1 Dec 03:38): Batch 4 on the way (30 + 10, P7,214), planning Batch 5",
+  "status": "between",
+  "rag": "green",
+  "reasons": [
+   "two_on_the_way",
+   "devices_out"
+  ],
+  "order_in": 4.6353,
+  "arrive_in": 11.6353,
+  "gap": 7.0,
+  "R": 11.6667,
+  "L": 7.0,
+  "lam_p": 3.3519,
+  "lam_d": 1.0875,
+  "on_hand": {
+   "pods": 9,
+   "devices": 0
+  },
+  "min": {
+   "pods": 24,
+   "devices": 3,
+   "pieces": 27,
+   "goods": 456000,
+   "fees": 23475,
+   "cost": 479475,
+   "pods_last_days": 7.1602,
+   "next_order_by_in": 11.7955,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 27,
+   "devices": 5,
+   "pieces": 32,
+   "goods": 545500,
+   "fees": 24600,
+   "cost": 570100,
+   "pods_last_days": 8.0552,
+   "next_order_by_in": 12.6905,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "T_min": 27,
+  "T_max": 73,
+  "T_f": 32,
+  "cap": 581554,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 9189,
+   "p_needed": 0.0651,
+   "mean_if_needed": 57580.3789,
+   "median_if_needed": 35921.2746,
+   "worst": 681867.8215
+  },
+  "exact": {
+   "net_p": 0.0,
+   "wait_p": 0.0,
+   "left_p": 0.0,
+   "left_d": 4.9434,
+   "spare_p": 16.3278,
+   "spare_d": 8.7019,
+   "need_p": 55.4329,
+   "need_d": 16.4464,
+   "bridge_p": 23.4631,
+   "bridge_d": 2.6693,
+   "shelf_p": 100.556,
+   "shelf_d": 27.6828
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16887.5637
+  },
+  "state": "B",
+  "order_by_in": 4.6353,
+  "due_in": 6.9858,
+  "due_first": 721400.0,
+  "at": "2026-12-01T03:38:47",
+  "money": {
+   "mean": 661449.4731,
+   "p5": 470286,
+   "p20": 581554,
+   "p50": 684554,
+   "lowest": -202392.8215
+  },
+  "devices_out_since": "2026-11-30T08:14:05.729000",
+  "p_short": {
+   "min": 0.0651,
+   "suggested": 0.1789,
+   "max": 1.0
+  },
+  "plan_v1": {
+   "pods": 25,
+   "devices": 7,
+   "pieces": 32,
+   "goods": 552500,
+   "fees": 24600,
+   "cost": 577100,
+   "pods_last_days": 7.4585,
+   "next_order_by_in": 12.0938,
+   "next_before_arrival": false
+  },
+  "run_out": {
+   "min_week": 0.5379,
+   "suggested_week": 0.4032,
+   "max_rhythm": 0.0605,
+   "suggested_on_next": 0.561
+  },
+  "order_by_spare": {
+   "spare_pods": 12.5764,
+   "days_earlier": 3.7521,
+   "p_on_day": 0.561,
+   "empty_days_on_day": 1.2372,
+   "p_early": 0.0952,
+   "empty_days_early": 0.1064
+  },
+  "cand": {
+   "high_pace": {
+    "spread": 0.4999,
+    "lam_p": 5.0274,
+    "lam_d": 1.6312,
+    "need": {
+     "pods": 100,
+     "devices": 28,
+     "pieces": 128,
+     "goods": 2210000,
+     "fees": 46200,
+     "cost": 2256200,
+     "pods_last_days": 16.013,
+     "next_order_by_in": 20.6483,
+     "next_before_arrival": false
+    }
+   },
+   "orderby": {
+    "pods": 16,
+    "devices": 1,
+    "cost": 305225,
+    "empty_days": 7.0
+   },
+   "eoq": 94.343,
+   "money": {
+    "0.05": {
+     "cap": 470286,
+     "pieces": 26,
+     "cost": 462750
+    },
+    "0.5": {
+     "cap": 684554,
+     "pieces": 38,
+     "cost": 673950
+    }
+   },
+   "fee_floor_5pct": 29
+  },
+  "card": {
+   "head": "Order ₱5,701 (32 pcs: 27 pods, 5 devices) for Batch 5: the most the fund pays on pick-up 4 times in 5. The range is ₱4,795 (27 pcs) to ₱12,978 (73 pcs).",
+   "lines": [
+    "Batch 4 is still on the way when Batch 5 is due: two bills close together (Risk → Money).",
+    "No devices on the shelf since Mon 30 Nov 08:14."
+   ],
+   "hint_min": "Less than this is expected to run out before a batch ordered a week later arrives. Even at this amount it does about 1 time in 2.",
+   "hint_max": "One batch plus its safety stock: it lasts until the next batch at the usual rhythm about 19 times in 20. More is stock for the batch after. The fund pays ₱5,816 on pick-up 4 times in 5."
+  },
+  "order_by": "Sat 5 Dec 18:53",
+  "order_at": "Sat 5 Dec 18:53",
+  "arrives": "Sat 12 Dec 18:53",
+  "order_by_day": "Sat 5 Dec",
+  "next_order_by_day": {
+   "min": "Sat 12 Dec",
+   "suggested": "Sun 13 Dec",
+   "max": "Tue 22 Dec"
+  }
+ },
+ "case_now_b4_sales": {
+  "label": "The same, counting Batch 4's own sales before Batch 5's pick-up (change 3)",
+  "status": "between",
+  "rag": "green",
+  "reasons": [
+   "two_on_the_way",
+   "devices_out"
+  ],
+  "order_in": 4.6353,
+  "arrive_in": 11.6353,
+  "gap": 7.0,
+  "R": 11.6667,
+  "L": 7.0,
+  "lam_p": 3.3519,
+  "lam_d": 1.0875,
+  "on_hand": {
+   "pods": 9,
+   "devices": 0
+  },
+  "min": {
+   "pods": 24,
+   "devices": 3,
+   "pieces": 27,
+   "goods": 456000,
+   "fees": 23475,
+   "cost": 479475,
+   "pods_last_days": 7.1602,
+   "next_order_by_in": 11.7955,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 41,
+   "devices": 10,
+   "pieces": 51,
+   "goods": 876500,
+   "fees": 28875,
+   "cost": 905375,
+   "pods_last_days": 12.232,
+   "next_order_by_in": 16.8673,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "T_min": 27,
+  "T_max": 73,
+  "T_f": 51,
+  "cap": 911646,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 0,
+   "p_needed": 0.0001,
+   "mean_if_needed": 31700.5498,
+   "median_if_needed": 15829.2256,
+   "worst": 391829.2256
+  },
+  "exact": {
+   "net_p": 0.0,
+   "wait_p": 0.0,
+   "left_p": 0.0,
+   "left_d": 4.9434,
+   "spare_p": 16.3278,
+   "spare_d": 8.7019,
+   "need_p": 55.4329,
+   "need_d": 16.4464,
+   "bridge_p": 23.4631,
+   "bridge_d": 2.6693,
+   "shelf_p": 100.556,
+   "shelf_d": 27.6828
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16887.5637
+  },
+  "state": "B",
+  "order_by_in": 4.6353,
+  "due_in": 6.9858,
+  "due_first": 721400.0,
+  "at": "2026-12-01T03:38:47",
+  "money": {
+   "mean": 1022545.0326,
+   "p5": 774646,
+   "p20": 911646,
+   "p50": 1021762,
+   "lowest": 87645.7744
+  },
+  "devices_out_since": "2026-11-30T08:14:05.729000",
+  "p_short": {
+   "min": 0.0001,
+   "suggested": 0.1928,
+   "max": 1.0
+  },
+  "plan_v1": {
+   "pods": 39,
+   "devices": 11,
+   "pieces": 50,
+   "goods": 863500,
+   "fees": 28650,
+   "cost": 892150,
+   "pods_last_days": 11.6353,
+   "next_order_by_in": 16.2706,
+   "next_before_arrival": false
+  },
+  "run_out": {
+   "min_week": 0.5379,
+   "suggested_week": 0.0394,
+   "max_rhythm": 0.0605,
+   "suggested_on_next": 0.5566
+  },
+  "order_by_spare": {
+   "spare_pods": 12.5764,
+   "days_earlier": 3.7521,
+   "p_on_day": 0.5566,
+   "empty_days_on_day": 1.3282,
+   "p_early": 0.1154,
+   "empty_days_early": 0.1476
+  },
+  "cand": {
+   "high_pace": {
+    "spread": 0.4999,
+    "lam_p": 5.0274,
+    "lam_d": 1.6312,
+    "need": {
+     "pods": 100,
+     "devices": 28,
+     "pieces": 128,
+     "goods": 2210000,
+     "fees": 46200,
+     "cost": 2256200,
+     "pods_last_days": 16.013,
+     "next_order_by_in": 20.6483,
+     "next_before_arrival": false
+    }
+   },
+   "orderby": {
+    "pods": 16,
+    "devices": 1,
+    "cost": 305225,
+    "empty_days": 7.0
+   },
+   "eoq": 94.343,
+   "money": {
+    "0.05": {
+     "cap": 774646,
+     "pieces": 43,
+     "cost": 764575
+    },
+    "0.5": {
+     "cap": 1021762,
+     "pieces": 57,
+     "cost": 1012725
+    }
+   },
+   "fee_floor_5pct": 29
+  },
+  "card": {
+   "head": "Order ₱9,054 (51 pcs: 41 pods, 10 devices) for Batch 5: the most the fund pays on pick-up 4 times in 5. The range is ₱4,795 (27 pcs) to ₱12,978 (73 pcs).",
+   "lines": [
+    "Batch 4 is still on the way when Batch 5 is due: two bills close together (Risk → Money).",
+    "No devices on the shelf since Mon 30 Nov 08:14."
+   ],
+   "hint_min": "Less than this is expected to run out before a batch ordered a week later arrives. Even at this amount it does about 1 time in 2.",
+   "hint_max": "One batch plus its safety stock: it lasts until the next batch at the usual rhythm about 19 times in 20. More is stock for the batch after. The fund pays ₱9,116 on pick-up 4 times in 5."
+  },
+  "order_by": "Sat 5 Dec 18:53",
+  "order_at": "Sat 5 Dec 18:53",
+  "arrives": "Sat 12 Dec 18:53",
+  "order_by_day": "Sat 5 Dec",
+  "next_order_by_day": {
+   "min": "Sat 12 Dec",
+   "suggested": "Thu 17 Dec",
+   "max": "Tue 22 Dec"
+  }
+ },
+ "case_b4_at_order": {
+  "label": "Batch 4 itself, at its order moment (1 Dec 03:18, just before it was recorded)",
+  "status": "short",
+  "rag": "red",
+  "reasons": [
+   "fund_below_min",
+   "next_before_arrival",
+   "devices_out"
+  ],
+  "order_in": 0.0,
+  "arrive_in": 7.0,
+  "gap": 7.0,
+  "R": 12.5,
+  "L": 7.0,
+  "lam_p": 3.357,
+  "lam_d": 1.0875,
+  "on_hand": {
+   "pods": 9,
+   "devices": 0
+  },
+  "min": {
+   "pods": 38,
+   "devices": 8,
+   "pieces": 46,
+   "goods": 787000,
+   "fees": 27750,
+   "cost": 814750,
+   "pods_last_days": 7.0008,
+   "next_order_by_in": 7.0008,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 74,
+   "devices": 23,
+   "pieces": 97,
+   "goods": 1681000,
+   "fees": 39225,
+   "cost": 1720225,
+   "pods_last_days": 17.7248,
+   "next_order_by_in": 17.7248,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 33,
+   "devices": 7,
+   "pieces": 40,
+   "goods": 684500,
+   "fees": 26400,
+   "cost": 710900,
+   "pods_last_days": 5.5113,
+   "next_order_by_in": 5.5113,
+   "next_before_arrival": true
+  },
+  "need": {
+   "pods": 74,
+   "devices": 23,
+   "pieces": 97,
+   "goods": 1681000,
+   "fees": 39225,
+   "cost": 1720225,
+   "pods_last_days": 17.7248,
+   "next_order_by_in": 17.7248,
+   "next_before_arrival": false
+  },
+  "T_min": 46,
+  "T_max": 97,
+  "T_f": 40,
+  "cap": 717211,
+  "top_up": {
+   "cover_80": 97539,
+   "cover_95": 209556,
+   "p_needed": 0.3731,
+   "mean_if_needed": 109337.9669,
+   "median_if_needed": 98539.4984,
+   "worst": 385143.8744
+  },
+  "exact": {
+   "net_p": -14.4987,
+   "wait_p": 14.4987,
+   "left_p": 0.0,
+   "left_d": 0.0,
+   "spare_p": 16.5802,
+   "spare_d": 8.8694,
+   "need_p": 73.0408,
+   "need_d": 22.4636,
+   "bridge_p": 37.9974,
+   "bridge_d": 7.6128,
+   "shelf_p": 115.2074,
+   "shelf_d": 32.6262
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16888.2653
+  },
+  "state": "A",
+  "order_by_in": -4.319,
+  "due_in": null,
+  "due_first": 0,
+  "at": "2026-12-01T03:18:19",
+  "money": {
+   "mean": 903196.2006,
+   "p5": 605194,
+   "p20": 717211,
+   "p50": 881194,
+   "lowest": 429606.1256
+  },
+  "devices_out_since": "2026-11-30T08:14:05.729000",
+  "p_short": {
+   "min": 0.3731,
+   "suggested": 0.184,
+   "max": 1.0
+  },
+  "plan_v1": {
+   "pods": 30,
+   "devices": 9,
+   "pieces": 39,
+   "goods": 675000,
+   "fees": 26175,
+   "cost": 701175,
+   "pods_last_days": 4.6177,
+   "next_order_by_in": 4.6177,
+   "next_before_arrival": true
+  },
+  "run_out": {
+   "min_week": 0.5687,
+   "suggested_week": 0.7982,
+   "max_rhythm": 0.0421,
+   "suggested_on_next": 0.5714
+  },
+  "order_by_spare": {
+   "spare_pods": 12.5916,
+   "days_earlier": 3.7509,
+   "p_on_day": 0.5714,
+   "empty_days_on_day": 1.0588,
+   "p_early": 0.0549,
+   "empty_days_early": 0.0447
+  },
+  "wait_days": {
+   "min": 0.3239,
+   "suggested": 0.0855
+  },
+  "cand": {
+   "high_pace": {
+    "spread": 0.5009,
+    "lam_p": 5.0385,
+    "lam_d": 1.6323,
+    "need": {
+     "pods": 112,
+     "devices": 32,
+     "pieces": 144,
+     "goods": 2488000,
+     "fees": 49800,
+     "cost": 2537800,
+     "pods_last_days": 17.0149,
+     "next_order_by_in": 17.0149,
+     "next_before_arrival": false
+    }
+   },
+   "orderby": {
+    "pods": 33,
+    "devices": 6,
+    "cost": 690675,
+    "empty_days": 7.0
+   },
+   "eoq": 94.3997,
+   "money": {
+    "0.05": {
+     "cap": 605194,
+     "pieces": 33,
+     "cost": 590325
+    },
+    "0.5": {
+     "cap": 881194,
+     "pieces": 49,
+     "cost": 868425
+    }
+   },
+   "fee_floor_5pct": 29
+  },
+  "card": {
+   "head": "The fund pays ₱7,109 (40 pcs: 33 pods, 7 devices) on pick-up 4 times in 5. That is below the minimum, ₱8,148 (46 pcs). Choose one: order ₱7,109 and order Batch 5 by Sun 6 Dec; or order the minimum with owner money ready on pick-up: ₱975 covers it 4 times in 5, ₱2,096 19 times in 20 (any is needed about 4 times in 10). Owner money counts as owner capital.",
+   "lines": [
+    "No devices on the shelf since Mon 30 Nov 08:14."
+   ],
+   "hint_min": "Less than this is expected to run out before a batch ordered a week later arrives. Even at this amount it does about 1 time in 2.",
+   "hint_max": "One batch plus its safety stock: it lasts until the next batch at the usual rhythm about 19 times in 20. More is stock for the batch after. The fund pays ₱7,172 on pick-up 4 times in 5."
+  },
+  "order_by": "Thu 26 Nov 19:38",
+  "order_at": "Tue 1 Dec 03:18",
+  "arrives": "Tue 8 Dec 03:18",
+  "order_by_day": "Thu 26 Nov",
+  "next_order_by_day": {
+   "min": "Mon 7 Dec",
+   "suggested": "Sun 6 Dec",
+   "max": "Fri 18 Dec"
+  }
+ },
+ "case_golden_A": {
+  "label": "Golden A: 30 Nov 18:45 (the oracle; the golden test's state A)",
+  "status": "short",
+  "rag": "red",
+  "reasons": [
+   "fund_below_min",
+   "next_before_arrival",
+   "devices_out"
+  ],
+  "order_in": 0.0,
+  "arrive_in": 7.0,
+  "gap": 7.0,
+  "R": 12.5,
+  "L": 7.0,
+  "lam_p": 3.0453,
+  "lam_d": 1.0875,
+  "on_hand": {
+   "pods": 13,
+   "devices": 0
+  },
+  "min": {
+   "pods": 30,
+   "devices": 8,
+   "pieces": 38,
+   "goods": 655000,
+   "fees": 25950,
+   "cost": 680950,
+   "pods_last_days": 7.1199,
+   "next_order_by_in": 7.1199,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 62,
+   "devices": 23,
+   "pieces": 85,
+   "goods": 1483000,
+   "fees": 36525,
+   "cost": 1519525,
+   "pods_last_days": 17.6278,
+   "next_order_by_in": 17.6278,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 24,
+   "devices": 6,
+   "pieces": 30,
+   "goods": 516000,
+   "fees": 24150,
+   "cost": 540150,
+   "pods_last_days": 5.1497,
+   "next_order_by_in": 5.1497,
+   "next_before_arrival": true
+  },
+  "need": {
+   "pods": 62,
+   "devices": 23,
+   "pieces": 85,
+   "goods": 1483000,
+   "fees": 36525,
+   "cost": 1519525,
+   "pods_last_days": 17.6278,
+   "next_order_by_in": 17.6278,
+   "next_before_arrival": false
+  },
+  "T_min": 38,
+  "T_max": 85,
+  "T_f": 30,
+  "cap": 557434,
+  "top_up": {
+   "cover_80": 123516,
+   "cover_95": 233537,
+   "p_needed": 0.4767,
+   "mean_if_needed": 121233.6169,
+   "median_if_needed": 108722.4851,
+   "worst": 404537.2424
+  },
+  "exact": {
+   "net_p": -8.3174,
+   "wait_p": 8.3174,
+   "left_p": 0.0,
+   "left_d": 0.0,
+   "spare_p": 15.5475,
+   "spare_d": 8.8694,
+   "need_p": 61.9317,
+   "need_d": 22.4636,
+   "bridge_p": 29.6348,
+   "bridge_d": 7.6128,
+   "shelf_p": 99.6777,
+   "shelf_d": 32.6262
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16842.1413
+  },
+  "state": "A",
+  "order_by_in": -2.7312,
+  "due_in": null,
+  "due_first": 0,
+  "at": "2026-11-30T18:45:30",
+  "money": {
+   "mean": 725716.6216,
+   "p5": 447413,
+   "p20": 557434,
+   "p50": 696434,
+   "lowest": 276412.7576
+  },
+  "devices_out_since": "2026-11-30T08:14:05.729000",
+  "p_short": {
+   "min": 0.4767,
+   "suggested": 0.1835,
+   "max": 1.0
+  },
+  "plan_v1": {
+   "pods": 22,
+   "devices": 8,
+   "pieces": 30,
+   "goods": 523000,
+   "fees": 24150,
+   "cost": 547150,
+   "pods_last_days": 4.493,
+   "next_order_by_in": 4.493,
+   "next_before_arrival": true
+  },
+  "run_out": {
+   "min_week": 0.5482,
+   "suggested_week": 0.833,
+   "max_rhythm": 0.0525,
+   "suggested_on_next": 0.5712
+  },
+  "order_by_spare": {
+   "spare_pods": 11.6636,
+   "days_earlier": 3.83,
+   "p_on_day": 0.5712,
+   "empty_days_on_day": 1.0827,
+   "p_early": 0.055,
+   "empty_days_early": 0.0454
+  },
+  "wait_days": {
+   "min": 1.0415,
+   "suggested": 0.2833
+  },
+  "cand": {
+   "high_pace": {
+    "spread": 0.4423,
+    "lam_p": 4.3922,
+    "lam_d": 1.5685,
+    "need": {
+     "pods": 93,
+     "devices": 31,
+     "pieces": 124,
+     "goods": 2154500,
+     "fees": 45300,
+     "cost": 2199800,
+     "pods_last_days": 17.1338,
+     "next_order_by_in": 17.1338,
+     "next_before_arrival": false
+    }
+   },
+   "orderby": {
+    "pods": 26,
+    "devices": 6,
+    "cost": 573600,
+    "empty_days": 7.0
+   },
+   "eoq": 90.8615,
+   "money": {
+    "0.05": {
+     "cap": 447413,
+     "pieces": 24,
+     "cost": 436300
+    },
+    "0.5": {
+     "cap": 696434,
+     "pieces": 38,
+     "cost": 680950
+    }
+   },
+   "fee_floor_5pct": 29
+  },
+  "card": {
+   "head": "The fund pays ₱5,402 (30 pcs: 24 pods, 6 devices) on pick-up 4 times in 5. That is below the minimum, ₱6,810 (38 pcs). Choose one: order ₱5,402 and order Batch 5 by Sat 5 Dec; or order the minimum with owner money ready on pick-up: ₱1,235 covers it 4 times in 5, ₱2,335 19 times in 20 (any is needed about 5 times in 10). Owner money counts as owner capital.",
+   "lines": [
+    "No devices on the shelf since Mon 30 Nov 08:14."
+   ],
+   "hint_min": "Less than this is expected to run out before a batch ordered a week later arrives. Even at this amount it does about 1 time in 2.",
+   "hint_max": "One batch plus its safety stock: it lasts until the next batch at the usual rhythm about 19 times in 20. More is stock for the batch after. The fund pays ₱5,574 on pick-up 4 times in 5."
+  },
+  "order_by": "Sat 28 Nov 01:12",
+  "order_at": "Mon 30 Nov 18:45",
+  "arrives": "Mon 7 Dec 18:45",
+  "order_by_day": "Fri 27 Nov",
+  "next_order_by_day": {
+   "min": "Mon 7 Dec",
+   "suggested": "Sat 5 Dec",
+   "max": "Fri 18 Dec"
+  }
+ },
+ "case_golden_B": {
+  "label": "Golden B: 18:47, Batch 4 as advised (23 + 8, P5,639) entered 18:46, planning Batch 5",
+  "status": "between",
+  "rag": "green",
+  "reasons": [
+   "two_on_the_way",
+   "devices_out"
+  ],
+  "order_in": 4.8227,
+  "arrive_in": 11.8227,
+  "gap": 7.0,
+  "R": 11.3333,
+  "L": 7.0,
+  "lam_p": 3.045,
+  "lam_d": 1.0875,
+  "on_hand": {
+   "pods": 13,
+   "devices": 0
+  },
+  "min": {
+   "pods": 22,
+   "devices": 5,
+   "pieces": 27,
+   "goods": 463000,
+   "fees": 23475,
+   "cost": 486475,
+   "pods_last_days": 7.225,
+   "next_order_by_in": 12.0477,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 50,
+   "devices": 19,
+   "pieces": 69,
+   "goods": 1205000,
+   "fees": 32925,
+   "cost": 1237925,
+   "pods_last_days": 16.4204,
+   "next_order_by_in": 21.2431,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 27,
+   "devices": 8,
+   "pieces": 35,
+   "goods": 605500,
+   "fees": 25275,
+   "cost": 630775,
+   "pods_last_days": 8.867,
+   "next_order_by_in": 13.6897,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 50,
+   "devices": 19,
+   "pieces": 69,
+   "goods": 1205000,
+   "fees": 32925,
+   "cost": 1237925,
+   "pods_last_days": 16.4204,
+   "next_order_by_in": 21.2431,
+   "next_before_arrival": false
+  },
+  "T_min": 27,
+  "T_max": 69,
+  "T_f": 35,
+  "cap": 640156,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 0,
+   "p_needed": 0.0216,
+   "mean_if_needed": 60652.3197,
+   "median_if_needed": 53319.4132,
+   "worst": 646133.2568
+  },
+  "exact": {
+   "net_p": 0.0,
+   "wait_p": 0.0,
+   "left_p": 0.0,
+   "left_d": 2.7544,
+   "spare_p": 15.2258,
+   "spare_d": 8.634,
+   "need_p": 49.7357,
+   "need_d": 18.2051,
+   "bridge_p": 21.3149,
+   "bridge_d": 4.8584,
+   "shelf_p": 91.3497,
+   "shelf_d": 29.8719
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16842.0852
+  },
+  "state": "B",
+  "order_by_in": 4.8227,
+  "due_in": 6.9993,
+  "due_first": 563900,
+  "at": "2026-11-30T18:47:00",
+  "money": {
+   "mean": 746282.2255,
+   "p5": 527342,
+   "p20": 640156,
+   "p50": 747016,
+   "lowest": -159658.2568
+  },
+  "devices_out_since": "2026-11-30T08:14:05.729000",
+  "p_short": {
+   "min": 0.0216,
+   "suggested": 0.1701,
+   "max": 1.0
+  },
+  "plan_v1": {
+   "pods": 26,
+   "devices": 9,
+   "pieces": 35,
+   "goods": 609000,
+   "fees": 25275,
+   "cost": 634275,
+   "pods_last_days": 8.5386,
+   "next_order_by_in": 13.3613,
+   "next_before_arrival": false
+  },
+  "run_out": {
+   "min_week": 0.5282,
+   "suggested_week": 0.3013,
+   "max_rhythm": 0.0666,
+   "suggested_on_next": 0.5588
+  },
+  "order_by_spare": {
+   "spare_pods": 11.6626,
+   "days_earlier": 3.8301,
+   "p_on_day": 0.5588,
+   "empty_days_on_day": 1.3055,
+   "p_early": 0.1045,
+   "empty_days_early": 0.1264
+  },
+  "cand": {
+   "high_pace": {
+    "spread": 0.4422,
+    "lam_p": 4.3915,
+    "lam_d": 1.5685,
+    "need": {
+     "pods": 86,
+     "devices": 29,
+     "pieces": 115,
+     "goods": 1999000,
+     "fees": 43275,
+     "cost": 2042275,
+     "pods_last_days": 15.9583,
+     "next_order_by_in": 20.781,
+     "next_before_arrival": false
+    }
+   },
+   "orderby": {
+    "pods": 14,
+    "devices": 2,
+    "cost": 292000,
+    "empty_days": 7.0
+   },
+   "eoq": 90.8574,
+   "money": {
+    "0.05": {
+     "cap": 527342,
+     "pieces": 29,
+     "cost": 523425
+    },
+    "0.5": {
+     "cap": 747016,
+     "pieces": 41,
+     "cost": 738125
+    }
+   },
+   "fee_floor_5pct": 29
+  },
+  "card": {
+   "head": "Order ₱6,308 (35 pcs: 27 pods, 8 devices) for Batch 5: the most the fund pays on pick-up 4 times in 5. The range is ₱4,865 (27 pcs) to ₱12,379 (69 pcs).",
+   "lines": [
+    "Batch 4 is still on the way when Batch 5 is due: two bills close together (Risk → Money).",
+    "No devices on the shelf since Mon 30 Nov 08:14."
+   ],
+   "hint_min": "Less than this is expected to run out before a batch ordered a week later arrives. Even at this amount it does about 1 time in 2.",
+   "hint_max": "One batch plus its safety stock: it lasts until the next batch at the usual rhythm about 19 times in 20. More is stock for the batch after. The fund pays ₱6,402 on pick-up 4 times in 5."
+  },
+  "order_by": "Sat 5 Dec 14:31",
+  "order_at": "Sat 5 Dec 14:31",
+  "arrives": "Sat 12 Dec 14:31",
+  "order_by_day": "Sat 5 Dec",
+  "next_order_by_day": {
+   "min": "Sat 12 Dec",
+   "suggested": "Mon 14 Dec",
+   "max": "Mon 21 Dec"
+  }
+ },
+ "case_A_2039": {
+  "label": "State A at 30 Nov 20:39 (the first version's live moment)",
+  "status": "short",
+  "rag": "red",
+  "reasons": [
+   "fund_below_min",
+   "next_before_arrival",
+   "devices_out"
+  ],
+  "order_in": 0.0,
+  "arrive_in": 7.0,
+  "gap": 7.0,
+  "R": 12.5,
+  "L": 7.0,
+  "lam_p": 3.4595,
+  "lam_d": 1.0875,
+  "on_hand": {
+   "pods": 9,
+   "devices": 0
+  },
+  "min": {
+   "pods": 40,
+   "devices": 8,
+   "pieces": 48,
+   "goods": 820000,
+   "fees": 28200,
+   "cost": 848200,
+   "pods_last_days": 7.1639,
+   "next_order_by_in": 7.1639,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 76,
+   "devices": 23,
+   "pieces": 99,
+   "goods": 1714000,
+   "fees": 39675,
+   "cost": 1753675,
+   "pods_last_days": 17.5701,
+   "next_order_by_in": 17.5701,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 33,
+   "devices": 6,
+   "pieces": 39,
+   "goods": 664500,
+   "fees": 26175,
+   "cost": 690675,
+   "pods_last_days": 5.1405,
+   "next_order_by_in": 5.1405,
+   "next_before_arrival": true
+  },
+  "need": {
+   "pods": 76,
+   "devices": 23,
+   "pieces": 99,
+   "goods": 1714000,
+   "fees": 39675,
+   "cost": 1753675,
+   "pods_last_days": 17.5701,
+   "next_order_by_in": 17.5701,
+   "next_before_arrival": false
+  },
+  "T_min": 48,
+  "T_max": 99,
+  "T_f": 39,
+  "cap": 709448,
+  "top_up": {
+   "cover_80": 138752,
+   "cover_95": 242752,
+   "p_needed": 0.4835,
+   "mean_if_needed": 123108.368,
+   "median_if_needed": 105751.6424,
+   "worst": 418756.955
+  },
+  "exact": {
+   "net_p": -15.2164,
+   "wait_p": 15.2164,
+   "left_p": 0.0,
+   "left_d": 0.0,
+   "spare_p": 16.9186,
+   "spare_d": 8.8694,
+   "need_p": 75.3787,
+   "need_d": 22.4636,
+   "bridge_p": 39.4329,
+   "bridge_d": 7.6128,
+   "shelf_p": 119.0012,
+   "shelf_d": 32.6262
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16902.0599
+  },
+  "state": "A",
+  "order_by_in": -4.3985,
+  "due_in": null,
+  "due_first": 0,
+  "at": "2026-11-30T20:39:00",
+  "money": {
+   "mean": 883408.8689,
+   "p5": 605448,
+   "p20": 709448,
+   "p50": 856144,
+   "lowest": 429443.045
+  },
+  "devices_out_since": "2026-11-30T08:14:05.729000",
+  "p_short": {
+   "min": 0.4835,
+   "suggested": 0.1606,
+   "max": 1.0
+  },
+  "plan_v1": {
+   "pods": 30,
+   "devices": 9,
+   "pieces": 39,
+   "goods": 675000,
+   "fees": 26175,
+   "cost": 701175,
+   "pods_last_days": 4.2733,
+   "next_order_by_in": 4.2733,
+   "next_before_arrival": true
+  },
+  "run_out": {
+   "min_week": 0.5408,
+   "suggested_week": 0.8453,
+   "max_rhythm": 0.045,
+   "suggested_on_next": 0.5724
+  },
+  "order_by_spare": {
+   "spare_pods": 12.8969,
+   "days_earlier": 3.728,
+   "p_on_day": 0.5724,
+   "empty_days_on_day": 1.0386,
+   "p_early": 0.052,
+   "empty_days_early": 0.041
+  },
+  "wait_days": {
+   "min": 1.1317,
+   "suggested": 0.2722
+  },
+  "cand": {
+   "high_pace": {
+    "spread": 0.5221,
+    "lam_p": 5.2658,
+    "lam_d": 1.6554,
+    "need": {
+     "pods": 117,
+     "devices": 32,
+     "pieces": 149,
+     "goods": 2570500,
+     "fees": 50925,
+     "cost": 2621425,
+     "pods_last_days": 16.928,
+     "next_order_by_in": 16.928,
+     "next_before_arrival": false
+    }
+   },
+   "orderby": {
+    "pods": 35,
+    "devices": 6,
+    "cost": 724125,
+    "empty_days": 7.0
+   },
+   "eoq": 95.5356,
+   "money": {
+    "0.05": {
+     "cap": 605448,
+     "pieces": 33,
+     "cost": 586825
+    },
+    "0.5": {
+     "cap": 856144,
+     "pieces": 48,
+     "cost": 848200
+    }
+   },
+   "fee_floor_5pct": 29
+  },
+  "card": {
+   "head": "The fund pays ₱6,907 (39 pcs: 33 pods, 6 devices) on pick-up 4 times in 5. That is below the minimum, ₱8,482 (48 pcs). Choose one: order ₱6,907 and order Batch 5 by Sat 5 Dec; or order the minimum with owner money ready on pick-up: ₱1,388 covers it 4 times in 5, ₱2,428 19 times in 20 (any is needed about 5 times in 10). Owner money counts as owner capital.",
+   "lines": [
+    "No devices on the shelf since Mon 30 Nov 08:14."
+   ],
+   "hint_min": "Less than this is expected to run out before a batch ordered a week later arrives. Even at this amount it does about 1 time in 2.",
+   "hint_max": "One batch plus its safety stock: it lasts until the next batch at the usual rhythm about 19 times in 20. More is stock for the batch after. The fund pays ₱7,094 on pick-up 4 times in 5."
+  },
+  "order_by": "Thu 26 Nov 11:05",
+  "order_at": "Mon 30 Nov 20:39",
+  "arrives": "Mon 7 Dec 20:39",
+  "order_by_day": "Thu 26 Nov",
+  "next_order_by_day": {
+   "min": "Mon 7 Dec",
+   "suggested": "Sat 5 Dec",
+   "max": "Fri 18 Dec"
+  }
+ },
+ "batch4_pickup": {
+  "at_0330": {
+   "p5": 605211,
+   "p20": 717227,
+   "p50": 881211,
+   "mean": 903212.8781,
+   "p_short": 0.2045,
+   "cover_80": 4173.0,
+   "cover_95": 116189.0,
+   "median_if_short": 51777.1968,
+   "mean_if_short": 71515.8391,
+   "due": "2026-12-08T03:18:19",
+   "pickup_from": "2026-12-06T00:00:00",
+   "pickup_to": "2026-12-10T00:00:00"
+  },
+  "now": {
+   "p5": 605223,
+   "p20": 717240,
+   "p50": 881223,
+   "mean": 903225.4161,
+   "p_short": 0.2045,
+   "cover_80": 4160.0,
+   "cover_95": 116177.0,
+   "median_if_short": 51764.6589,
+   "mean_if_short": 71503.3012,
+   "due": "2026-12-08T03:18:19",
+   "pickup_from": "2026-12-06T00:00:00",
+   "pickup_to": "2026-12-10T00:00:00"
+  },
+  "cost": 721400.0
+ },
+ "batch4_as_recorded": {
+  "box": {
+   "pods": 30,
+   "devices": 10,
+   "pieces": 40,
+   "goods": 695000,
+   "fees": 26400,
+   "cost": 721400,
+   "pods_last_days": 4.6177,
+   "next_order_by_in": 4.6177,
+   "next_before_arrival": true
+  },
+  "min": {
+   "pods": 38,
+   "devices": 8,
+   "pieces": 46,
+   "goods": 787000,
+   "fees": 27750,
+   "cost": 814750,
+   "pods_last_days": 7.0008,
+   "next_order_by_in": 7.0008,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 33,
+   "devices": 7,
+   "pieces": 40,
+   "goods": 684500,
+   "fees": 26400,
+   "cost": 710900,
+   "pods_last_days": 5.5113,
+   "next_order_by_in": 5.5113,
+   "next_before_arrival": true
+  },
+  "cap": 717211,
+  "status": "short",
+  "next_order_by": "Sat 5 Dec 18:07"
+ },
+ "as_built_now": {
+  "need_d": 21.3899,
+  "need_box": [
+   56,
+   22
+  ],
+  "order": {
+   "pods": 22,
+   "devices": 9,
+   "pieces": 31,
+   "goods": 543000,
+   "fees": 24375,
+   "cost": 567375,
+   "pods_last_days": 6.5635,
+   "next_order_by_in": 11.1988,
+   "next_before_arrival": true
+  }
+ },
+ "case_S_fund0": {
+  "label": "Stress: fund P0 now",
+  "status": "short",
+  "reasons": [
+   "fund_below_min",
+   "two_on_the_way",
+   "next_before_arrival",
+   "devices_out"
+  ],
+  "min": {
+   "pods": 24,
+   "devices": 3,
+   "pieces": 27,
+   "goods": 456000,
+   "fees": 23475,
+   "cost": 479475,
+   "pods_last_days": 7.1602,
+   "next_order_by_in": 11.7955,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 11,
+   "devices": 1,
+   "pieces": 12,
+   "goods": 201500,
+   "fees": 20100,
+   "cost": 221600,
+   "pods_last_days": 3.2818,
+   "next_order_by_in": 7.9171,
+   "next_before_arrival": true
+  },
+  "max": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "cap": 236554,
+  "top_up": {
+   "cover_80": 242921,
+   "cover_95": 354189,
+   "p_needed": 1.0,
+   "mean_if_needed": 163025.5269,
+   "median_if_needed": 139921.2746,
+   "worst": 1026867.8215
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16887.5637
+  },
+  "order_in": 4.6353
+ },
+ "case_S_fund_at_min": {
+  "label": "Stress: fund set so the cap just pays the minimum",
+  "status": "at_min",
+  "reasons": [
+   "two_on_the_way",
+   "devices_out"
+  ],
+  "min": {
+   "pods": 24,
+   "devices": 3,
+   "pieces": 27,
+   "goods": 456000,
+   "fees": 23475,
+   "cost": 479475,
+   "pods_last_days": 7.1602,
+   "next_order_by_in": 11.7955,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 24,
+   "devices": 3,
+   "pieces": 27,
+   "goods": 456000,
+   "fees": 23475,
+   "cost": 479475,
+   "pods_last_days": 7.1602,
+   "next_order_by_in": 11.7955,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "cap": 484475,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 106268,
+   "p_needed": 0.1953,
+   "mean_if_needed": 80459.5744,
+   "median_if_needed": 63000.2746,
+   "worst": 778946.8215
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16887.5637
+  },
+  "order_in": 4.6353
+ },
+ "case_S_fund10k": {
+  "label": "Stress: fund P10,000 now",
+  "status": "between",
+  "reasons": [
+   "two_on_the_way",
+   "devices_out"
+  ],
+  "min": {
+   "pods": 24,
+   "devices": 3,
+   "pieces": 27,
+   "goods": 456000,
+   "fees": 23475,
+   "cost": 479475,
+   "pods_last_days": 7.1602,
+   "next_order_by_in": 11.7955,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 53,
+   "devices": 16,
+   "pieces": 69,
+   "goods": 1194500,
+   "fees": 32925,
+   "cost": 1227425,
+   "pods_last_days": 15.8121,
+   "next_order_by_in": 20.4474,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "cap": 1236554,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 0,
+   "p_needed": 0.0,
+   "mean_if_needed": 26867.8215,
+   "median_if_needed": 26867.8215,
+   "worst": 26867.8215
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16887.5637
+  },
+  "order_in": 4.6353
+ },
+ "case_S_fund50k": {
+  "label": "Stress: fund P50,000 now",
+  "status": "at_max",
+  "reasons": [
+   "two_on_the_way",
+   "devices_out"
+  ],
+  "min": {
+   "pods": 24,
+   "devices": 3,
+   "pieces": 27,
+   "goods": 456000,
+   "fees": 23475,
+   "cost": 479475,
+   "pods_last_days": 7.1602,
+   "next_order_by_in": 11.7955,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "cap": 5236554,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 0,
+   "p_needed": 0.0,
+   "mean_if_needed": null,
+   "median_if_needed": null,
+   "worst": 0.0
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16887.5637
+  },
+  "order_in": 4.6353
+ },
+ "case_S_slow_pods": {
+  "label": "Stress: pods at 0.3 a day (the fee floor binds)",
+  "status": "between",
+  "reasons": [
+   "devices_out"
+  ],
+  "min": {
+   "pods": 4,
+   "devices": 10,
+   "pieces": 14,
+   "goods": 266000,
+   "fees": 20550,
+   "cost": 286550,
+   "pods_last_days": 13.3333,
+   "next_order_by_in": 136.3333,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 8,
+   "devices": 21,
+   "pieces": 29,
+   "goods": 552000,
+   "fees": 23925,
+   "cost": 575925,
+   "pods_last_days": 26.6667,
+   "next_order_by_in": 149.6667,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 8,
+   "devices": 22,
+   "pieces": 30,
+   "goods": 572000,
+   "fees": 24150,
+   "cost": 596150,
+   "pods_last_days": 26.6667,
+   "next_order_by_in": 149.6667,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 8,
+   "devices": 22,
+   "pieces": 30,
+   "goods": 572000,
+   "fees": 24150,
+   "cost": 596150,
+   "pods_last_days": 26.6667,
+   "next_order_by_in": 149.6667,
+   "next_before_arrival": false
+  },
+  "cap": 586607,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 0,
+   "p_needed": 0.0,
+   "mean_if_needed": null,
+   "median_if_needed": null,
+   "worst": 628998.8047
+  },
+  "floors": {
+   "fee_pieces": 14,
+   "supplier_pieces": null,
+   "floor": 14,
+   "margin": 15540.5243
+  },
+  "order_in": 123.0
+ },
+ "case_S_slow_devices": {
+  "label": "Stress: Batch 4 at its order moment, devices at 0.1 a day (the 30-day guard binds)",
+  "status": "between",
+  "reasons": [
+   "max_30_days",
+   "devices_out"
+  ],
+  "min": {
+   "pods": 38,
+   "devices": 1,
+   "pieces": 39,
+   "goods": 647000,
+   "fees": 26175,
+   "cost": 673175,
+   "pods_last_days": 7.0008,
+   "next_order_by_in": 7.0008,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 40,
+   "devices": 1,
+   "pieces": 41,
+   "goods": 680000,
+   "fees": 26625,
+   "cost": 706625,
+   "pods_last_days": 7.5966,
+   "next_order_by_in": 7.5966,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 74,
+   "devices": 3,
+   "pieces": 77,
+   "goods": 1281000,
+   "fees": 34725,
+   "cost": 1315725,
+   "pods_last_days": 17.7248,
+   "next_order_by_in": 17.7248,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 74,
+   "devices": 4,
+   "pieces": 78,
+   "goods": 1301000,
+   "fees": 34950,
+   "cost": 1335950,
+   "pods_last_days": 17.7248,
+   "next_order_by_in": 17.7248,
+   "next_before_arrival": false
+  },
+  "cap": 717211,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 67981,
+   "p_needed": 0.1075,
+   "mean_if_needed": 66023.1707,
+   "median_if_needed": 66981.1223,
+   "worst": 243568.8744
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 17427.6821
+  },
+  "order_in": 0.0
+ },
+ "case_S_supplier_120": {
+  "label": "Stress: a supplier minimum of 120 pieces (not in this build)",
+  "status": "short",
+  "reasons": [
+   "fund_below_min",
+   "two_on_the_way",
+   "floor_over_need",
+   "devices_out"
+  ],
+  "min": {
+   "pods": 96,
+   "devices": 24,
+   "pieces": 120,
+   "goods": 2064000,
+   "fees": 44400,
+   "cost": 2108400,
+   "pods_last_days": 28.6408,
+   "next_order_by_in": 33.2761,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 26,
+   "devices": 6,
+   "pieces": 32,
+   "goods": 549000,
+   "fees": 24600,
+   "cost": 573600,
+   "pods_last_days": 7.7569,
+   "next_order_by_in": 12.3922,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 96,
+   "devices": 24,
+   "pieces": 120,
+   "goods": 2064000,
+   "fees": 44400,
+   "cost": 2108400,
+   "pods_last_days": 28.6408,
+   "next_order_by_in": 33.2761,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods": 1264000,
+   "fees": 33825,
+   "cost": 1297825,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "cap": 581554,
+  "top_up": {
+   "cover_80": 1526846,
+   "cover_95": 1638114,
+   "p_needed": 1.0,
+   "mean_if_needed": 1446950.5269,
+   "median_if_needed": 1423846.2746,
+   "worst": 2310792.8215
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": 120,
+   "floor": 120,
+   "margin": 16887.5637
+  },
+  "order_in": 4.6353
+ },
+ "case_S_no_devices": {
+  "label": "Stress: devices stop selling (synthetic: the data can't produce it)",
+  "status": "between",
+  "reasons": [
+   "two_on_the_way",
+   "devices_out"
+  ],
+  "min": {
+   "pods": 24,
+   "devices": 0,
+   "pieces": 24,
+   "goods": 396000,
+   "fees": 22800,
+   "cost": 418800,
+   "pods_last_days": 7.1602,
+   "next_order_by_in": 11.7955,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 33,
+   "devices": 0,
+   "pieces": 33,
+   "goods": 544500,
+   "fees": 24825,
+   "cost": 569325,
+   "pods_last_days": 9.8453,
+   "next_order_by_in": 14.4806,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 56,
+   "devices": 0,
+   "pieces": 56,
+   "goods": 924000,
+   "fees": 30000,
+   "cost": 954000,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 56,
+   "devices": 0,
+   "pieces": 56,
+   "goods": 924000,
+   "fees": 30000,
+   "cost": 954000,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 21.3424,
+   "next_before_arrival": false
+  },
+  "cap": 581554,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 0,
+   "p_needed": 0.029,
+   "mean_if_needed": 44356.9679,
+   "median_if_needed": 38192.8215,
+   "worst": 621192.8215
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 17500.0
+  },
+  "order_in": 4.6353
+ },
+ "case_S_plus40": {
+  "label": "Stress: 40 more pods on the shelf (the order-by further ahead)",
+  "status": "at_max",
+  "reasons": [
+   "devices_out"
+  ],
+  "min": {
+   "pods": 24,
+   "devices": 8,
+   "pieces": 32,
+   "goods": 556000,
+   "fees": 24600,
+   "cost": 580600,
+   "pods_last_days": 7.1602,
+   "next_order_by_in": 23.7292,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 56,
+   "devices": 22,
+   "pieces": 78,
+   "goods": 1364000,
+   "fees": 34950,
+   "cost": 1398950,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 33.2761,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 56,
+   "devices": 22,
+   "pieces": 78,
+   "goods": 1364000,
+   "fees": 34950,
+   "cost": 1398950,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 33.2761,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 56,
+   "devices": 22,
+   "pieces": 78,
+   "goods": 1364000,
+   "fees": 34950,
+   "cost": 1398950,
+   "pods_last_days": 16.7071,
+   "next_order_by_in": 33.2761,
+   "next_before_arrival": false
+  },
+  "cap": 2027621,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 0,
+   "p_needed": 0.0,
+   "mean_if_needed": null,
+   "median_if_needed": null,
+   "worst": 0.0
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16887.5637
+  },
+  "order_in": 16.569
+ },
+ "case_S_A_fund50k": {
+  "label": "Stress: Batch 4 at its order moment with P50,000 in the fund",
+  "status": "at_max",
+  "reasons": [
+   "devices_out"
+  ],
+  "min": {
+   "pods": 38,
+   "devices": 8,
+   "pieces": 46,
+   "goods": 787000,
+   "fees": 27750,
+   "cost": 814750,
+   "pods_last_days": 7.0008,
+   "next_order_by_in": 7.0008,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 74,
+   "devices": 23,
+   "pieces": 97,
+   "goods": 1681000,
+   "fees": 39225,
+   "cost": 1720225,
+   "pods_last_days": 17.7248,
+   "next_order_by_in": 17.7248,
+   "next_before_arrival": false
+  },
+  "max": {
+   "pods": 74,
+   "devices": 23,
+   "pieces": 97,
+   "goods": 1681000,
+   "fees": 39225,
+   "cost": 1720225,
+   "pods_last_days": 17.7248,
+   "next_order_by_in": 17.7248,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 74,
+   "devices": 23,
+   "pieces": 97,
+   "goods": 1681000,
+   "fees": 39225,
+   "cost": 1720225,
+   "pods_last_days": 17.7248,
+   "next_order_by_in": 17.7248,
+   "next_before_arrival": false
+  },
+  "cap": 5372211,
+  "top_up": {
+   "cover_80": 0,
+   "cover_95": 0,
+   "p_needed": 0.0,
+   "mean_if_needed": null,
+   "median_if_needed": null,
+   "worst": 0.0
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16888.2653
+  },
+  "order_in": 0.0
+ },
+ "case_S_A_fund0": {
+  "label": "Stress: Batch 4 at its order moment with P0 in the fund",
+  "status": "short",
+  "reasons": [
+   "fund_below_min",
+   "next_before_arrival",
+   "devices_out"
+  ],
+  "min": {
+   "pods": 38,
+   "devices": 8,
+   "pieces": 46,
+   "goods": 787000,
+   "fees": 27750,
+   "cost": 814750,
+   "pods_last_days": 7.0008,
+   "next_order_by_in": 7.0008,
+   "next_before_arrival": false
+  },
+  "suggested": {
+   "pods": 17,
+   "devices": 3,
+   "pieces": 20,
+   "goods": 340500,
+   "fees": 21900,
+   "cost": 362400,
+   "pods_last_days": 0.7451,
+   "next_order_by_in": 0.7451,
+   "next_before_arrival": true
+  },
+  "max": {
+   "pods": 74,
+   "devices": 23,
+   "pieces": 97,
+   "goods": 1681000,
+   "fees": 39225,
+   "cost": 1720225,
+   "pods_last_days": 17.7248,
+   "next_order_by_in": 17.7248,
+   "next_before_arrival": false
+  },
+  "need": {
+   "pods": 74,
+   "devices": 23,
+   "pieces": 97,
+   "goods": 1681000,
+   "fees": 39225,
+   "cost": 1720225,
+   "pods_last_days": 17.7248,
+   "next_order_by_in": 17.7248,
+   "next_before_arrival": false
+  },
+  "cap": 372211,
+  "top_up": {
+   "cover_80": 442539,
+   "cover_95": 554556,
+   "p_needed": 0.8756,
+   "mean_if_needed": 304803.5761,
+   "median_if_needed": 312556.1223,
+   "worst": 730143.8744
+  },
+  "floors": {
+   "fee_pieces": 12,
+   "supplier_pieces": null,
+   "floor": 12,
+   "margin": 16888.2653
+  },
+  "order_in": 0.0
+ },
+ "sensitivity_now": {
+  "pods' pace 2.22 (Batches 1-2 only)": {
+   "min": 24,
+   "min_cost": 446800,
+   "max": 61,
+   "max_cost": 1114625,
+   "suggested": 40,
+   "suggested_cost": 735400,
+   "cap": 736598,
+   "status": "between",
+   "order_by": "Fri 11 Dec",
+   "gap": 7.0
+  },
+  "pods' pace 3.05 (the 18:45 value)": {
+   "min": 26,
+   "min_cost": 466250,
+   "max": 69,
+   "max_cost": 1234425,
+   "suggested": 36,
+   "suggested_cost": 644000,
+   "cap": 650554,
+   "status": "between",
+   "order_by": "Sun 6 Dec",
+   "gap": 7.0
+  },
+  "pods' pace live": {
+   "min": 27,
+   "min_cost": 479475,
+   "max": 73,
+   "max_cost": 1297825,
+   "suggested": 32,
+   "suggested_cost": 570100,
+   "cap": 581554,
+   "status": "between",
+   "order_by": "Sat 5 Dec",
+   "gap": 7.0
+  },
+  "pods' pace 4.0": {
+   "min": 29,
+   "min_cost": 505925,
+   "max": 81,
+   "max_cost": 1424625,
+   "suggested": 23,
+   "suggested_cost": 405575,
+   "cap": 416494,
+   "status": "short",
+   "order_by": "Thu 3 Dec",
+   "gap": 7.0
+  },
+  "next batch 5 days later (gap)": {
+   "min": 27,
+   "min_cost": 479475,
+   "max": 73,
+   "max_cost": 1297825,
+   "suggested": 32,
+   "suggested_cost": 570100,
+   "cap": 581554,
+   "status": "between",
+   "order_by": "Sat 5 Dec",
+   "gap": 7.0
+  },
+  "next batch 10 days later (gap)": {
+   "min": 40,
+   "min_cost": 707400,
+   "max": 73,
+   "max_cost": 1297825,
+   "suggested": 32,
+   "suggested_cost": 570100,
+   "cap": 581554,
+   "status": "short",
+   "order_by": "Sat 5 Dec",
+   "gap": 10.0
+  },
+  "delivery 5 days": {
+   "min": 29,
+   "min_cost": 519925,
+   "max": 74,
+   "max_cost": 1321550,
+   "suggested": 32,
+   "suggested_cost": 573600,
+   "cap": 581554,
+   "status": "between",
+   "order_by": "Mon 7 Dec",
+   "gap": 7.0
+  },
+  "delivery 10 days (gap = 10)": {
+   "min": 37,
+   "min_cost": 646725,
+   "max": 71,
+   "max_cost": 1253875,
+   "suggested": 33,
+   "suggested_cost": 579825,
+   "cap": 581554,
+   "status": "short",
+   "order_by": "Wed 2 Dec",
+   "gap": 10.0
+  }
+ },
+ "candidates_now": {
+  "high_pace": {
+   "spread": 0.4999,
+   "lam_p": 5.0274,
+   "lam_d": 1.6312,
+   "need": {
+    "pods": 100,
+    "devices": 28,
+    "pieces": 128,
+    "goods": 2210000,
+    "fees": 46200,
+    "cost": 2256200,
+    "pods_last_days": 16.013,
+    "next_order_by_in": 20.6483,
+    "next_before_arrival": false
+   }
+  },
+  "orderby": {
+   "pods": 16,
+   "devices": 1,
+   "cost": 305225,
+   "empty_days": 7.0
+  },
+  "eoq": 94.343,
+  "money": {
+   "0.05": {
+    "cap": 470286,
+    "pieces": 26,
+    "cost": 462750
+   },
+   "0.5": {
+    "cap": 684554,
+    "pieces": 38,
+    "cost": 673950
+   }
+  },
+  "fee_floor_5pct": 29,
+  "empty_day": 49453.5303
+ },
+ "golden_A_flavours_new_order": {
+  "a98e9345": 3,
+  "f79721dd": 3,
+  "04a2b3c7": 5,
+  "038946f7": 3,
+  "c77fdb3e": 3,
+  "1c8ad5e7": 1,
+  "04adcf96": 1,
+  "bffb3bca": 0,
+  "e8fc0ba3": 3,
+  "c1650427": 2
+ },
+ "test_cases": {
+  "T1_between": {
+   "input": {
+    "lam_p": 4.0,
+    "lam_d": 1.0,
+    "L": 7.0,
+    "sigma": 1.5,
+    "R": 9.0,
+    "lump_p": 1.0,
+    "lump_d": 1.0,
+    "on_p": 0,
+    "on_d": 0,
+    "otw": [],
+    "order_in": 0.0,
+    "unit_p": 16500,
+    "unit_d": 20000,
+    "price_p": 34000,
+    "price_d": 35000,
+    "fee_fixed": 17400,
+    "fee_pc": 225,
+    "cap": 1400000,
+    "p20": 1400000,
+    "p5": 300000,
+    "supplier_min": null,
+    "gap_min": 7.0
+   },
+   "status": "between",
+   "reasons": [
+    "devices_out"
+   ],
+   "gap": 7.0,
+   "exact": {
+    "net_p": -28.0,
+    "wait_p": 28.0,
+    "left_p": 0.0,
+    "left_d": 0.0,
+    "spare_p": 16.45,
+    "spare_d": 7.0274,
+    "need_p": 80.45,
+    "need_d": 16.0274,
+    "bridge_p": 56.0,
+    "bridge_d": 7.0,
+    "shelf_p": 148.0,
+    "shelf_d": 30.0
+   },
+   "fee_floor": 12,
+   "min": {
+    "pods": 56,
+    "devices": 7,
+    "pieces": 63,
+    "goods": 1064000,
+    "fees": 31575,
+    "cost": 1095575,
+    "pods_last_days": 7.0,
+    "next_order_by_in": 7.0,
+    "next_before_arrival": false
+   },
+   "max": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "suggested": {
+    "pods": 68,
+    "devices": 12,
+    "pieces": 80,
+    "goods": 1362000,
+    "fees": 35400,
+    "cost": 1397400,
+    "pods_last_days": 10.0,
+    "next_order_by_in": 10.0,
+    "next_before_arrival": false
+   },
+   "need": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "top_up": {
+    "cover_80": 0,
+    "cover_95": 795575
+   }
+  },
+  "T2_short": {
+   "input": {
+    "lam_p": 4.0,
+    "lam_d": 1.0,
+    "L": 7.0,
+    "sigma": 1.5,
+    "R": 9.0,
+    "lump_p": 1.0,
+    "lump_d": 1.0,
+    "on_p": 0,
+    "on_d": 0,
+    "otw": [],
+    "order_in": 0.0,
+    "unit_p": 16500,
+    "unit_d": 20000,
+    "price_p": 34000,
+    "price_d": 35000,
+    "fee_fixed": 17400,
+    "fee_pc": 225,
+    "cap": 800000,
+    "p20": 800000,
+    "p5": 300000,
+    "supplier_min": null,
+    "gap_min": 7.0
+   },
+   "status": "short",
+   "reasons": [
+    "fund_below_min",
+    "next_before_arrival",
+    "devices_out"
+   ],
+   "gap": 7.0,
+   "exact": {
+    "net_p": -28.0,
+    "wait_p": 28.0,
+    "left_p": 0.0,
+    "left_d": 0.0,
+    "spare_p": 16.45,
+    "spare_d": 7.0274,
+    "need_p": 80.45,
+    "need_d": 16.0274,
+    "bridge_p": 56.0,
+    "bridge_d": 7.0,
+    "shelf_p": 148.0,
+    "shelf_d": 30.0
+   },
+   "fee_floor": 12,
+   "min": {
+    "pods": 56,
+    "devices": 7,
+    "pieces": 63,
+    "goods": 1064000,
+    "fees": 31575,
+    "cost": 1095575,
+    "pods_last_days": 7.0,
+    "next_order_by_in": 7.0,
+    "next_before_arrival": false
+   },
+   "max": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "suggested": {
+    "pods": 40,
+    "devices": 5,
+    "pieces": 45,
+    "goods": 760000,
+    "fees": 27525,
+    "cost": 787525,
+    "pods_last_days": 3.0,
+    "next_order_by_in": 3.0,
+    "next_before_arrival": true
+   },
+   "need": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "top_up": {
+    "cover_80": 295575,
+    "cover_95": 795575
+   }
+  },
+  "T3_at_min": {
+   "input": {
+    "lam_p": 4.0,
+    "lam_d": 1.0,
+    "L": 7.0,
+    "sigma": 1.5,
+    "R": 9.0,
+    "lump_p": 1.0,
+    "lump_d": 1.0,
+    "on_p": 0,
+    "on_d": 0,
+    "otw": [],
+    "order_in": 0.0,
+    "unit_p": 16500,
+    "unit_d": 20000,
+    "price_p": 34000,
+    "price_d": 35000,
+    "fee_fixed": 17400,
+    "fee_pc": 225,
+    "cap": 1095575,
+    "p20": 1095575,
+    "p5": 300000,
+    "supplier_min": null,
+    "gap_min": 7.0
+   },
+   "status": "at_min",
+   "reasons": [
+    "devices_out"
+   ],
+   "gap": 7.0,
+   "exact": {
+    "net_p": -28.0,
+    "wait_p": 28.0,
+    "left_p": 0.0,
+    "left_d": 0.0,
+    "spare_p": 16.45,
+    "spare_d": 7.0274,
+    "need_p": 80.45,
+    "need_d": 16.0274,
+    "bridge_p": 56.0,
+    "bridge_d": 7.0,
+    "shelf_p": 148.0,
+    "shelf_d": 30.0
+   },
+   "fee_floor": 12,
+   "min": {
+    "pods": 56,
+    "devices": 7,
+    "pieces": 63,
+    "goods": 1064000,
+    "fees": 31575,
+    "cost": 1095575,
+    "pods_last_days": 7.0,
+    "next_order_by_in": 7.0,
+    "next_before_arrival": false
+   },
+   "max": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "suggested": {
+    "pods": 56,
+    "devices": 7,
+    "pieces": 63,
+    "goods": 1064000,
+    "fees": 31575,
+    "cost": 1095575,
+    "pods_last_days": 7.0,
+    "next_order_by_in": 7.0,
+    "next_before_arrival": false
+   },
+   "need": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "top_up": {
+    "cover_80": 0,
+    "cover_95": 795575
+   }
+  },
+  "T4_at_max": {
+   "input": {
+    "lam_p": 4.0,
+    "lam_d": 1.0,
+    "L": 7.0,
+    "sigma": 1.5,
+    "R": 9.0,
+    "lump_p": 1.0,
+    "lump_d": 1.0,
+    "on_p": 0,
+    "on_d": 0,
+    "otw": [],
+    "order_in": 0.0,
+    "unit_p": 16500,
+    "unit_d": 20000,
+    "price_p": 34000,
+    "price_d": 35000,
+    "fee_fixed": 17400,
+    "fee_pc": 225,
+    "cap": 2000000,
+    "p20": 2000000,
+    "p5": 300000,
+    "supplier_min": null,
+    "gap_min": 7.0
+   },
+   "status": "at_max",
+   "reasons": [
+    "devices_out"
+   ],
+   "gap": 7.0,
+   "exact": {
+    "net_p": -28.0,
+    "wait_p": 28.0,
+    "left_p": 0.0,
+    "left_d": 0.0,
+    "spare_p": 16.45,
+    "spare_d": 7.0274,
+    "need_p": 80.45,
+    "need_d": 16.0274,
+    "bridge_p": 56.0,
+    "bridge_d": 7.0,
+    "shelf_p": 148.0,
+    "shelf_d": 30.0
+   },
+   "fee_floor": 12,
+   "min": {
+    "pods": 56,
+    "devices": 7,
+    "pieces": 63,
+    "goods": 1064000,
+    "fees": 31575,
+    "cost": 1095575,
+    "pods_last_days": 7.0,
+    "next_order_by_in": 7.0,
+    "next_before_arrival": false
+   },
+   "max": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "suggested": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "need": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "top_up": {
+    "cover_80": 0,
+    "cover_95": 795575
+   }
+  },
+  "T5_nothing_fits": {
+   "input": {
+    "lam_p": 4.0,
+    "lam_d": 1.0,
+    "L": 7.0,
+    "sigma": 1.5,
+    "R": 9.0,
+    "lump_p": 1.0,
+    "lump_d": 1.0,
+    "on_p": 0,
+    "on_d": 0,
+    "otw": [],
+    "order_in": 0.0,
+    "unit_p": 16500,
+    "unit_d": 20000,
+    "price_p": 34000,
+    "price_d": 35000,
+    "fee_fixed": 17400,
+    "fee_pc": 225,
+    "cap": 0,
+    "p20": -50000,
+    "p5": -120000,
+    "supplier_min": null,
+    "gap_min": 7.0
+   },
+   "status": "short",
+   "reasons": [
+    "fund_below_min",
+    "devices_out"
+   ],
+   "gap": 7.0,
+   "exact": {
+    "net_p": -28.0,
+    "wait_p": 28.0,
+    "left_p": 0.0,
+    "left_d": 0.0,
+    "spare_p": 16.45,
+    "spare_d": 7.0274,
+    "need_p": 80.45,
+    "need_d": 16.0274,
+    "bridge_p": 56.0,
+    "bridge_d": 7.0,
+    "shelf_p": 148.0,
+    "shelf_d": 30.0
+   },
+   "fee_floor": 12,
+   "min": {
+    "pods": 56,
+    "devices": 7,
+    "pieces": 63,
+    "goods": 1064000,
+    "fees": 31575,
+    "cost": 1095575,
+    "pods_last_days": 7.0,
+    "next_order_by_in": 7.0,
+    "next_before_arrival": false
+   },
+   "max": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "suggested": {
+    "pods": 0,
+    "devices": 0,
+    "pieces": 0,
+    "goods": 0,
+    "fees": 0,
+    "cost": 0,
+    "pods_last_days": 0.0,
+    "next_order_by_in": 0.0,
+    "next_before_arrival": true
+   },
+   "need": {
+    "pods": 81,
+    "devices": 17,
+    "pieces": 98,
+    "goods": 1676500,
+    "fees": 39450,
+    "cost": 1715950,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "top_up": {
+    "cover_80": 1145575,
+    "cover_95": 1215575
+   }
+  },
+  "T6_fee_floor": {
+   "input": {
+    "lam_p": 0.5,
+    "lam_d": 0.1,
+    "L": 7.0,
+    "sigma": 1.5,
+    "R": 9.0,
+    "lump_p": 1.0,
+    "lump_d": 1.0,
+    "on_p": 3,
+    "on_d": 1,
+    "otw": [],
+    "order_in": 0.0,
+    "unit_p": 16500,
+    "unit_d": 20000,
+    "price_p": 34000,
+    "price_d": 35000,
+    "fee_fixed": 17400,
+    "fee_pc": 225,
+    "cap": 400000,
+    "p20": 400000,
+    "p5": 300000,
+    "supplier_min": null,
+    "gap_min": 7.0
+   },
+   "status": "at_max",
+   "reasons": [],
+   "gap": 7.0,
+   "exact": {
+    "net_p": -0.5,
+    "wait_p": 0.5,
+    "left_p": 0.0,
+    "left_d": 0.3,
+    "spare_p": 4.8136,
+    "spare_d": 2.0954,
+    "need_p": 9.8136,
+    "need_d": 2.6954,
+    "bridge_p": 4.0,
+    "bridge_d": 0.4,
+    "shelf_p": 15.5,
+    "shelf_d": 2.7
+   },
+   "fee_floor": 12,
+   "min": {
+    "pods": 9,
+    "devices": 3,
+    "pieces": 12,
+    "goods": 208500,
+    "fees": 20100,
+    "cost": 228600,
+    "pods_last_days": 17.0,
+    "next_order_by_in": 17.0,
+    "next_before_arrival": false
+   },
+   "max": {
+    "pods": 10,
+    "devices": 3,
+    "pieces": 13,
+    "goods": 225000,
+    "fees": 20325,
+    "cost": 245325,
+    "pods_last_days": 19.0,
+    "next_order_by_in": 19.0,
+    "next_before_arrival": false
+   },
+   "suggested": {
+    "pods": 10,
+    "devices": 3,
+    "pieces": 13,
+    "goods": 225000,
+    "fees": 20325,
+    "cost": 245325,
+    "pods_last_days": 19.0,
+    "next_order_by_in": 19.0,
+    "next_before_arrival": false
+   },
+   "need": {
+    "pods": 10,
+    "devices": 3,
+    "pieces": 13,
+    "goods": 225000,
+    "fees": 20325,
+    "cost": 245325,
+    "pods_last_days": 19.0,
+    "next_order_by_in": 19.0,
+    "next_before_arrival": false
+   },
+   "top_up": {
+    "cover_80": 0,
+    "cover_95": 0
+   }
+  },
+  "T7_on_the_way": {
+   "input": {
+    "lam_p": 3.0,
+    "lam_d": 1.0,
+    "L": 7.0,
+    "sigma": 1.5,
+    "R": 9.0,
+    "lump_p": 1.0,
+    "lump_d": 1.0,
+    "on_p": 4,
+    "on_d": 0,
+    "otw": [
+     {
+      "pods": 30,
+      "devices": 15,
+      "due_in": 5.0
+     }
+    ],
+    "order_in": 3.0,
+    "unit_p": 16500,
+    "unit_d": 20000,
+    "price_p": 34000,
+    "price_d": 35000,
+    "fee_fixed": 17400,
+    "fee_pc": 225,
+    "cap": 600000,
+    "p20": 600000,
+    "p5": 300000,
+    "supplier_min": null,
+    "gap_min": 7.0
+   },
+   "status": "between",
+   "reasons": [
+    "two_on_the_way",
+    "devices_out"
+   ],
+   "gap": 7.0,
+   "exact": {
+    "net_p": 4.0,
+    "wait_p": 0.0,
+    "left_p": 4.0,
+    "left_d": 10.0,
+    "spare_p": 13.5899,
+    "spare_d": 7.0274,
+    "need_p": 36.5899,
+    "need_d": 6.0274,
+    "bridge_p": 17.0,
+    "bridge_d": 0.0,
+    "shelf_p": 86.0,
+    "shelf_d": 20.0
+   },
+   "fee_floor": 12,
+   "min": {
+    "pods": 17,
+    "devices": 0,
+    "pieces": 17,
+    "goods": 280500,
+    "fees": 21225,
+    "cost": 301725,
+    "pods_last_days": 7.0,
+    "next_order_by_in": 10.0,
+    "next_before_arrival": false
+   },
+   "max": {
+    "pods": 37,
+    "devices": 7,
+    "pieces": 44,
+    "goods": 750500,
+    "fees": 27300,
+    "cost": 777800,
+    "pods_last_days": 13.6667,
+    "next_order_by_in": 16.6667,
+    "next_before_arrival": false
+   },
+   "suggested": {
+    "pods": 29,
+    "devices": 4,
+    "pieces": 33,
+    "goods": 558500,
+    "fees": 24825,
+    "cost": 583325,
+    "pods_last_days": 11.0,
+    "next_order_by_in": 14.0,
+    "next_before_arrival": false
+   },
+   "need": {
+    "pods": 37,
+    "devices": 7,
+    "pieces": 44,
+    "goods": 750500,
+    "fees": 27300,
+    "cost": 777800,
+    "pods_last_days": 13.6667,
+    "next_order_by_in": 16.6667,
+    "next_before_arrival": false
+   },
+   "top_up": {
+    "cover_80": 0,
+    "cover_95": 1725
+   }
+  },
+  "T8_slow_devices": {
+   "input": {
+    "lam_p": 4.0,
+    "lam_d": 0.03,
+    "L": 7.0,
+    "sigma": 1.5,
+    "R": 9.0,
+    "lump_p": 1.0,
+    "lump_d": 1.0,
+    "on_p": 0,
+    "on_d": 0,
+    "otw": [],
+    "order_in": 0.0,
+    "unit_p": 16500,
+    "unit_d": 20000,
+    "price_p": 34000,
+    "price_d": 35000,
+    "fee_fixed": 17400,
+    "fee_pc": 225,
+    "cap": 2000000,
+    "p20": 2000000,
+    "p5": 300000,
+    "supplier_min": null,
+    "gap_min": 7.0
+   },
+   "status": "at_max",
+   "reasons": [
+    "max_30_days",
+    "devices_out"
+   ],
+   "gap": 7.0,
+   "exact": {
+    "net_p": -28.0,
+    "wait_p": 28.0,
+    "left_p": 0.0,
+    "left_d": 0.0,
+    "spare_p": 16.45,
+    "spare_d": 1.1421,
+    "need_p": 80.45,
+    "need_d": 1.4121,
+    "bridge_p": 56.0,
+    "bridge_d": 0.21,
+    "shelf_p": 148.0,
+    "shelf_d": 0.9
+   },
+   "fee_floor": 12,
+   "min": {
+    "pods": 56,
+    "devices": 1,
+    "pieces": 57,
+    "goods": 944000,
+    "fees": 30225,
+    "cost": 974225,
+    "pods_last_days": 7.0,
+    "next_order_by_in": 7.0,
+    "next_before_arrival": false
+   },
+   "max": {
+    "pods": 81,
+    "devices": 1,
+    "pieces": 82,
+    "goods": 1356500,
+    "fees": 35850,
+    "cost": 1392350,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "suggested": {
+    "pods": 81,
+    "devices": 1,
+    "pieces": 82,
+    "goods": 1356500,
+    "fees": 35850,
+    "cost": 1392350,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "need": {
+    "pods": 81,
+    "devices": 2,
+    "pieces": 83,
+    "goods": 1376500,
+    "fees": 36075,
+    "cost": 1412575,
+    "pods_last_days": 13.25,
+    "next_order_by_in": 13.25,
+    "next_before_arrival": false
+   },
+   "top_up": {
+    "cover_80": 0,
+    "cover_95": 674225
+   }
+  }
+ },
+ "range_json_now": {
+  "status": "between",
+  "rag": "green",
+  "reasons": [
+   "two_on_the_way",
+   "devices_out"
+  ],
+  "order_at": "2026-12-05T18:53:38+08:00",
+  "arrives_about": "2026-12-12T18:53:38+08:00",
+  "gap_days": 7.0,
+  "min": {
+   "pods": 24,
+   "devices": 3,
+   "pieces": 27,
+   "goods_cents": 456000,
+   "fees_cents": 23475,
+   "cost_cents": 479475,
+   "pods_last_days": 7.2,
+   "next_order_by": "2026-12-12T22:44:18+08:00"
+  },
+  "max": {
+   "pods": 56,
+   "devices": 17,
+   "pieces": 73,
+   "goods_cents": 1264000,
+   "fees_cents": 33825,
+   "cost_cents": 1297825,
+   "pods_last_days": 16.7,
+   "next_order_by": "2026-12-22T11:51:52+08:00"
+  },
+  "suggested": {
+   "pods": 27,
+   "devices": 5,
+   "pieces": 32,
+   "goods_cents": 545500,
+   "fees_cents": 24600,
+   "cost_cents": 570100,
+   "pods_last_days": 8.1,
+   "next_order_by": "2026-12-13T20:13:08+08:00"
+  },
+  "top_up": {
+   "p_needed": 0.0651,
+   "cover_80_cents": 0,
+   "cover_95_cents": 9189,
+   "mean_if_needed_cents": 57580
+  },
+  "exact": {
+   "waiting_pods": 0.0,
+   "left_pods": 0.0,
+   "left_devices": 4.94,
+   "bridge_pods": 23.46,
+   "bridge_devices": 2.67,
+   "need_pods": 55.43,
+   "need_devices": 16.45
+  },
+  "fee_floor_pieces": 12,
+  "devices_out_since": "2026-11-30T08:14:05+08:00"
+ },
+ "live_inputs": {
+  "run_at": "2026-12-01T03:38:47",
+  "fund": 345000,
+  "owed": 961000,
+  "open_sales": 16,
+  "reserve": 0,
+  "gp_pc": 15975.1648,
+  "empty_day": 49453.5303,
+  "credit_share": 0.7599,
+  "usual": 9,
+  "late_after": 11,
+  "very_late_after": 18,
+  "lam_p": 3.3519,
+  "lam_d": 1.0875,
+  "mu": 2.2201,
+  "W": 5.1328,
+  "pods3": 21.0,
+  "t3": 2.3703,
+  "L": 7.0,
+  "sigL": 1.75,
+  "lump_p": 1.0247,
+  "lump_d": 1.2,
+  "pmf_pod": {
+   "1": 0.9875,
+   "2": 0.0125
+  },
+  "spread": 0.4999,
+  "fee_fixed": 17400.0,
+  "fee_per_piece": 225.0,
+  "on_hand": {
+   "pod": 9,
+   "device": 0
+  },
+  "devices_out_since": "2026-11-30T08:14:05.729000",
+  "batch4": {
+   "no": 4,
+   "pods": 30,
+   "devices": 10,
+   "cost": 721400.0,
+   "ordered_at": "2026-12-01T03:18:19",
+   "paid": 0,
+   "lines": {
+    "038946f7": 3,
+    "04a2b3c7": 3,
+    "04adcf96": 3,
+    "1c8ad5e7": 3,
+    "a98e9345": 3,
+    "bffb3bca": 3,
+    "c1650427": 3,
+    "c77fdb3e": 3,
+    "e8fc0ba3": 3,
+    "f79721dd": 3,
+    "da86a284": 10
+   },
+   "fees": 26400
+  },
+  "rules": {
+   "GAP_MIN": 7.0,
+   "SHELF_CAP": 30.0,
+   "FEE_SHARE": 0.1,
+   "cap_quantile": 0.2
+  }
+ },
+ "checks": {
+  "passed": 953,
+  "total": 953
+ }
+}
