@@ -1,0 +1,1429 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  /* An owner's scorecard in the consulting style: the answer first, each section titled by its finding,
+     every chart with its source. One column on a phone; tiles and paired sections spread out on a desk. */
+  .cf { display: grid; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); container-type: inline-size; }
+  .cf p { margin: 0; }
+  .cf figure { margin: 0; }
+  .cf [hidden] { display: none !important; }
+  .cf .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .cf-head { display: grid; gap: var(--cds-gap-md); }
+  .cf-eyebrow { font-size: var(--cds-font-size-caption); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+  .cf-title { margin: 0; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.15; text-wrap: balance; }
+  .cf-lede { font-size: var(--cds-font-size-heading); line-height: 1.45; max-width: 70ch; text-wrap: pretty; }
+  .cf-lede b, .cf-action b { font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+  .cf-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); align-items: center; }
+  .cf-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; }
+  .cf-seg button { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background-color: var(--color-bg); border: 0; padding: 8px 14px; cursor: pointer; min-height: 40px; }
+  .cf-seg button + button { border-left: 1px solid var(--color-border-line); }
+  .cf-seg button[aria-pressed="true"] { background-color: var(--color-fg); color: var(--color-bg); }
+  .cf-seg button:focus-visible, .cf-controls select:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  .cf-period { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+
+  .cf-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cds-gap-md); }
+  @container (min-width: 700px) { .cf-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .cf-kpi { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: 6px; align-content: start; min-width: 0; }
+  .cf-kpi__label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .cf-kpi__value { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .cf-kpi__sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .cf-kpi__value--words { font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-heading); line-height: 1.3; }
+  .cf-kpi__about { display: block; font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.3; }
+  .cf-kpi__about:empty { display: none; }
+  .cf-good { color: var(--color-ok); }
+  .cf-bad { color: var(--color-bad); }
+  .cf-warn { color: var(--color-warn); }
+
+  .cf-sec { display: grid; gap: var(--cds-gap-md); min-width: 0; align-content: start; }
+  .cf-action { margin: 0; font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); line-height: 1.35; text-wrap: balance; max-width: 72ch; }
+  .cf-ex { position: relative; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-md); min-width: 0; }
+  .cf-ex__title { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
+  .cf-src { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.45; }
+  .cf-note { font-size: var(--cds-font-size-body); line-height: 1.5; max-width: 72ch; }
+  .cf-pair { display: grid; gap: var(--cds-gap-xl); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .cf-chart { position: relative; min-height: 220px; width: 100%; }
+  .cf-chart--short { min-height: 170px; }
+  .cf-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .cf-chart svg text { fill: var(--cds-text-secondary); font-size: 11px; font-family: var(--font-anthropic-sans); }
+  .cf-chart svg .cf-lbl { fill: var(--color-fg); font-size: 12px; font-weight: 500; }
+  .cf-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 9px; font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; z-index: 2; }
+  .cf-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .cf-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .cf-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  /* The profit tree: each level is one line of the profit and loss, in the order money moves. */
+  .cf-tree, .cf-tree ul { list-style: none; margin: 0; padding: 0; }
+  .cf-tree ul { margin-left: 14px; padding-left: 12px; border-left: 1px solid var(--color-border-line); display: grid; gap: 6px; margin-top: 6px; }
+  .cf-tree > li { display: grid; gap: 6px; }
+  .cf-node { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 10px; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-bg); }
+  .cf-node--top { border-color: var(--color-fg); }
+  .cf-node__name { font-size: var(--cds-font-size-body); }
+  .cf-node__name small { display: block; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .cf-node__val { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .cf-node__val small { display: block; font-weight: 400; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+
+  .cf-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); margin: 0; }
+  .cf-facts div { display: grid; gap: 2px; }
+  .cf-facts dt { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .cf-facts dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: var(--cds-font-weight-medium); }
+
+  .cf-table-wrap { overflow-x: auto; }
+  .cf-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+  .cf-table th { text-align: left; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-weight: 400; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--color-border-line); }
+  .cf-table td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--color-border-line); vertical-align: middle; }
+  .cf-table td.cf-num, .cf-table th.cf-num { text-align: right; white-space: nowrap; }
+  .cf-table .cf-flav small { display: block; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .cf-bar { height: 8px; border-radius: 2px; min-width: 2px; margin-top: 5px; max-width: 100%; }
+  .cf-table .cf-flav { width: 100%; }
+  .cf-table td.cf-under { white-space: nowrap; text-align: right; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+
+  .cf-stack { display: flex; height: 18px; border-radius: var(--cds-radius); overflow: hidden; background: var(--cds-chart-grid); }
+  .cf-stack i { display: block; height: 100%; }
+
+  .cf-next { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--cds-gap-md); counter-reset: next; }
+  .cf-next li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; line-height: 1.5; }
+  .cf-next li::before { counter-increment: next; content: counter(next); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--color-fg); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); }
+  .cf-next b { font-weight: var(--cds-font-weight-medium); }
+
+  .cf-defs summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .cf-defs dl { display: grid; gap: var(--cds-gap-sm); margin: var(--cds-gap-md) 0 0; }
+  .cf-defs dt { font-weight: var(--cds-font-weight-medium); }
+  .cf-defs dd { margin: 0 0 var(--cds-gap-sm); color: var(--color-fg-muted); line-height: 1.5; max-width: 76ch; }
+  .cf-fail { color: var(--color-bad); font-size: var(--cds-font-size-body); }
+  .cf-oc { border-left: 3px solid var(--color-bad); padding: var(--cds-pad-lg); background: var(--color-bg); border-radius: 0 var(--cds-radius) var(--cds-radius) 0; display: grid; gap: var(--cds-gap-sm); }
+  .cf-oc ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; line-height: 1.5; }
+  .cf-oc b { font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+</style>
+
+<div class="cf" data-read lang="en">
+  <header class="cf-head" id="top">
+    <p class="cf-eyebrow">Cloud Factory · owner scorecard · live</p>
+    <h1 class="cf-title">Cloud Factory Scorecard</h1>
+
+    <div class="cf-controls" id="controls">
+      <div class="cf-seg" role="group" aria-label="Report">
+        <button type="button" id="p-week" data-period="week" aria-pressed="false">Weekly</button>
+        <button type="button" id="p-month" data-period="month" aria-pressed="true">Monthly</button>
+        <button type="button" id="p-quarter" data-period="quarter" aria-pressed="false">Quarterly</button>
+      </div>
+      <select class="dash-select" id="back" data-draw="back" aria-label="Which period"></select>
+    </div>
+    <p class="cf-period" id="period-line"><span data-draw="period-line" class="dash-skeleton">—</span></p>
+
+    <p class="cf-lede" id="lede">
+      <span data-draw="lede-pick"></span>
+      <span class="lede-nosales" data-draw="lede-nosales" hidden></span>
+      <span class="lede-cmp">Net profit was <b data-draw="np" data-source="money" data-field="net_profit" data-row="0" class="dash-skeleton">—</b><span class="lede-perday">,
+        or <b data-draw="np-day" data-source="money" data-field="profit_per_day" data-row="0" class="dash-skeleton">—</b> a day</span>:
+        <b><span data-draw="np-chg" data-source="money" data-field="profit_change_abs" data-row="0" class="dash-skeleton">—</span>% <span data-draw="np-dir">—</span></b>
+        a day than <span data-draw="prev-name">—</span>.</span>
+      <span class="lede-loss" hidden>Net profit was <b data-draw="np3" data-source="money" data-field="net_profit" data-row="0">—</b><span class="lede-perday">,
+        or <b data-draw="np3-day" data-source="money" data-field="profit_per_day" data-row="0">—</b> a day</span>,
+        against <b data-draw="np3-prev" data-source="money" data-field="prev_profit_per_day" data-row="0">—</b> a day <span data-draw="prev-in">—</span>.</span>
+      <span class="lede-first" hidden>Net profit was <b data-draw="np2" data-source="money" data-field="net_profit" data-row="0" class="dash-skeleton">—</b>
+        over <b data-draw="days2" data-source="money" data-field="days" data-row="0">—</b> <span data-draw="days2-word">days</span> of trading<span class="lede-first-none">, with nothing earlier to compare it with yet.</span><span class="lede-first-nosales" hidden>;
+        nothing sold <span data-draw="prev-in2">—</span> to compare it with.</span></span>
+      <span class="lede-shelf">The shelf held <b data-draw="shelf-avg" data-source="ops" data-field="on_shelf_avg" data-row="0" class="dash-skeleton">—</b>
+      of its usual <b data-draw="shelf-full" data-source="ops" data-field="full_shelf" data-row="0" class="dash-skeleton">—</b> <span data-draw="shelf-full-word">flavours</span> on an average day.</span>
+      <span class="lede-shelf-none" data-draw="lede-shelf-none" hidden></span>
+      <span data-draw="lede-empty" class="dash-skeleton">—</span>
+    </p>
+  </header>
+
+  <section class="cf-kpis" id="kpis" aria-label="Headline numbers">
+    <div class="cf-kpi" id="kpi-net">
+      <span class="cf-kpi__label">Net sales</span>
+      <span class="cf-kpi__value" data-draw="k-net" data-source="money" data-field="net" data-row="0" data-fetchpriority="high">—</span>
+      <span class="cf-kpi__sub k-perday">₱<span data-draw="k-net-day" data-source="money" data-field="net_per_day" data-row="0">—</span> a day</span>
+      <span class="cf-kpi__sub k-today" hidden>Today so far</span>
+      <span class="cf-kpi__sub" data-draw="k-net-cmp"></span>
+    </div>
+    <div class="cf-kpi" id="kpi-pcs">
+      <span class="cf-kpi__label">Pieces sold</span>
+      <span class="cf-kpi__value" data-draw="k-pcs" data-source="money" data-field="pcs" data-row="0">—</span>
+      <span class="cf-kpi__sub k-perday"><span data-draw="k-pcs-day" data-source="money" data-field="pcs_per_day" data-row="0">—</span> a day</span>
+      <span class="cf-kpi__sub k-today" hidden>Today so far</span>
+      <span class="cf-kpi__sub" data-draw="k-pcs-cmp"></span>
+    </div>
+    <div class="cf-kpi" id="kpi-margin">
+      <span class="cf-kpi__label">Gross margin</span>
+      <span class="cf-kpi__value k-sales"><span data-draw="k-margin" data-source="money" data-field="margin_pct" data-row="0">—</span>%</span>
+      <span class="cf-kpi__value cf-kpi__value--words k-nosales" data-draw="k-margin-none" hidden></span>
+      <span class="cf-kpi__sub k-sales"><span data-draw="k-gp" data-source="money" data-field="gross_profit" data-row="0">—</span> after the cost of stock</span>
+      <span class="cf-kpi__sub" data-draw="k-margin-cmp"></span>
+    </div>
+    <div class="cf-kpi" id="kpi-profit">
+      <span class="cf-kpi__label">Net profit</span>
+      <span class="cf-kpi__value" data-draw="k-np" data-source="money" data-field="net_profit" data-row="0" data-fetchpriority="high">—</span>
+      <span class="cf-kpi__sub k-perday"><span data-draw="k-np-day" data-source="money" data-field="profit_per_day" data-row="0">—</span> a day</span>
+      <span class="cf-kpi__sub k-today" hidden>Today so far</span>
+      <span class="cf-kpi__sub" data-draw="k-np-cmp"></span>
+    </div>
+    <div class="cf-kpi" id="kpi-shelf">
+      <span class="cf-kpi__label">Shelf filled</span>
+      <span class="cf-kpi__value"><span data-draw="k-shelf" data-source="ops" data-field="shelf_pct" data-row="0">—</span>%</span>
+      <span class="cf-kpi__sub" data-draw="k-empty-line"><span data-source="ops" data-field="empty_days" data-row="0">—</span> days with nothing to sell</span>
+      <span class="cf-kpi__sub" data-draw="k-shelf-cmp"></span>
+    </div>
+    <div class="cf-kpi" id="kpi-empty">
+      <span class="cf-kpi__label">Profit lost to empty shelves</span>
+      <span class="cf-kpi__value"><small class="cf-kpi__about" data-draw="k-lost-about"></small><span data-draw="k-lost">—</span></span>
+      <span class="cf-kpi__sub" data-draw="k-lost-sub"></span>
+      <span class="cf-kpi__sub" data-draw="k-plan"></span>
+      <span class="cf-kpi__sub cf-bad" data-draw="k-oc-line"></span>
+    </div>
+    <div class="cf-kpi" id="kpi-owed">
+      <span class="cf-kpi__label">Still owed now</span>
+      <span class="cf-kpi__value" data-draw="k-owed" data-source="owed" data-field="owed" data-row="0">—</span>
+      <span class="cf-kpi__sub"><span data-draw="k-owed-n" data-source="owed" data-field="owed_sales" data-row="0">—</span> <span data-draw="k-owed-word">sales</span> not paid yet</span>
+      <span class="cf-kpi__sub" data-draw="k-late-line"></span>
+    </div>
+    <div class="cf-kpi" id="kpi-safe">
+      <span class="cf-kpi__label">Safe to distribute now</span>
+      <span class="cf-kpi__value" data-draw="k-safe" data-source="money" data-field="safe_now" data-row="0">—</span>
+      <span class="cf-kpi__sub">Cash <span data-draw="k-cash" data-source="money" data-field="cash_now" data-row="0">—</span></span>
+      <span class="cf-kpi__sub">Kept for the next order ₱<span data-draw="k-reserve" data-source="money" data-field="reserve_now" data-row="0">—</span></span>
+    </div>
+  </section>
+
+  <section class="cf-sec" id="profit" aria-labelledby="profit-t">
+    <p class="cf-eyebrow">Profit</p>
+    <h2 class="cf-action" id="profit-t"><span data-draw="profit-title">—</span></h2>
+    <div class="cf-pair">
+      <figure class="cf-ex" id="bridge">
+        <p class="cf-ex__title">What moved net profit, against the period before at this period's length</p>
+        <div class="cf-chart" data-draw="bridge-chart" data-source="money"></div>
+        <figcaption class="cf-src">The period before is scaled to this period's days, so a partial week or month compares fairly.
+          Pieces: more or fewer pieces at the earlier profit a piece. Price: the change in price a piece. Cost: the change in landed cost a piece
+          (cost plus restocking fees). Source: the shop's sales, batches and expenses, the same figures as Finance.</figcaption>
+      </figure>
+      <figure class="cf-ex" id="tree">
+        <p class="cf-ex__title">The profit tree: four parts that add up to net profit, with no overlaps</p>
+        <ul class="cf-tree">
+          <li>
+            <div class="cf-node cf-node--top"><span class="cf-node__name">Net profit</span>
+              <span class="cf-node__val" data-draw="t-np" data-source="money" data-field="net_profit" data-row="0">—</span></div>
+            <ul>
+              <li>
+                <div class="cf-node"><span class="cf-node__name">Net sales<small>pieces × price a piece</small></span>
+                  <span class="cf-node__val" data-draw="t-net" data-source="money" data-field="net" data-row="0">—</span></div>
+                <ul>
+                  <li><div class="cf-node"><span class="cf-node__name">Pieces sold<small>set by how full the shelf is</small></span>
+                    <span class="cf-node__val"><span data-draw="t-pcs" data-source="money" data-field="pcs" data-row="0">—</span><small data-draw="t-pcs-prev">—</small></span></div></li>
+                  <li><div class="cf-node"><span class="cf-node__name">Price a piece<small>after discounts</small></span>
+                    <span class="cf-node__val"><span class="k-sales" data-draw="t-price" data-source="money" data-field="price_per_pc" data-row="0">—</span><small data-draw="t-price-prev">—</small></span></div></li>
+                </ul>
+              </li>
+              <li>
+                <div class="cf-node"><span class="cf-node__name">Less cost of goods sold<small>pieces × landed cost a piece</small></span>
+                  <span class="cf-node__val"><span data-draw="t-cogs" data-source="money" data-field="cogs" data-row="0">—</span><small data-draw="t-cost-pc">—</small></span></div>
+              </li>
+              <li>
+                <div class="cf-node"><span class="cf-node__name">Less expenses<small>rent, pay, utilities and the rest</small></span>
+                  <span class="cf-node__val" data-draw="t-opex" data-source="money" data-field="expenses" data-row="0">—</span></div>
+              </li>
+              <li>
+                <div class="cf-node"><span class="cf-node__name">Less percentage tax estimate<small>your rate × net sales</small></span>
+                  <span class="cf-node__val" data-draw="t-tax" data-source="money" data-field="tax" data-row="0">—</span></div>
+              </li>
+            </ul>
+          </li>
+        </ul>
+        <figcaption class="cf-src">Smaller lines show the period before. Source: Finance → Profit and loss for the same dates.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="cf-sec" id="shelf" aria-labelledby="shelf-t">
+    <p class="cf-eyebrow">Stock</p>
+    <h2 class="cf-action" id="shelf-t"><span data-draw="shelf-title">—</span></h2>
+    <figure class="cf-ex">
+      <p class="cf-ex__title">Flavours on the shelf and pieces sold, day by day</p>
+      <div class="cf-legend"><span><i data-draw="sw-shelf"></i>Flavours on the shelf, on average</span><span><i data-draw="sw-pcs"></i>Pieces sold</span><span><i data-draw="sw-full"></i>A full shelf</span></div>
+      <div class="cf-chart" data-draw="daily-chart" data-source="daily"></div>
+      <dl class="cf-facts">
+        <div><dt>Days with a full shelf</dt><dd data-draw="f-full-line">—</dd></div>
+        <div><dt>Days with a thin shelf</dt><dd data-draw="f-thin-line">—</dd></div>
+        <div><dt>Days with nothing to sell</dt><dd data-draw="f-empty-line">—</dd></div>
+        <div><dt>Pieces not sold for want of stock</dt><dd data-draw="f-lost-line">—</dd></div>
+      </dl>
+      <div class="cf-oc" id="opportunity">
+        <p class="cf-ex__title">What an empty shelf costs you (opportunity cost)</p>
+        <ul>
+          <li id="oc-day-li">Each day with nothing to sell costs about <b>₱<span data-draw="oc-day" data-source="ops" data-field="cost_per_empty_day" data-row="0">—</span></b> of gross profit:
+            the <span data-draw="oc-rate" data-source="ops" data-field="usual_open_pcs_per_day" data-row="0">—</span> <span data-draw="oc-rate-word">pieces</span> the shop usually sells a day while it has stock
+            (a day with stock and no sale counts as 0), at ₱<span data-draw="oc-gp" data-source="ops" data-field="gp_per_pc" data-row="0">—</span> of profit a piece.</li>
+          <li id="oc-full-li">A day with a full shelf earns about <b>₱<span data-draw="oc-full" data-source="ops" data-field="profit_per_full_day" data-row="0">—</span></b>.</li>
+          <li id="oc-atcost" hidden>Pieces sold at or below their landed cost over the last 90 days
+            (<span data-draw="oc-gp2" data-source="ops" data-field="gp_per_pc" data-row="0">—</span> of profit a piece), so an empty shelf cost no profit.</li>
+          <li data-draw="oc-total">—</li>
+          <li id="oc-plan" hidden><span data-draw="oc-plan"></span></li>
+          <li id="oc-sellout-li">Ordering only once the shelf is empty costs about <b>₱<span data-draw="oc-sellout" data-source="ops" data-field="cost_of_ordering_at_sellout" data-row="0">—</span></b> each time:
+            the shelf stays empty for the <span data-draw="oc-lead" data-source="ops" data-field="lead_days" data-row="0">—</span> <span data-draw="oc-lead-word">days</span> the order takes to arrive.<span class="oc-guess" hidden>
+            That delivery time is a starting guess until an order's order day and Arrived day are both recorded.</span></li>
+        </ul>
+        <p class="cf-ex__title" id="why-t">Why the shelf was empty</p>
+        <ul class="cf-why" data-source="gaps" data-row-key="started_at" data-draw="gap-rows" aria-labelledby="why-t"></ul>
+        <span data-draw="oc-pick"></span>
+      </div>
+      <figcaption class="cf-src">A full shelf is the most flavours the shop has had out at once in the last 90 days; full means at least 7 in 10 of them,
+        thin 3 in 10 or fewer. Time is measured by the clock, to the minute, so part days count as part days. Pieces not sold: about the
+        time with nothing on the shelf at the shop's usual pace when it has stock; up to what a full shelf usually sells in the time the shelf
+        wasn't full, less what sold in that time. The bars show how many flavours were on the shelf on average each day, by the
+        clock (today so far), so a day that was empty until evening shows a short bar. Each hour with nothing on the shelf gets one reason (see How these numbers are worked out).
+        Source: stock movements and sales; the reasons also use batches, supplier payments and the company fund (Finance's cash).</figcaption>
+    </figure>
+  </section>
+
+  <section class="cf-sec" id="flavours" aria-labelledby="flavours-t">
+    <p class="cf-eyebrow">Flavours</p>
+    <h2 class="cf-action" id="flavours-t"><span data-draw="flav-title">—</span></h2>
+    <figure class="cf-ex">
+      <p class="cf-ex__title">Sales a day for each flavour on the shelf, by product line</p>
+      <div class="cf-table-wrap">
+        <table class="cf-table" data-source="lines" data-row-key="line">
+          <thead><tr><th data-field="line">Line</th><th class="cf-num" data-field="net_per_flavour_day">Sales a day</th><th class="cf-num" data-field="pcs_per_flavour_day">Pieces a day</th><th class="cf-num" data-field="flavours">Flavours</th></tr></thead>
+          <tbody data-draw="line-rows"></tbody>
+        </table>
+      </div>
+      <p class="cf-ex__title">Pieces sold a day while each flavour was on the shelf</p>
+      <div class="cf-legend" data-draw="flav-legend"></div>
+      <div class="cf-table-wrap">
+        <table class="cf-table" data-source="flavours" data-row-key="product">
+          <thead><tr><th data-field="product">Flavour</th><th class="cf-num" data-field="pcs_per_shelf_day">A day</th><th class="cf-num" data-field="shelf_days">Days out</th><th class="cf-num" data-field="pcs">Sold</th></tr></thead>
+          <tbody data-draw="flav-rows"></tbody>
+        </table>
+      </div>
+      <p class="cf-src" id="flav-hint" hidden>Under an hour out: on the shelf for less than an hour in this period (the flavour, or
+        every flavour of the line together), too short to give a rate, so it is left out of the ranking.</p>
+      <figcaption class="cf-src">Each batch brings a few pieces of each flavour and they all sell, so sales alone can't rank flavours or lines.
+        How fast each one sold for each day it was out can: a line that sells more a day per flavour earns more from the same shelf space.
+        Source: stock movements and sales in this period.</figcaption>
+    </figure>
+  </section>
+
+  <div class="cf-pair">
+    <section class="cf-sec" id="owed" aria-labelledby="owed-t">
+      <p class="cf-eyebrow">Customers</p>
+      <h2 class="cf-action" id="owed-t"><span data-draw="owed-title">—</span></h2>
+      <figure class="cf-ex">
+        <p class="cf-ex__title">Still owed now, by how late it is</p>
+        <div class="cf-stack" data-draw="owed-stack" data-source="owed" role="img" aria-label="Money still owed by age"></div>
+        <div class="cf-legend">
+          <span><i data-draw="sw-usual"></i>Usual: <b data-draw="o-usual" data-source="owed" data-field="usual" data-row="0">—</b></span>
+          <span><i data-draw="sw-late"></i>Late: <b data-draw="o-late" data-source="owed" data-field="late" data-row="0">—</b></span>
+          <span><i data-draw="sw-vlate"></i>Very late: <b data-draw="o-vlate" data-source="owed" data-field="very_late" data-row="0">—</b></span>
+        </div>
+        <p class="cf-note"><span data-draw="o-credit-line">—</span>
+          Buyers usually pay within <span data-draw="o-usual-days" data-source="owed" data-field="usual_days" data-row="0">—</span> <span data-draw="o-usual-word">days</span>;
+          late means more than <span data-draw="o-late-after" data-source="owed" data-field="late_after" data-row="0">—</span> <span data-draw="o-late-word">days</span>,
+          very late more than <span data-draw="o-vlate-after" data-source="owed" data-field="very_late_after" data-row="0">—</span>.</p>
+        <figcaption class="cf-src">Usual, late and very late come from how long the shop's own buyers took to pay
+          (<span data-draw="o-paid" data-source="owed" data-field="paid_count" data-row="0">—</span> <span data-draw="o-paid-word">sales</span> paid in full in the last 180 days);
+          until 10 are paid in full, the app uses 7 and 30 days. Source: sales and payments.</figcaption>
+      </figure>
+    </section>
+
+    <section class="cf-sec" id="cash" aria-labelledby="cash-t">
+      <p class="cf-eyebrow">Cash</p>
+      <h2 class="cf-action" id="cash-t"><span data-draw="cash-title">—</span></h2>
+      <figure class="cf-ex">
+        <p class="cf-ex__title">Where the cash went this period</p>
+        <div class="cf-chart cf-chart--short" data-draw="cash-chart" data-source="money"></div>
+        <figcaption class="cf-src">Collected: cash sales and payments from buyers. Owners in: money the owners put in. Stock: payments to
+          suppliers from the company fund. Expenses: running costs paid from it. Payouts: owner distributions. Source: Finance → Cash flow
+          for the same dates.</figcaption>
+      </figure>
+    </section>
+  </div>
+
+  <section class="cf-sec" id="next" aria-labelledby="next-t">
+    <p class="cf-eyebrow">What to do next</p>
+    <h2 class="cf-action" id="next-t">The few moves that matter most right now</h2>
+    <span data-draw="next-pick"></span>
+    <ol class="cf-next">
+      <li id="n-shelf" hidden><span><b>Order before the shelf runs out, not after.</b>
+        With a full shelf the shop usually sells <span data-draw="n-full" data-source="ops" data-field="usual_full_pcs_per_day" data-row="0">—</span> <span data-draw="n-full-word">pieces</span> a day;
+        this period it averaged <span data-draw="n-pcs-day" data-source="money" data-field="pcs_per_day" data-row="0">—</span>.
+        <span class="n-shelf-cost">Every day with nothing to sell costs about ₱<span data-draw="n-oc-day" data-source="ops" data-field="cost_per_empty_day" data-row="0">—</span> of profit.</span>
+        Place the next order while about a week of stock is left, and tap Arrived the day it comes so the app learns the delivery time.</span></li>
+      <li id="n-late" hidden><span><b>Collect the late money first.</b>
+        ₱<span data-draw="n-late-amt" data-source="owed" data-field="late_total" data-row="0">—</span> is owed by
+        <span data-draw="n-late-n" data-source="owed" data-field="late_sales" data-row="0">—</span> <span data-draw="n-late-word">sales</span> older than
+        <span data-draw="n-late-after" data-source="owed" data-field="late_after" data-row="0">—</span> <span data-draw="n-late-days">days</span>. Cash collected is cash for the next order.</span></li>
+      <li id="n-reserve" hidden><span><b>Keep money back for the next order before any payout.</b>
+        The inventory reserve is ₱<span data-draw="n-reserve" data-source="money" data-field="reserve_now" data-row="0">—</span>
+        and spare cash <span data-draw="n-spare" data-source="money" data-field="spare_now" data-row="0">—</span>.
+        Set the reserve to the next order's cost in Finance before distributing.</span></li>
+      <li id="n-costs" hidden><span><b>Record every running cost.</b>
+        Expenses this period were ₱<span data-draw="n-opex" data-source="money" data-field="expenses" data-row="0">—</span>.
+        If rent, pay or utilities are missing, profit reads higher than it is.</span></li>
+      <li id="n-ok" hidden><span><b>Keep the rhythm.</b> Shelves were full, nothing is late and there is money kept for the next order.</span></li>
+    </ol>
+  </section>
+
+  <details class="cf-defs" id="defs">
+    <summary>How these numbers are worked out</summary>
+    <dl>
+      <dt>Live</dt><dd>Every number is read from the shop's records each time this page opens, with read-only queries. Nothing is typed in.</dd>
+      <dt>Weekly, Monthly, Quarterly</dt><dd>Weeks run Monday to Sunday, months and quarters by the calendar, in Manila time. A period that is still running counts its days so far.</dd>
+      <dt>Compared with the period before</dt><dd>Changes compare amounts a day, over the days the shop was trading, so a partial week or the shop's first days compare fairly.</dd>
+      <dt>Landed cost</dt><dd>What a piece cost plus its batch's restocking fees (shipping, tax, MOOE, other) shared over the pieces received.</dd>
+      <dt>The profit tree</dt><dd>Net profit split into parts that don't overlap and together make the whole (consultants call this MECE): sales, the cost of the stock sold, expenses and tax. Look for the part that moved most.</dd>
+      <dt>Opportunity cost of an empty shelf</dt><dd>What a different choice would have earned: here, the profit the shop would have made had the shelf had stock. Each day with nothing on the shelf is valued at the pieces the shop usually sells a day while it has stock (the last 90 days, timed to the minute; a day with stock and no sale counts as 0) × its gross profit a piece at landed cost.</dd>
+      <dt>Profit lost to empty shelves</dt><dd>Every hour with nothing on the shelf, whatever the reason, at that pace and profit a piece. It is "about", not exact: some buyers wait for the next batch and buy then, and some may not come back. "Up to" also counts what thin shelves may lose: what a full shelf usually sells in the time the shelf wasn't full, less what sold in that time.</dd>
+      <dt>Ordering on time would have saved</dt><dd>The part of that loss an order placed in time would have saved: the hours marked Ordered late, at the same profit a day. The higher figure also counts the hours whose batch has no order day, in case they were late orders too.</dd>
+      <dt>Why the shelf was empty</dt><dd>Each hour with nothing on the shelf gets one reason: the first of the four below that fits, in this order. In time means ordered at least the usual delivery time before that hour. The usual delivery time is the shop's own order-to-arrival days (order day to Arrived day, the last 10 orders that have both), with the 7-day starting guess counted as one more order; each stretch uses the one known on the day it began. A void or a count that puts a piece back while the shelf is empty joins the empty spells before and after it into one stretch if the shelf empties again before the next batch; if the shelf stays stocked, the stretch ends there. When the shelf had stock back for about an hour or more, the stretch reads "Empty on and off", and its days count only the time with nothing on the shelf. Each stretch is judged against one batch: the batch whose stock ended it. When no batch ended it (the shelf is still empty, or a void or a count ended it), it is the batch ordered first among those on the way when the stretch ended, or now while the shelf is still empty. A batch ordered later is never its batch, and with nothing on the way the stretch has no batch. A reason under about an hour is left out of the sentences but still counted in the totals.</dd>
+      <dt>1. Supplier slower than usual</dt><dd>An order was already in early enough to arrive by then on a usual delivery, but it hadn't come yet. An order counts from when it was entered, if that was on its order day; else from noon of its order day, as its time isn't recorded. When an order is paid ahead (before it comes), its delivery time counts from the payment, if that came after the order.</dd>
+      <dt>2. Waiting for money</dt><dd>An order placed in time couldn't have been paid. When it would have had to be paid (at order, or on pick-up for the part not paid ahead), the company fund held less than was needed: cash, less tax still owed and what is owed to suppliers on other batches; the money kept for the next order counts as available. What the owners or an investor paid towards the batch doesn't come from the fund, so it isn't needed from it. With nothing on order, the yardstick is the cost of the last batch the fund paid for. Known limit: the test uses the order as it was placed, so a bigger order makes waiting for money longer.</dd>
+      <dt>3. No order day</dt><dd>The stretch's batch has no order day, so a late order can't be told from a slow delivery. Add the order day on the batch's page. A payment made before the batch came shows it was ordered by then, so the hours after that payment plus the usual delivery can still count as Supplier slower than usual.</dd>
+      <dt>4. Ordered late</dt><dd>None of the above: the money was there, but the order went in after the latest on-time moment, which is when the shelf emptied less the usual delivery time. Days late runs from that moment, or from when the money was there if that came later, to when the order went in; for an order paid ahead after it was placed, to when it was paid.</dd>
+      <dt>When a supplier payment counts</dt><dd>A payment dated the order day and saved with the order (paid in the order form) counts at the order, even if the batch comes that same day. A payment dated the day the batch came (its Arrived day, or the day its stock went on the shelf) counts as paid on pick-up, when the batch came, whenever it was entered. A payment dated the order day but entered on a later day counts from the order: noon of that day if the order's time isn't recorded. Any other payment counts from when it was entered, if that was on the day it is dated, or else from the end of that day. A payment that counts before the batch came is paid ahead.</dd>
+      <dt>Shelf filled</dt><dd>The average number of flavours on the shelf, by the clock, against a full shelf (the most the shop has had out at once in 90 days).</dd>
+      <dt>Still owed, late and very late</dt><dd>From how many days the shop's own buyers took to pay in full: usual is half of them, late is beyond 8 in 10, very late a week past that or beyond 19 in 20.</dd>
+      <dt>Safe to distribute</dt><dd>The same figure as Finance: the lower of profit kept and spare cash (cash less tax, what is owed to suppliers and the inventory reserve).</dd>
+    </dl>
+  </details>
+</div>
+
+<script>
+  // Supabase answers a query with a sentence around the rows: the rows are the JSON array between its data tags.
+  function rowsFromSupabase({ answer }) {
+    if (answer && typeof answer === 'object' && !Array.isArray(answer)) {
+      if (answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : (answer.error.message || 'The query failed'));
+      if (typeof answer.result === 'string') answer = answer.result;
+    }
+    if (Array.isArray(answer)) return answer;
+    const text = String(answer ?? '');
+    // The tag is also named in the sentence before the rows, so the rows follow the last opening tag before the closing one.
+    const end = text.indexOf('</untrusted-data-');
+    if (end < 0) {
+      const t = text.trim();
+      if (t.startsWith('[')) return JSON.parse(t);
+      throw new Error(t.slice(0, 300) || 'Empty answer');
+    }
+    const open = text.lastIndexOf('<untrusted-data-', end);
+    const start = text.indexOf('>', open) + 1;
+    const rows = JSON.parse(text.slice(start, end).trim());
+    if (!Array.isArray(rows)) throw new Error('The answer held no rows');
+    return rows;
+  }
+  for (const id of ['money', 'ops', 'daily', 'flavours', 'lines', 'owed', 'gaps']) {
+    dash.loader(id, { description: 'Takes the rows out of Supabase’s answer: the JSON array between its data tags.', fn: rowsFromSupabase });
+  }
+
+  // numbers with a plain minus sign ('-3', not d3's '−3')
+  const fmt = d3.formatLocale({ decimal: '.', thousands: ',', grouping: [3], currency: ['₱', ''], minus: '-' }).format;
+  const f0 = fmt(',.0f');
+  const f1 = fmt(',.1f');
+  const f2 = fmt(',.2f');
+  const f1t = fmt(',.1~f');
+  const peso = (v) => (v < 0 ? '-₱' : '₱') + f0(Math.abs(v));
+  const pesoSigned = (v) => (v > 0 ? '+₱' : v < 0 ? '-₱' : '₱') + f0(Math.abs(v));
+  const parseDay = d3.utcParse('%Y-%m-%d');
+  const dayMonth = d3.utcFormat('%-d %b');
+  const dayMonthYear = d3.utcFormat('%-d %b %Y');
+  const monthName = d3.utcFormat('%B');
+  const monthYear = d3.utcFormat('%B %Y');
+  // Manila clock times from the queries ('2026-11-26T11:16'), shown as 'Thu 26 Nov 11:16'; days as 'Wed 25 Nov'.
+  const parseWhen = d3.utcParse('%Y-%m-%dT%H:%M');
+  const whenFmt = d3.utcFormat('%a %-d %b %H:%M');
+  const dayFmt = d3.utcFormat('%a %-d %b');
+  const dayFmtYear = d3.utcFormat('%a %-d %b %Y');
+  // a Manila clock time as text ('2026-11-30T04:28', seconds or a space allowed) -> its wall-clock ms, or null
+  const wall = (s) => { const t = s ? parseWhen(String(s).replace(' ', 'T').slice(0, 16)) : null; return t ? +t : null; };
+  const when = (s) => { const t = s ? parseWhen(s) : null; return t ? whenFmt(t) : '—'; };
+  const dayName = (s) => { const t = s ? parseDay(s) : null; return t ? dayFmt(t) : '—'; };
+  // Days with one decimal: '3.1 days', '1.0 day'; under 0.05 of a day (72 minutes) is 'about an hour or less'.
+  const daysText = (d) => (Number(d) < 0.05 ? 'about an hour or less' : `${f1(d)} day${f1(d) === '1.0' ? '' : 's'}`);
+
+  function first(id) {
+    const d = dash.data(id);
+    return d.status === 'ok' && Array.isArray(d.data) && d.data.length ? d.data[0] : null;
+  }
+  function settle(el, id) {
+    // Keep the placeholder while a source loads; show a dash once it has answered or failed.
+    const s = dash.data(id).status;
+    el.classList.toggle('dash-skeleton', s === 'loading');
+    return s;
+  }
+  function period() { return dash.params().period || 'month'; }
+  function back() { return Number(dash.params().back || 0); }
+
+  // What the period before gives to compare with, one test for the lede, the period line, the tiles and the profit
+  // section: 'none' (no trading days before: the shop's first period), 'nosales' (trading days but nothing sold, so no
+  // profit a piece to compare), 'loss' (sales, but no profit before to measure a change from), 'ok'
+  function cmpOf(r) {
+    if (!r || r.bridge_start == null || !(Number(r.prev_days) > 0)) return 'none';
+    if (!(Number(r.prev_pcs) > 0) || r.bridge_volume == null) return 'nosales';
+    return r.profit_change_pct == null ? 'loss' : 'ok';
+  }
+  // No sales in this period (nothing sold, or nothing for money): no margin, price a piece or credit share to show.
+  const noSales = (r) => !!r && !(Number(r.pcs) > 0 && Number(r.net) > 0);
+  // this period, in words: 'this week' (still running: it holds today), else 'last week', 'in the week of 2 Nov',
+  // 'in October', 'in Q3 2026'
+  function curIn(r) {
+    const p = period();
+    if (back() === 0) return `this ${p}`;
+    const f = parseDay(r.period_from);
+    if (p === 'week') return back() === 1 ? 'last week' : `in the week of ${dayMonth(f)}`;
+    if (p === 'month') return `in ${monthName(f)}`;
+    return `in Q${Math.floor(f.getUTCMonth() / 3) + 1} ${f.getUTCFullYear()}`;
+  }
+  const nothingSold = (r) => (back() === 0 ? `Nothing sold yet ${curIn(r)}` : `Nothing was sold ${curIn(r)}`);
+  const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  // Words for the period before, from the dates the query worked out.
+  function prevName(r) {
+    const p = period();
+    if (!r) return 'the period before';
+    const pf = parseDay(r.prev_from);
+    if (p === 'week') return back() === 0 ? 'last week' : `the week of ${dayMonth(pf)}`;
+    if (p === 'month') return monthName(pf);
+    const q = Math.floor(pf.getUTCMonth() / 3) + 1;
+    return `Q${q} ${pf.getUTCFullYear()}`;
+  }
+  // 'in October', 'last week', 'in the week of 2 Nov', 'in Q3 2026'
+  const prevIn = (r) => { const n = prevName(r); return n === 'last week' ? n : `in ${n}`; };
+
+  // Plain numbers: each element shows its own cell, formatted.
+  const NUMBERS = [
+    ['np', 'money', 'net_profit', peso], ['np2', 'money', 'net_profit', peso], ['np-day', 'money', 'profit_per_day', peso],
+    ['days2', 'money', 'days', f0], ['np-chg', 'money', 'profit_change_abs', f0],
+    ['np3', 'money', 'net_profit', peso], ['np3-day', 'money', 'profit_per_day', peso], ['np3-prev', 'money', 'prev_profit_per_day', peso],
+    ['shelf-avg', 'ops', 'on_shelf_avg', f1], ['shelf-full', 'ops', 'full_shelf', f0],
+    ['k-net', 'money', 'net', peso], ['k-net-day', 'money', 'net_per_day', f0],
+    ['k-pcs', 'money', 'pcs', f0], ['k-pcs-day', 'money', 'pcs_per_day', f1],
+    ['k-margin', 'money', 'margin_pct', f1], ['k-gp', 'money', 'gross_profit', peso],
+    ['k-np', 'money', 'net_profit', peso], ['k-np-day', 'money', 'profit_per_day', peso],
+    ['k-shelf', 'ops', 'shelf_pct', f0],
+    ['k-owed', 'owed', 'owed', peso], ['k-owed-n', 'owed', 'owed_sales', f0],
+    ['k-safe', 'money', 'safe_now', peso], ['k-cash', 'money', 'cash_now', peso], ['k-reserve', 'money', 'reserve_now', f0],
+    ['t-np', 'money', 'net_profit', peso], ['t-net', 'money', 'net', peso], ['t-pcs', 'money', 'pcs', f0],
+    ['t-price', 'money', 'price_per_pc', peso], ['t-cogs', 'money', 'cogs', peso],
+    ['t-opex', 'money', 'expenses', peso], ['t-tax', 'money', 'tax', peso],
+    ['o-usual', 'owed', 'usual', peso], ['o-late', 'owed', 'late', peso], ['o-vlate', 'owed', 'very_late', peso],
+    ['o-usual-days', 'owed', 'usual_days', f0], ['o-late-after', 'owed', 'late_after', f0],
+    ['o-vlate-after', 'owed', 'very_late_after', f0], ['o-paid', 'owed', 'paid_count', f0],
+    ['oc-day', 'ops', 'cost_per_empty_day', f0], ['oc-rate', 'ops', 'usual_open_pcs_per_day', f1], ['oc-gp', 'ops', 'gp_per_pc', f0],
+    ['oc-full', 'ops', 'profit_per_full_day', f0], ['oc-gp2', 'ops', 'gp_per_pc', peso],
+    ['oc-sellout', 'ops', 'cost_of_ordering_at_sellout', f0], ['oc-lead', 'ops', 'lead_days', f1t],
+    ['n-oc-day', 'ops', 'cost_per_empty_day', f0],
+    ['n-full', 'ops', 'usual_full_pcs_per_day', f1], ['n-pcs-day', 'money', 'pcs_per_day', f1],
+    ['n-late-amt', 'owed', 'late_total', f0], ['n-late-n', 'owed', 'late_sales', f0], ['n-late-after', 'owed', 'late_after', f0],
+    ['n-reserve', 'money', 'reserve_now', f0], ['n-spare', 'money', 'spare_now', peso], ['n-opex', 'money', 'expenses', f0],
+  ];
+  for (const [name, id, field, fmt] of NUMBERS) {
+    dash.draw(name, (el) => {
+      settle(el, id);
+      const r = first(id);
+      const v = r ? r[field] : null;
+      el.textContent = v == null || Number.isNaN(Number(v)) ? '—' : fmt(Number(v));
+    });
+  }
+  // the word beside a drawn number agrees with the number as shown: '1 sale', '1.0 piece', '1 day'; else the plural
+  const isOne = (shown) => shown === '1' || shown === '1.0';
+  const WORDS = [
+    ['k-owed-word', 'owed', 'owed_sales', f0, 'sale', 'sales'], ['n-late-word', 'owed', 'late_sales', f0, 'sale', 'sales'],
+    ['n-late-days', 'owed', 'late_after', f0, 'day', 'days'], ['o-usual-word', 'owed', 'usual_days', f0, 'day', 'days'],
+    ['o-late-word', 'owed', 'late_after', f0, 'day', 'days'], ['o-paid-word', 'owed', 'paid_count', f0, 'sale', 'sales'],
+    ['oc-rate-word', 'ops', 'usual_open_pcs_per_day', f1, 'piece', 'pieces'], ['oc-lead-word', 'ops', 'lead_days', f1t, 'day', 'days'],
+    ['n-full-word', 'ops', 'usual_full_pcs_per_day', f1, 'piece', 'pieces'], ['days2-word', 'money', 'days', f0, 'day', 'days'],
+  ];
+  for (const [name, id, field, fmt, one, many] of WORDS) {
+    dash.draw(name, (el) => {
+      const r = first(id);
+      const v = r ? r[field] : null;
+      el.textContent = v != null && !Number.isNaN(Number(v)) && isOne(fmt(Number(v))) ? one : many;
+    });
+  }
+
+  // The comparison lines under the tiles: a marked number, then words that say up or down, coloured by good or bad.
+  function compare(el, id, absField, signedField, unit, goodWhenUp) {
+    const r = first(id);
+    const st = cmpOf(first('money'));
+    if (r && id === 'money' && st === 'nosales') { el.textContent = `Nothing sold ${prevIn(r)}`; el.className = 'cf-kpi__sub'; return; }
+    if (r && id === 'money' && st === 'loss' && signedField === 'profit_change_pct' && r.prev_profit_per_day != null) {
+      el.className = 'cf-kpi__sub';
+      el.replaceChildren('Against ', cell('money', 'prev_profit_per_day', peso(r.prev_profit_per_day)), ` a day ${prevIn(r)}`);
+      return;
+    }
+    if (!r || r[signedField] == null) {
+      el.textContent = r ? (Number(r.prev_days ?? 1) === 0 ? 'Nothing earlier to compare with' : '') : '';
+      el.className = 'cf-kpi__sub';
+      return;
+    }
+    const v = Number(r[signedField]);
+    const up = v > 0;
+    const same = v === 0;
+    el.className = 'cf-kpi__sub ' + (same ? '' : (up === goodWhenUp ? 'cf-good' : 'cf-bad'));
+    const num = document.createElement('span');
+    num.dataset.source = id; num.dataset.field = absField; num.dataset.row = '0';
+    num.textContent = unit === '%' ? f0(Math.abs(v)) : f1t(Math.abs(v));
+    el.replaceChildren(same ? 'Same as ' : (up ? '↑ ' : '↓ '), ...(same ? [] : [num, unit === '%' ? '% ' : isOne(num.textContent) ? ' point ' : ' points ', up ? 'more' : 'less']),
+      unit === '%' ? (same ? `${prevName(first('money'))}, a day` : ` a day than ${prevName(first('money'))}`) : (same ? prevName(first('money')) : ` than ${prevName(first('money'))}`));
+  }
+  dash.draw('k-net-cmp', (el) => compare(el, 'money', 'net_change_abs', 'net_change_pct', '%', true));
+  dash.draw('k-pcs-cmp', (el) => compare(el, 'money', 'pcs_change_abs', 'pcs_change_pct', '%', true));
+  dash.draw('k-np-cmp', (el) => compare(el, 'money', 'profit_change_abs', 'profit_change_pct', '%', true));
+  dash.draw('k-margin-cmp', (el) => compare(el, 'money', 'margin_change_abs', 'margin_change_pts', 'pts', true));
+  dash.draw('k-shelf-cmp', (el) => compare(el, 'ops', 'shelf_change_abs', 'shelf_change_pts', 'pts', true));
+  dash.draw('k-late-line', (el) => {
+    const r = first('owed');
+    if (!r) { el.textContent = ''; return; }
+    const late = Number(r.late_total);
+    el.className = 'cf-kpi__sub ' + (late > 0 ? 'cf-bad' : 'cf-good');
+    if (late > 0) el.replaceChildren(mark('owed', 'late_total', peso(late)), ' owed more than ', mark('owed', 'late_after', f0(r.late_after)), isOne(f0(r.late_after)) ? ' day' : ' days');
+    else el.textContent = 'Nothing late';
+  });
+
+  dash.draw('np-dir', (el) => {
+    const r = first('money');
+    el.textContent = !r || r.profit_change_pct == null ? '—' : Number(r.profit_change_pct) >= 0 ? 'more' : 'less';
+  });
+  dash.draw('prev-name', (el) => { el.textContent = prevName(first('money')); });
+  for (const n of ['prev-in', 'prev-in2']) dash.draw(n, (el) => { el.textContent = prevIn(first('money')); });
+  dash.draw('lede-pick', () => {
+    // One opening sentence, by what the period before gives to compare with (cmpOf): a change, a loss before, nothing
+    // sold before, or the shop's first period. A one-day period says no 'a day'.
+    const r = first('money');
+    const st = cmpOf(r);
+    // with nothing sold this period, one sentence says so (and what net profit is after expenses) instead of a change
+    const ns = noSales(r);
+    const o = first('ops');
+    const shelfNone = !!o && num(o.on_shelf_avg) === 0;
+    // a one-day period: its tiles say 'Today so far' (the period holds only today) or nothing, not the figure again 'a day'
+    const oneDay = !!r && Number(r.days) <= 1;
+    const show = { '.lede-nosales': ns, '.lede-cmp': !!r && !ns && st === 'ok', '.lede-loss': !!r && !ns && st === 'loss',
+      '.lede-first': !!r && !ns && (st === 'none' || st === 'nosales'),
+      '.lede-first-none': st !== 'nosales', '.lede-first-nosales': st === 'nosales', '.lede-perday': !!r && Number(r.days) > 1,
+      '.lede-shelf': !shelfNone, '.lede-shelf-none': shelfNone,
+      '.k-perday': !oneDay, '.k-today': oneDay && Number(r.days) === 1 && r.period_to === r.today,
+      '.k-sales': !ns, '.k-nosales': ns };
+    for (const [sel, on] of Object.entries(show)) for (const s of document.querySelectorAll(sel)) s.hidden = !on;
+  });
+  dash.draw('lede-nosales', (el) => {
+    const r = first('money');
+    if (!r) { el.textContent = ''; return; }
+    const st = cmpOf(r);
+    const np = num(r.net_profit) || 0;
+    const parts = [nothingSold(r)];
+    if (np !== 0) parts.push(`, so net profit ${back() === 0 ? 'is' : 'was'} `, mark('money', 'net_profit', peso(np)), ' after expenses');
+    parts.push('.');
+    if ((st === 'ok' || st === 'loss') && r.prev_profit_per_day != null) {
+      parts.push(` ${capFirst(prevIn(r))} net profit was `, mark('money', 'prev_profit_per_day', peso(r.prev_profit_per_day)), ' a day.');
+    } else if (st === 'nosales') parts.push(` Nothing sold ${prevIn(r)} either.`);
+    el.replaceChildren(...parts);
+  });
+  dash.draw('lede-shelf-none', (el) => { el.textContent = `The shelf was empty all ${period()}${back() === 0 ? ' so far' : ''}.`; });
+  dash.draw('k-margin-none', (el) => { el.textContent = back() === 0 ? 'No sales yet' : 'No sales'; });
+  // the profit bridge needs the period before's profit a piece: hidden when nothing sold then (the title says so)
+  dash.onData(() => {
+    const st = cmpOf(first('money'));
+    for (const f of document.querySelectorAll('#bridge')) f.hidden = st === 'nosales';
+  });
+
+  dash.draw('period-line', (el) => {
+    const s = settle(el, 'money');
+    const r = first('money');
+    if (!r) { el.textContent = s === 'error' ? 'Couldn’t load the period.' : '—'; return; }
+    const f = parseDay(r.period_from), e = parseDay(r.period_to), l = parseDay(r.period_end);
+    const running = r.period_to < r.period_end;
+    const days = Number(r.days);
+    // a period of one day so far names that day: 'Mon 30 Nov 2026 (so far; the week ends Sun 6 Dec)'; a longer one its
+    // dates: '1 Dec to 6 Dec 2026 (so far; the month ends Thu 31 Dec)'
+    const oneDay = r.period_from === r.period_to;
+    const sofar = running ? ` (so far; the ${period()} ends ${dayFmt(l)})` : '';
+    const span = oneDay ? `${dayFmtYear(f)}${sofar}` : `${dayMonth(f)} to ${dayMonthYear(e)}${sofar}`;
+    const trading = days > 0 ? (oneDay && days === 1 ? '' : ` · ${days} day${days === 1 ? '' : 's'} of trading`) : ' · no trading yet';
+    const pd = Number(r.prev_days);
+    const prevSpan = `${dayMonth(parseDay(r.prev_from))} to ${dayMonth(parseDay(r.prev_to))}, ${pd} day${pd === 1 ? '' : 's'}`;
+    const st = cmpOf(r);
+    el.textContent = span + trading +
+      (st === 'nosales' ? ` · nothing sold ${prevIn(r)} (${prevSpan} of trading)` : pd > 0 ? ` · compared with ${prevName(r)} (${prevSpan})` : '') +
+      ` · as of ${dayMonthYear(parseDay(r.today))}, Manila`;
+  });
+
+  // The period picker: Weekly, Monthly, Quarterly, and which one.
+  for (const b of document.querySelectorAll('[data-period]')) {
+    b.addEventListener('click', () => dash.setParams({ period: b.dataset.period, back: 0 }));
+  }
+  dash.onData(() => {
+    for (const b of document.querySelectorAll('[data-period]')) b.setAttribute('aria-pressed', String(b.dataset.period === period()));
+  });
+  dash.draw('back', (sel) => {
+    const r = first('money');
+    const p = period();
+    const today = r ? parseDay(r.today) : new Date();
+    const firstDay = r ? parseDay(r.first_day) : today;
+    const opts = [];
+    for (let i = 0; i <= 11; i++) {
+      let start;
+      if (p === 'week') {
+        const dow = (today.getUTCDay() + 6) % 7;
+        start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - dow - 7 * i));
+      } else if (p === 'month') {
+        start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1));
+      } else {
+        start = new Date(Date.UTC(today.getUTCFullYear(), Math.floor(today.getUTCMonth() / 3) * 3 - 3 * i, 1));
+      }
+      const endOf = p === 'week' ? new Date(start.getTime() + 6 * 864e5)
+        : p === 'month' ? new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0))
+        : new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 3, 0));
+      if (i > 0 && endOf < firstDay) break;
+      const label = p === 'week' ? (i === 0 ? 'This week' : i === 1 ? 'Last week' : `Week of ${dayMonth(start)}`)
+        : p === 'month' ? (i === 0 ? `This month (${monthName(start)})` : monthYear(start))
+        : (i === 0 ? `This quarter (Q${Math.floor(start.getUTCMonth() / 3) + 1})` : `Q${Math.floor(start.getUTCMonth() / 3) + 1} ${start.getUTCFullYear()}`);
+      opts.push(new Option(label, String(i)));
+    }
+    sel.replaceChildren(...opts);
+    sel.value = String(back());
+    sel.onchange = () => dash.setParams({ back: Number(sel.value) });
+  });
+
+  // Section titles: the finding, in a sentence. Each number in it is marked with the cell it shows.
+  function mark(id, field, text, where) {
+    const b = document.createElement('b');
+    b.dataset.source = id; b.dataset.field = field;
+    if (where) b.dataset.where = where; else b.dataset.row = '0';
+    b.textContent = text;
+    return b;
+  }
+  const enc = (v) => encodeURIComponent(String(v));
+  dash.draw('profit-title', (el) => {
+    const s = settle(el, 'money');
+    const r = first('money');
+    if (!r) { el.textContent = s === 'error' ? 'Couldn’t load the profit figures.' : '—'; return; }
+    const st = cmpOf(r);
+    if ((st === 'none' || st === 'nosales') && noSales(r)) {
+      // nothing sold: no margin to state (the lede says nothing sold); net profit is the period's expenses, if any
+      const np = num(r.net_profit) || 0;
+      el.replaceChildren(`With nothing sold${back() === 0 ? ' yet' : ''}, net profit ${back() === 0 ? 'is' : 'was'} `, mark('money', 'net_profit', peso(np)),
+        np < 0 ? `: the ${period()}’s expenses.` : '.');
+      return;
+    }
+    if (st === 'none' || st === 'nosales') {
+      el.replaceChildren('Net profit was ', mark('money', 'net_profit', peso(r.net_profit)), ' on ', mark('money', 'net', peso(r.net)),
+        ' of sales: ', mark('money', 'margin_pct', f1(r.margin_pct ?? 0)), '% of each peso was left after the cost of the stock.',
+        ...(st === 'nosales' ? [` Nothing sold ${prevIn(r)}, so there is no profit to compare with.`] : []));
+      return;
+    }
+    const words = {
+      bridge_volume: (v) => (v < 0 ? 'selling fewer pieces a day' : 'selling more pieces a day'),
+      bridge_price: (v) => (v < 0 ? 'a lower price a piece' : 'a higher price a piece'),
+      bridge_cost: (v) => (v < 0 ? 'stock costing more a piece' : 'stock costing less a piece'),
+      bridge_expenses: (v) => (v < 0 ? 'higher expenses' : 'lower expenses'),
+    };
+    const field = Object.keys(words).filter((f) => r[f] != null).sort((a, b) => Math.abs(r[b]) - Math.abs(r[a]))[0];
+    const v = Number(r[field]);
+    const why = words[field](v);
+    el.replaceChildren(`Net profit ${Number(r.bridge_change) >= 0 ? 'rose' : 'fell'} `, mark('money', 'bridge_change_abs', peso(r.bridge_change_abs)),
+      ` against ${prevName(r)}'s pace, mostly from ${why} (${v >= 0 ? '+' : '-'}`, mark('money', field + '_abs', peso(Math.abs(v))), ').');
+  });
+  dash.draw('shelf-full-word', (el) => { const r = first('ops'); el.textContent = r && Number(r.full_shelf) === 1 ? 'flavour' : 'flavours'; });
+  dash.draw('shelf-title', (el) => {
+    const s = settle(el, 'ops');
+    const r = first('ops');
+    if (!r) { el.textContent = s === 'error' ? 'Couldn’t load the shelf figures.' : '—'; return; }
+    // "Sales follow the shelf" only with at least a day of each and a full shelf selling faster; else what the shelf held
+    if (r.full_pcs_per_day != null && r.thin_pcs_per_day != null && Number(r.full_days) >= 1 && Number(r.thin_days) >= 1
+        && Number(r.full_pcs_per_day) > Number(r.thin_pcs_per_day)) {
+      el.replaceChildren('Sales follow the shelf: this period, ', mark('ops', 'full_pcs_per_day', f1(r.full_pcs_per_day)), ' pieces a day with a full shelf, ',
+        mark('ops', 'thin_pcs_per_day', f1(r.thin_pcs_per_day)), ' with a thin one.');
+    } else {
+      const lv = emptyLevel(r);
+      if (num(r.on_shelf_avg) === 0) {
+        el.replaceChildren(`The shelf was empty all ${period()}${back() === 0 ? ' so far' : ''}`,
+          ...(lv === 'days' ? [': ', mark('ops', 'empty_days', daysText(r.empty_days)), ' with nothing to sell.'] : ['.']));
+        return;
+      }
+      el.replaceChildren('The shelf held ', mark('ops', 'on_shelf_avg', f1(r.on_shelf_avg ?? 0)), ' of ', mark('ops', 'full_shelf', f0(r.full_shelf)),
+        ` flavour${Number(r.full_shelf) === 1 ? '' : 's'} on an average day, and `,
+        ...(lv === 'days' ? ['had nothing to sell for ', mark('ops', 'empty_days', daysText(r.empty_days)), '.']
+          : lv === 'short' ? ['had nothing to sell for about an hour or less.'] : ['always had something to sell.']));
+    }
+  });
+  // a ranking title names a leader only among items with at least this many flavour-days on the shelf in the period
+  const RANK_MIN = 3;
+  dash.draw('flav-title', (el) => {
+    const ld = dash.data('lines');
+    const lines = ld.status === 'ok' ? ld.data.filter((x) => x.net_per_flavour_day != null && (num(x.shelf_days) || 0) >= RANK_MIN) : [];
+    if (lines.length > 1) {
+      el.classList.remove('dash-skeleton');
+      const a = lines[0], b = lines[lines.length - 1];
+      el.replaceChildren(`${a.line} sold `, mark('lines', 'net_per_flavour_day', peso(a.net_per_flavour_day), `line=${enc(a.line)}`),
+        ` a day for each flavour on the shelf, against `, mark('lines', 'net_per_flavour_day', peso(b.net_per_flavour_day), `line=${enc(b.line)}`),
+        ` for ${b.line}: the faster line sells more from the same shelf space.`);
+      return;
+    }
+    const s = settle(el, 'flavours');
+    const d = dash.data('flavours');
+    const all = d.status === 'ok' ? d.data.filter((x) => x.pcs_per_shelf_day != null) : [];
+    const rows = all.filter((x) => (num(x.shelf_days) || 0) >= RANK_MIN);
+    if (!rows.length) {
+      el.textContent = s === 'error' ? 'Couldn’t load the flavours.' : s === 'loading' ? '—'
+        : all.length ? `No flavour was on the shelf for ${RANK_MIN} days or more in this period, too few to rank them.` : 'No flavour was on the shelf in this period.';
+      return;
+    }
+    const top = rows[0], low = rows[rows.length - 1];
+    if (rows.length === 1) {
+      el.replaceChildren(`${top.product} sold `, mark('flavours', 'pcs_per_shelf_day', f2(top.pcs_per_shelf_day), `product=${enc(top.product)}`), ' a day on the shelf.');
+      return;
+    }
+    el.replaceChildren(`${top.product} sold fastest, `, mark('flavours', 'pcs_per_shelf_day', f2(top.pcs_per_shelf_day), `product=${enc(top.product)}`),
+      ` a day on the shelf; ${low.product} slowest, `, mark('flavours', 'pcs_per_shelf_day', f2(low.pcs_per_shelf_day), `product=${enc(low.product)}`), '.');
+  });
+  dash.draw('owed-title', (el) => {
+    const s = settle(el, 'owed');
+    const r = first('owed');
+    if (!r) { el.textContent = s === 'error' ? 'Couldn’t load what is owed.' : '—'; return; }
+    if (Number(r.owed) === 0) { el.textContent = 'Nothing is owed to the shop right now.'; return; }
+    if (Number(r.late_total) > 0) {
+      el.replaceChildren(mark('owed', 'owed', peso(r.owed)), ' is still owed; ', mark('owed', 'late_total', peso(r.late_total)), ' of it is later than buyers usually pay.');
+    } else {
+      el.replaceChildren(mark('owed', 'owed', peso(r.owed)), ' is still owed, all within the time buyers usually take to pay.');
+    }
+  });
+  dash.draw('cash-title', (el) => {
+    const s = settle(el, 'money');
+    const r = first('money');
+    if (!r) { el.textContent = s === 'error' ? 'Couldn’t load the cash figures.' : '—'; return; }
+    // what came in, then what went out, naming only what moved (in whole pesos, as shown), so the figures add up to the end
+    const moved = (f) => Math.round(num(r[f]) || 0) !== 0;
+    const ins = [['cash_in', ' came in'], ['capital_in', ' was put in by the owners']].filter(([f]) => moved(f));
+    const outs = [['stock_out', 'stock'], ['costs_out', 'expenses'], ['payouts_out', 'payouts']].filter(([f]) => moved(f));
+    const join = (items) => items.flatMap((x, i) => [i === 0 ? '' : i === items.length - 1 ? ' and ' : ', ', ...x]);
+    const inParts = join(ins.map(([f, w]) => [mark('money', f, peso(r[f])), w]));
+    const outParts = join(outs.map(([f, w], i) => [mark('money', f, peso(r[f])), i === 0 ? ` went to ${w}` : ` to ${w}`]));
+    const other = moved('cash_other') ? [`${ins.length || outs.length ? '; ' : ''}other changes `, mark('money', 'cash_other', pesoSigned(r.cash_other))] : [];
+    if (!ins.length && !outs.length && !other.length) {
+      el.replaceChildren('Cash stayed at ', mark('money', 'cash_end', peso(r.cash_end)), `: no cash came in or went out${back() === 0 ? ' yet' : ''}.`);
+      return;
+    }
+    el.replaceChildren('Cash went from ', mark('money', 'cash_start', peso(r.cash_start)), ' to ', mark('money', 'cash_end', peso(r.cash_end)), ': ',
+      ...inParts, ...(ins.length && outs.length ? ['; '] : []), ...outParts, ...other, '.');
+  });
+
+  // The opportunity-cost lines that depend on the data: a guessed delivery time, and whether anything was lost.
+  dash.draw('oc-pick', () => {
+    const r = first('ops');
+    const ac = atCost(r);
+    for (const s of document.querySelectorAll('.oc-guess')) s.hidden = !(r && r.lead_guess);
+    for (const li of document.querySelectorAll('#oc-plan')) li.hidden = !(r && !ac && emptyLevel(r) !== 'none' && (num(r.lost_profit_low) || 0) > 0);
+    // with no profit a piece, the lines that put pesos on an empty day give way to one line that says why
+    for (const id of ['#oc-day-li', '#oc-full-li', '#oc-sellout-li']) for (const li of document.querySelectorAll(id)) li.hidden = ac;
+    for (const li of document.querySelectorAll('#oc-atcost')) li.hidden = !ac;
+  });
+
+  // Two named numbers: profit lost to empty shelves (every empty hour, about; up to, with thin shelves) and what
+  // ordering on time would have saved (the ordered-late hours; at most also the hours with no order day).
+  const num = (v) => (v == null || Number.isNaN(Number(v)) ? null : Number(v));
+  // a number inside a sentence, marked with the cell it shows (plain weight, for the tiles and facts)
+  const cell = (id, field, text) => { const e = document.createElement('span'); e.dataset.source = id; e.dataset.field = field; e.dataset.row = '0'; e.textContent = text; return e; };
+  // One test for "empty" everywhere (tiles, facts, titles, the lede and the list of stretches). A gaps row that rounds to
+  // 0 days and P0 isn't shown. 'none': no stretch shows and the reasons' days (to 0.01 day) add up to 0; 'short': about
+  // an hour or less (under 0.05 of a day); 'days': more.
+  const gapShown = (g) => (num(g.days) || 0) > 0 || Math.round(num(g.cost) || 0) !== 0;
+  function shownGaps() {
+    const d = dash.data('gaps');
+    return d.status === 'ok' && Array.isArray(d.data) ? d.data.filter(gapShown) : [];
+  }
+  function emptyLevel(o) {
+    if (!o) return 'none';
+    const parts = ['empty_late_days', 'empty_money_days', 'empty_unknown_days', 'empty_supplier_days'].reduce((a, f) => a + (num(o[f]) || 0), 0);
+    if (!shownGaps().length && !(parts > 0) && !((num(o.empty_days) || 0) > 0)) return 'none';
+    return (num(o.empty_days) || 0) >= 0.05 ? 'days' : 'short';
+  }
+  // pieces sold at or below their landed cost (profit a piece 0 or less): an empty shelf lost no profit, so lost profit
+  // shows as none, never below P0
+  const atCost = (o) => !!o && num(o.gp_per_pc) != null && num(o.gp_per_pc) <= 0;
+  const emptyWords = (r, mk = cell) => (emptyLevel(r) === 'days' ? mk('ops', 'empty_days', daysText(r.empty_days)) : 'about an hour or less');
+  // the Shelf filled tile's second line and the shelf facts: words for no time and short times, not '0 days' or '— a day'
+  dash.draw('k-empty-line', (el) => {
+    const r = first('ops');
+    if (!r) { el.textContent = ''; return; }
+    const lv = emptyLevel(r);
+    if (lv === 'days') el.replaceChildren(cell('ops', 'empty_days', daysText(r.empty_days)), ' with nothing to sell');
+    else el.textContent = lv === 'short' ? 'About an hour or less with nothing to sell' : 'Never empty';
+  });
+  dash.draw('f-empty-line', (el) => {
+    settle(el, 'ops');
+    const r = first('ops');
+    if (!r) { el.textContent = '—'; return; }
+    const lv = emptyLevel(r);
+    if (lv === 'days') el.replaceChildren(cell('ops', 'empty_days', f1(r.empty_days)));
+    else el.textContent = lv === 'short' ? 'About an hour or less' : 'None';
+  });
+  for (const [name, dF, rF] of [['f-full-line', 'full_days', 'full_pcs_per_day'], ['f-thin-line', 'thin_days', 'thin_pcs_per_day']]) {
+    dash.draw(name, (el) => {
+      settle(el, 'ops');
+      const r = first('ops');
+      if (!r) { el.textContent = '—'; return; }
+      const d = num(r[dF]) || 0;
+      if (d <= 0 || num(r[rF]) == null) { el.textContent = 'None'; return; }
+      el.replaceChildren(cell('ops', dF, f1(d)), ', selling ', cell('ops', rF, f1(r[rF])), ' a day');
+    });
+  }
+  // pieces not sold: about the low end, up to the high end; 'None' for a low end that rounds to 0
+  dash.draw('f-lost-line', (el) => {
+    settle(el, 'ops');
+    const r = first('ops');
+    if (!r) { el.textContent = '—'; return; }
+    const lo = num(r.lost_pcs_low) || 0, hi = num(r.lost_pcs_high) || 0;
+    if (lo > 0) el.replaceChildren('About ', cell('ops', 'lost_pcs_low', f0(lo)), ...(hi > lo ? [', up to ', cell('ops', 'lost_pcs_high', f0(hi))] : []));
+    else if (hi > 0) el.replaceChildren('None, up to ', cell('ops', 'lost_pcs_high', f0(hi)));
+    else el.textContent = 'None';
+  });
+  // the days behind number 2: the ordered-late days, and with the no-order-day days for its top end
+  const lateDays = (r) => num(r.empty_late_days) || 0;
+  const topDays = (r) => (num(r.empty_late_days) || 0) + (num(r.empty_unknown_days) || 0);
+  dash.draw('lede-empty', (el) => {
+    const s = settle(el, 'ops');
+    const r = first('ops');
+    if (!r) { el.textContent = s === 'error' ? '' : '—'; return; }
+    const low = num(r.lost_profit_low) || 0, high = num(r.lost_profit_high) || 0, plan = num(r.plan_saved_low) || 0, top = num(r.plan_saved_high) || 0;
+    const lv = emptyLevel(r), ac = atCost(r);
+    const parts = [];
+    const allEmpty = num(r.on_shelf_avg) === 0;
+    if (lv !== 'none' && ac && allEmpty) {
+      parts.push('Pieces sold at or below cost, so the empty shelf cost no profit.');
+    } else if (lv !== 'none' && ac) {
+      parts.push('The shelf had nothing to sell for ', emptyWords(r, mark), ', but pieces sold at or below cost, so the empty shelf cost no profit.');
+    } else if (lv !== 'none' && low > 0) {
+      parts.push('Empty shelves cost about ', mark('ops', 'lost_profit_low', peso(low)), ' of profit');
+      if (high > low) parts.push(', up to ', mark('ops', 'lost_profit_high', peso(high)), ' if thin shelves lose sales too');
+      parts.push('.');
+      if (plan > 0) parts.push(' Ordering on time would have saved about ', mark('ops', 'plan_saved_low', peso(plan)), ` of it (${daysText(lateDays(r))}).`);
+      else if (top > 0) parts.push(' Ordering on time might have saved up to ', mark('ops', 'plan_saved_high', peso(top)), ` of it (${daysText(topDays(r))}).`);
+    } else if (lv !== 'none') {
+      if (!allEmpty) parts.push('The shelf had nothing to sell for ', emptyWords(r, mark), '.');
+    } else {
+      parts.push('It was never empty');
+      if (high > 0 && !ac) parts.push('; thin shelves may have cost up to ', mark('ops', 'lost_profit_high', peso(high)), ' of profit');
+      parts.push('.');
+    }
+    if ((num(r.cost_per_empty_day) || 0) > 0) {
+      parts.push(lv !== 'none' ? ' Every day with nothing to sell costs about ' : ' A day with nothing to sell would cost about ',
+        mark('ops', 'cost_per_empty_day', peso(r.cost_per_empty_day)), '.');
+    }
+    el.replaceChildren(...parts);
+  });
+  // the tile's figure: never below P0 (pieces sold at or below cost lose no profit)
+  dash.draw('k-lost', (el) => {
+    settle(el, 'ops');
+    const r = first('ops');
+    const v = r ? num(r.lost_profit_low) : null;
+    if (v == null) { el.textContent = '—'; return; }
+    if (atCost(r) || v < 0) el.textContent = peso(0);
+    else el.replaceChildren(cell('ops', 'lost_profit_low', peso(v)));
+  });
+  dash.draw('k-lost-sub', (el) => {
+    const r = first('ops');
+    if (!r) { el.textContent = ''; return; }
+    const low = num(r.lost_profit_low) || 0, high = num(r.lost_profit_high) || 0;
+    const lv = emptyLevel(r);
+    if (atCost(r)) el.textContent = lv !== 'none' ? 'pieces sold at or below cost' : 'never empty';
+    else if (lv !== 'none' && low > 0 && high > low) el.replaceChildren('up to ', mark('ops', 'lost_profit_high', peso(high)), ' if thin shelves lose sales too');
+    else if (lv !== 'none') el.textContent = '';
+    else if (high > 0) el.replaceChildren('never empty; up to ', mark('ops', 'lost_profit_high', peso(high)), ' if thin shelves lose sales');
+    else el.textContent = 'never empty';
+  });
+  dash.draw('k-lost-about', (el) => { const r = first('ops'); el.textContent = r && !atCost(r) && (num(r.lost_profit_low) || 0) > 0 ? 'about' : ''; });
+  dash.draw('k-oc-line', (el) => {
+    const r = first('ops');
+    const v = r ? num(r.cost_per_empty_day) : null;
+    if (v == null || v <= 0) { el.textContent = ''; return; }
+    el.replaceChildren(cell('ops', 'cost_per_empty_day', peso(v)), ' for each day with nothing to sell');
+  });
+  dash.draw('k-plan', (el) => {
+    const r = first('ops');
+    if (!r) { el.textContent = ''; return; }
+    const low = num(r.lost_profit_low) || 0, plan = num(r.plan_saved_low) || 0, top = num(r.plan_saved_high) || 0;
+    if (low <= 0 || atCost(r) || emptyLevel(r) === 'none') el.textContent = '';
+    else if (plan > 0) el.replaceChildren('Ordering on time would have saved about ', mark('ops', 'plan_saved_low', peso(plan)), ` (${daysText(lateDays(r))})`);
+    else if (top > 0) el.replaceChildren('Ordering on time might have saved up to ', mark('ops', 'plan_saved_high', peso(top)), ` (${daysText(topDays(r))})`);
+    else el.textContent = 'None of it from ordering late';
+  });
+  dash.draw('oc-total', (el) => {
+    const s = settle(el, 'ops');
+    const r = first('ops');
+    if (!r) { el.textContent = s === 'error' ? 'Couldn’t load the shelf figures.' : '—'; return; }
+    const low = num(r.lost_profit_low) || 0, high = num(r.lost_profit_high) || 0;
+    const lv = emptyLevel(r);
+    if (lv !== 'none' && (atCost(r) || low <= 0)) {
+      el.replaceChildren('This period the shelf had nothing to sell for ', emptyWords(r), '.');
+    } else if (lv !== 'none') {
+      el.replaceChildren('This period, empty shelves cost about ', mark('ops', 'lost_profit_low', peso(low)), ' of profit',
+        ...(high > low ? ['; up to ', mark('ops', 'lost_profit_high', peso(high)), ' if thin shelves lose sales too'] : []), '.');
+    } else if (atCost(r)) {
+      el.textContent = 'This period the shelf was never empty.';
+    } else {
+      el.replaceChildren('This period the shelf was never empty',
+        ...(high > 0 ? ['; thin shelves may have cost up to ', mark('ops', 'lost_profit_high', peso(high)), ' of profit'] : []), '.');
+    }
+  });
+  dash.draw('oc-plan', (el) => {
+    const r = first('ops');
+    if (!r) { el.textContent = ''; return; }
+    const plan = num(r.plan_saved_low) || 0, top = num(r.plan_saved_high) || 0;
+    if (plan > 0) {
+      const lateWords = lateDays(r) < 0.05 ? 'about an hour or less of late ordering' : `${daysText(lateDays(r))} ordered late`;
+      el.replaceChildren('Ordering on time would have saved about ', mark('ops', 'plan_saved_low', peso(plan)), ` of it (${lateWords})`,
+        ...(top > plan ? [', or up to ', mark('ops', 'plan_saved_high', peso(top)), ` (${daysText(topDays(r))}) if the days whose batch has no order day were late orders too`] : []), '.');
+    } else if (top > 0) {
+      el.replaceChildren('Ordering on time might have saved up to ', mark('ops', 'plan_saved_high', peso(top)),
+        ` of it (${daysText(topDays(r))}): the batch of those days has no order day, so a late order can’t be told from a slow delivery.`);
+    } else {
+      el.textContent = 'None of it came from ordering late.';
+    }
+  });
+
+  // Why the shelf was empty: one plain line per empty stretch (the gaps rows), with what it cost and why. A reason under
+  // about an hour (0.05 of a day) is left out of the sentences but still counted in the totals.
+  const SHOWN = 0.05;
+  // Manila wall clock (ms) of the moment the rows came in: the queries run as the page opens or a period is picked, so an
+  // open stretch's span and an overdue batch are judged at that moment, not at a later redraw
+  let dataAt = Date.now();
+  dash.onData(() => { dataAt = Date.now(); });
+  // when an open stretch's batch is due on the usual delivery: the moment its delivery clock counts from (the payment
+  // ahead, else the order; noon of the order day when its time isn't recorded) plus the usual days. An order whose time is
+  // recorded but not in these rows is due somewhere in a day: lo to hi (Manila wall clock, ms)
+  function dueAt(r) {
+    // the query's own due moment when it gives one (null: no batch or order day)
+    if ('due_at' in r) { const d = wall(r.due_at); return d == null ? null : { lo: d, hi: d }; }
+    const L = (num(r.lead_days) || 0) * 864e5;
+    if (r.counted_from) { const c = parseWhen(r.counted_from); return c ? { lo: +c + L, hi: +c + L + 6e4 } : null; }
+    const d = r.ordered_on ? parseDay(r.ordered_on) : null;
+    if (!d) return null;
+    return r.order_time_known === false ? { lo: +d + 432e5 + L, hi: +d + 432e5 + L } : { lo: +d + L, hi: +d + 864e5 + L };
+  }
+  function gapItem(r, o) {
+    const li = document.createElement('li');
+    li.dataset.key = encodeURIComponent(r.started_at);
+    const where = `started_at=${enc(r.started_at)}`;
+    const span = (field, text) => {
+      const el = document.createElement('span');
+      el.dataset.source = 'gaps'; el.dataset.field = field; el.dataset.where = where;
+      el.textContent = text;
+      return el;
+    };
+    const perDay = o ? num(o.cost_per_empty_day) : null;
+    const worth = (pesos) => (num(pesos) || 0) > 0 && (perDay == null || num(pesos) >= SHOWN * perDay);
+    // pieces sold at or below cost: the stretch's days only, no pesos
+    const noProfit = atCost(o);
+    const batch = r.batch_no != null ? `Batch ${r.batch_no}` : null;
+    const usual = `the usual ${f1t(r.lead_days)}-day delivery`;
+    let guessSaid = false;
+    // the stretch's delivery time is the one known when it began: say "then" once the shop has measured one since
+    const guessWord = o && o.lead_guess === false ? ' (then a starting guess)' : ' (a starting guess)';
+    const usualText = () => { const g = r.lead_guess && !guessSaid; guessSaid = guessSaid || r.lead_guess; return usual + (g ? guessWord : ''); };
+
+    // when, how long, and what it cost in this period
+    const endDay = o && o.period_to ? d3.utcFormat('%Y-%m-%d')(d3.utcDay.offset(parseDay(o.period_to), 1)) : null;
+    // only part of the stretch falls in this period: it began earlier, it ended later, or it is still open seen from a past period
+    const partial = (!!o && ((!!o.period_from && r.started_at < o.period_from) || (!r.is_open && !!endDay && r.ended_at > `${endDay}T00:00`)))
+      || (r.is_open && back() > 0);
+    const head = document.createElement('b');
+    // a stretch that ends the same day names the day once: 'Fri 20 Nov 10:00 to 10:40'
+    const sameDay = !r.is_open && !!r.ended_at && !!r.started_at && r.ended_at.slice(0, 10) === r.started_at.slice(0, 10);
+    // a void or a count put a piece back for a while (the stretch goes on to the next batch): its empty days fall clearly
+    // short of the time from its start to its end, or to the moment the rows came in while it is open (both in this period)
+    // the moment the rows were worked out: the query's run_at when it gives one, else the moment the rows came in
+    const runAt = wall(r.run_at) ?? (o ? wall(o.run_at) : null);
+    const nowWall = runAt ?? dataAt + 8 * 36e5;
+    const t0 = Math.max(+parseWhen(r.started_at), o && o.period_from ? +parseDay(o.period_from) : -Infinity);
+    const t1 = Math.min(r.is_open ? nowWall : +parseWhen(r.ended_at), endDay ? +parseDay(endDay) : Infinity);
+    const onOff = (t1 - t0) / 864e5 - (num(r.days) || 0) >= SHOWN;
+    head.textContent = r.is_open ? `Empty ${onOff ? 'on and off ' : ''}since ${when(r.started_at)}`
+      : `${onOff ? 'Empty on and off from ' : ''}${when(r.started_at)} to ${sameDay ? r.ended_at.slice(11, 16) : when(r.ended_at)}`;
+    const parts = [head, ': ', span('days', daysText(r.days)), partial ? ' in this period' : (r.is_open ? ' so far' : ' with nothing on the shelf'),
+      ...(noProfit ? [] : [', about ', mark('gaps', 'cost', peso(r.cost), where)]), '.'];
+    // a stretch that a count or a void ended (not its batch's stock): say so, and that its batch hadn't come yet
+    const endWords = { count: 'A count put stock back then', void: 'A voided sale put stock back then', other: 'Stock not from a batch came back then' }[r.ended_by];
+    if (!r.is_open && endWords) parts.push(` ${endWords}${batch ? `; ${batch} hadn’t come yet` : ''}.`);
+    // a payment ahead whose time isn't recorded counts from the end of its day: the supplier part depends on that
+    const cfEnd = !!r.counted_from && r.counted_from_time_known === false && r.counted_from.slice(11, 16) === '23:59'
+      ? `, counting its payment from the end of ${dayName(r.counted_from.slice(0, 10))}` : '';
+    let moneySaid = false;
+    const moneyThere = () => { if (!r.money_enough_at || moneySaid) return []; moneySaid = true; return [' The money for it was there from ', span('money_enough_at', when(r.money_enough_at)), '.']; };
+    // days late count from when the money was there once that came after the latest on-time moment: then the Ordered late
+    // sentence gives that time where its count starts, and Waiting for money only says the order couldn't have been paid
+    // (only when the money came at least as long after it as a reason must be to be shown, about an hour)
+    const lateFromMoney = !!batch && !!r.money_enough_at && !!r.latest_on_time
+      && wall(r.money_enough_at) - wall(r.latest_on_time) >= SHOWN * 864e5
+      && (num(r.late_days) || 0) >= SHOWN && (num(r.days_late) || 0) >= SHOWN;
+
+    // why: each reason of about an hour or more, the biggest first; with more than one, each with its days and cost
+    const reasons = [['late', num(r.late_days) || 0], ['money', num(r.money_days) || 0], ['unknown', num(r.unknown_days) || 0],
+      ['supplier', num(r.supplier_days) || 0]].filter(([, d]) => d >= SHOWN).sort((a, b) => b[1] - a[1]);
+    const mixed = reasons.length > 1 || (reasons.length === 1 && Math.abs(reasons[0][1] - (num(r.days) || 0)) >= SHOWN);
+    for (const [k, d] of reasons) {
+      const info = mixed ? [' (', span(`${k}_days`, daysText(d)), ...(noProfit ? [] : [', ', span(`${k}_cost`, peso(r[`${k}_cost`]))]), ')'] : [];
+      if (k === 'unknown') {
+        parts.push(` ${batch} has no order day`, ...info, `, so a late order can’t be told from a slow delivery: add its order day on ${batch}’s page.`);
+      } else if (k === 'late' && batch) {
+        // an order paid ahead counts from the payment (counted_from, set only then), which can be days after the order day
+        const paidLater = !!r.counted_from && !!r.ordered_on && r.counted_from.slice(0, 10) !== r.ordered_on;
+        parts.push(' Ordered late', ...info, `: to come in time on ${usualText()}, ${batch} had to be ordered${paidLater ? ' and paid' : ''} by `,
+          span('latest_on_time', when(r.latest_on_time)), '.', ...(lateFromMoney ? [] : moneyThere()), ` It was ordered on ${dayName(r.ordered_on)}`);
+        // a payment moment the records don't time (the end of its day, or noon of the order day) is given as its day only
+        const cfDay = r.counted_from_time_known === false;
+        if (paidLater) parts.push(' and paid ahead on ', span('counted_from', cfDay ? dayName(r.counted_from.slice(0, 10)) : when(r.counted_from)),
+          cfDay ? ' (its time isn’t recorded)' : '', '; an order paid ahead counts from the payment');
+        if ((num(r.days_late) || 0) >= SHOWN) {
+          parts.push(', so it went in ', span('days_late', daysText(r.days_late)), ' late',
+            ...(lateFromMoney ? [', counted from when the money was there (', span('money_enough_at', when(r.money_enough_at)), ')'] : []));
+        } else if (r.days_late != null && !!r.money_enough_at && !!r.latest_on_time && wall(r.money_enough_at) > wall(r.latest_on_time)) {
+          // the money came late and the order (or payment) followed within the hour: the late part is the wait before it
+          parts.push(', so it went in about an hour or less after the money was there');
+        }
+        parts.push('.');
+      } else if (k === 'late') {
+        parts.push(' Ordered late', ...info, `:${r.is_open ? '' : ' nothing was on order;'} an order placed by `, span('latest_on_time', when(r.latest_on_time)),
+          ` would have come in time on ${usualText()}.`);
+      } else if (k === 'money') {
+        parts.push(' Waiting for money', ...info, batch
+          ? `: the company fund couldn’t have paid for ${batch} had it been ordered in time.`
+          : ': the company fund held less than the last batch cost, so an order couldn’t have been paid in time.', ...(lateFromMoney ? [] : moneyThere()));
+      } else if (batch && r.ordered_on && !r.counted_from && r.order_time_known === false) {
+        // the order was entered after its order day, so its time isn't recorded: it counts from noon (say so, as this part
+        // can come only from that)
+        parts.push(' Supplier slower than usual', ...info, `: ${batch} ${r.is_open ? 'is taking' : 'took'} longer than ${usualText()}, counting its order from noon on `,
+          span('ordered_on', dayName(r.ordered_on)), ' (its time isn’t recorded).');
+      } else {
+        parts.push(' Supplier slower than usual', ...info, `: an order was in early enough to arrive on ${usualText()}${cfEnd}, but it hadn’t come yet.`);
+      }
+    }
+
+    // the stretch still open: what it will cost by the time its batch comes, or that nothing is on order
+    if (r.is_open && r.expected_arrival) {
+      const guessNote = r.lead_guess && !guessSaid;
+      const due = dueAt(r), exp = parseWhen(r.expected_arrival);
+      // with the order's time not recorded (counted from noon), or a payment ahead whose time isn't recorded, only the day
+      // means something
+      const dayOnly = (r.order_time_known === false && !r.counted_from) || (!!r.counted_from && r.counted_from_time_known === false);
+      // with the query's own due moment and run moment, overdue and due today are read from them
+      const exact = 'due_at' in r && !!due && runAt != null;
+      // the query never expects a batch before the moment it ran, so an expected arrival later than the due time is that
+      // moment: the batch is past its due time
+      const past = exact ? nowWall > due.hi : !!exp && !!due && +exp - due.hi >= 6e4;
+      const ymd = d3.utcFormat('%Y-%m-%d');
+      let state;
+      if (exact) {
+        const runDay = ymd(new Date(nowWall)), dueDay = ymd(new Date(due.hi));
+        state = dayOnly ? (runDay > dueDay ? 'overdue' : runDay === dueDay ? 'today' : 'ahead') : (past ? 'overdue' : 'ahead');
+      } else if (dayOnly && due && exp) {
+        // overdue only once the due day has passed, due today on the due day; the run's day is the expected arrival's once it
+        // is past the due time, else the day the rows came in
+        const runDay = ymd(past ? exp : new Date(nowWall));
+        const dueDay = ymd(new Date(due.hi));
+        state = runDay > dueDay ? 'overdue' : runDay === dueDay ? 'today' : 'ahead';
+      } else {
+        // an expected arrival clearly later than the due time means overdue; so does one at the moment the rows came in
+        state = !!exp && ((!!due && +exp - due.hi > 0.05 * 864e5 + 12e4) || Math.abs(+exp - nowWall) <= 18e4) ? 'overdue' : 'ahead';
+      }
+      // the due moment: the query's own (its day only when the time isn't recorded), else worked out from the rows
+      const dueWords = exact ? span('due_at', dayOnly ? dayName(r.due_at.slice(0, 10)) : when(r.due_at))
+        : (due ? dayFmt(new Date((due.lo + due.hi) / 2)) : dayName(r.expected_arrival.slice(0, 10)));
+      const cost = noProfit ? [] : [mark('gaps', 'to_arrival_cost', peso(r.to_arrival_cost), where)];
+      if (state === 'overdue') {
+        parts.push(` ${batch} is overdue (due ${exact && !dayOnly ? '' : 'about '}`, dueWords,
+          guessNote ? `, on the ${f1t(r.lead_days)}-day starting guess` : '', noProfit ? ')' : '); if it comes now, this empty stretch will have cost about ', ...cost);
+      } else if (state === 'today') {
+        parts.push(` ${batch} is due about today (`, exact ? dueWords : dayFmt(new Date(due.hi)), guessNote ? `, on the ${f1t(r.lead_days)}-day starting guess` : '',
+          noProfit ? ')' : `); if it comes ${past ? 'now' : 'today'}, this empty stretch will have cost about `, ...cost);
+      } else {
+        const at = span('expected_arrival', dayOnly ? dayName(r.expected_arrival.slice(0, 10)) : when(r.expected_arrival));
+        if (noProfit) parts.push(` ${batch || 'It'} should come about `, at, guessNote ? ` (on the ${f1t(r.lead_days)}-day starting guess)` : '');
+        else parts.push(` If ${batch || 'it'} comes about `, at, guessNote ? ` (on the ${f1t(r.lead_days)}-day starting guess)` : '', ', this empty stretch will have cost about ', ...cost);
+      }
+      // the reasons by size, biggest first: "₱a of it from x, ₱b from y and ₱c from z"; one reason that is the whole: "all of
+      // it from x". A part too small to name on its own (under about an hour's cost) is "the rest", so the parts cover the whole.
+      const nz = noProfit ? [] : [['to_arrival_late_cost', 'from ordering late'], ['to_arrival_supplier_cost', 'from the supplier taking longer than usual'],
+        ['to_arrival_money_cost', 'waiting for money']].filter(([f]) => Math.round(num(r[f]) || 0) > 0).sort((a, b) => num(r[b[0]]) - num(r[a[0]]));
+      const of = nz.filter(([f]) => worth(r[f]));
+      const rest = nz.filter((x) => !of.includes(x));
+      if (nz.length === 1 && of.length === 1) parts.push(`, all of it ${of[0][1]}`);
+      else if (of.length) {
+        of.forEach(([f, words], i) => parts.push(i === 0 ? ', ' : i === of.length - 1 && !rest.length ? ' and ' : ', ', span(f, peso(r[f])), i === 0 ? ` of it ${words}` : ` ${words}`));
+        if (rest.length) parts.push(' and the rest ', rest.map(([, words]) => words).join(' and '));
+      }
+      parts.push('.');
+    } else if (r.is_open && perDay != null) {
+      parts.push(noProfit ? ' Nothing is on order yet.' : ' Nothing is on order yet: each day until a batch comes costs about ', ...(noProfit ? [] : [mark('ops', 'cost_per_empty_day', peso(perDay)), '.']));
+    }
+    li.replaceChildren(...parts);
+    return li;
+  }
+  dash.draw('gap-rows', (ul) => {
+    const d = dash.data('gaps');
+    if (d.status !== 'ok') {
+      const li = document.createElement('li');
+      li.textContent = d.status === 'error' ? 'Couldn’t load why the shelf was empty.' : '—';
+      ul.replaceChildren(d.status === 'loading' ? '' : li);
+      return;
+    }
+    // a stretch that rounds to 0 days and P0 is left out (the same test as the tiles and the lede)
+    const rows = Array.isArray(d.data) ? d.data.filter(gapShown) : [];
+    for (const h of document.querySelectorAll('#why-t')) h.hidden = !rows.length;
+    if (!rows.length) { ul.replaceChildren(); return; }
+    const o = first('ops');
+    ul.replaceChildren(...rows.map((r) => gapItem(r, o)));
+  });
+
+  // Which moves to show under What to do next.
+  dash.draw('next-pick', () => {
+    const m = first('money'), o = first('ops'), w = first('owed');
+    const show = {
+      'n-shelf': !!o && (emptyLevel(o) !== 'none' || Number(o.shelf_pct) < 70),
+      'n-late': !!w && Number(w.late) + Number(w.very_late) > 0,
+      'n-reserve': !!m && Number(m.reserve_now) <= 0,
+      'n-costs': !!m && Number(m.net) > 0 && Number(m.expenses) < 0.15 * Number(m.net),
+    };
+    show['n-ok'] = !!(m && o && w) && !Object.values(show).some(Boolean);
+    for (const [id, on] of Object.entries(show)) for (const li of document.querySelectorAll('#' + id)) li.hidden = !on;
+    for (const s of document.querySelectorAll('.n-shelf-cost')) s.hidden = !(o && !atCost(o) && (num(o.cost_per_empty_day) || 0) > 0);
+  });
+
+  // Chart helpers: a tooltip inside each chart's own box.
+  function tooltip(el) {
+    let tip = el.querySelector('.cf-tip');
+    if (!tip) { tip = document.createElement('div'); tip.className = 'cf-tip'; tip.hidden = true; el.appendChild(tip); }
+    return {
+      show(ev, lines) {
+        tip.replaceChildren(...lines.flatMap((t, i) => (i ? [document.createElement('br'), t] : [t])));
+        tip.hidden = false;
+        const box = el.getBoundingClientRect();
+        const x = ev.clientX - box.left, y = ev.clientY - box.top;
+        const w = tip.offsetWidth;
+        tip.style.left = Math.max(0, Math.min(box.width - w, x - w / 2)) + 'px';
+        tip.style.top = Math.max(0, y - tip.offsetHeight - 12) + 'px';
+      },
+      hide() { tip.hidden = true; },
+    };
+  }
+
+  // Series colours: the dashboard's own in order; past the end of its list, the next chart colour token (as the
+  // dashboard itself does), so every product line gets its own colour
+  const seriesColor = (i) => (i < dash.colors.length ? dash.colors[i]
+    : `var(--cds-chart-categorical-${i + 1}, ${dash.colors[i % Math.max(1, dash.colors.length)] || 'var(--cds-chart-muted)'})`);
+  // A waterfall: a starting total, the moves up and down, and the total it lands on.
+  const compact = (v) => (v < 0 ? '-₱' : '₱') + d3.format('.2~s')(Math.abs(v)).replace('G', 'B');
+  function waterfall(el, steps, label) {
+    const width = Math.max(280, el.clientWidth);
+    const narrow = width < 520;
+    const money = narrow ? compact : peso;
+    const moneySigned = (v) => (v > 0 ? '+' : '') + money(v);
+    const height = 220, m = { t: 22, r: 6, b: 34, l: 6 };
+    let run = 0;
+    const bars = steps.map((s) => {
+      if (s.total) { const b = { ...s, y0: 0, y1: s.value }; run = s.value; return b; }
+      const b = { ...s, y0: run, y1: run + s.value }; run += s.value; return b;
+    });
+    const lo = Math.min(0, ...bars.map((b) => Math.min(b.y0, b.y1)));
+    const hi = Math.max(0, ...bars.map((b) => Math.max(b.y0, b.y1)));
+    const x = d3.scaleBand().domain(bars.map((b) => b.name)).range([m.l, width - m.r]).padding(0.28);
+    const y = d3.scaleLinear().domain([lo, hi || 1]).nice().range([height - m.b, m.t]);
+    const svg = d3.create('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('role', 'img').attr('aria-label', label);
+    svg.append('line').attr('x1', m.l).attr('x2', width - m.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+    const tip = tooltip(el);
+    const g = svg.selectAll('g.b').data(bars).join('g');
+    g.append('rect')
+      .attr('x', (b) => x(b.name)).attr('width', x.bandwidth())
+      .attr('y', (b) => y(Math.max(b.y0, b.y1))).attr('height', (b) => Math.max(1, Math.abs(y(b.y0) - y(b.y1))))
+      .attr('rx', 2)
+      .style('fill', (b) => b.total ? dash.colors[0] : b.value >= 0 ? 'var(--color-ok)' : 'var(--color-bad)')
+      .on('pointermove', (ev, b) => tip.show(ev, [b.name, b.total ? peso(b.value) : pesoSigned(b.value)]))
+      .on('pointerleave', () => tip.hide());
+    g.append('text').attr('class', 'cf-lbl').attr('text-anchor', 'middle')
+      .attr('x', (b) => x(b.name) + x.bandwidth() / 2)
+      .attr('y', (b) => y(Math.max(b.y0, b.y1)) - 6)
+      .text((b) => b.total ? money(b.value) : moneySigned(b.value));
+    g.append('text').attr('text-anchor', 'middle').attr('x', (b) => x(b.name) + x.bandwidth() / 2).attr('y', height - m.b + 16)
+      .style('font-size', narrow ? '10px' : null).text((b) => (narrow && b.short) || b.name);
+    // Keep every value label inside the drawing.
+    el.replaceChildren(svg.node(), ...el.querySelectorAll('.cf-tip'));
+  }
+
+  dash.draw('bridge-chart', (el) => {
+    const s = dash.data('money').status;
+    const r = first('money');
+    if (!r) { el.textContent = s === 'error' ? 'Couldn’t load this chart.' : ''; return; }
+    if (r.bridge_start == null) {
+      el.textContent = 'Nothing earlier to compare with yet: this is the shop’s first period of trading.';
+      return;
+    }
+    waterfall(el, [
+      { name: 'Before, scaled', short: 'Before', value: Number(r.bridge_start), total: true },
+      { name: 'Pieces', value: Number(r.bridge_volume ?? 0) },
+      { name: 'Price', value: Number(r.bridge_price ?? 0) },
+      { name: 'Cost', value: Number(r.bridge_cost ?? 0) },
+      { name: 'Expenses', short: 'Costs', value: Number(r.bridge_expenses ?? 0) },
+      { name: 'This period', short: 'Now', value: Number(r.net_profit), total: true },
+    ], 'Profit bridge from the period before to this period');
+  });
+
+  dash.draw('cash-chart', (el) => {
+    const s = dash.data('money').status;
+    const r = first('money');
+    if (!r) { el.textContent = s === 'error' ? 'Couldn’t load this chart.' : ''; return; }
+    const steps = [{ name: 'Start', value: Number(r.cash_start), total: true }, { name: 'Collected', short: 'In', value: Number(r.cash_in) }];
+    if (Number(r.capital_in)) steps.push({ name: 'Owners in', short: 'Owners', value: Number(r.capital_in) });
+    steps.push({ name: 'Stock', value: -Number(r.stock_out) }, { name: 'Expenses', short: 'Costs', value: -Number(r.costs_out) }, { name: 'Payouts', short: 'Paid out', value: -Number(r.payouts_out) });
+    if (Number(r.cash_other)) steps.push({ name: 'Other', value: Number(r.cash_other) });
+    steps.push({ name: 'End', value: Number(r.cash_end), total: true });
+    waterfall(el, steps, 'Cash at the start of the period, what came in and went out, and cash at the end');
+  });
+
+  dash.draw('daily-chart', (el) => {
+    const d = dash.data('daily');
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'Couldn’t load this chart.' : ''; return; }
+    const rows = d.data;
+    if (!rows.length) { el.textContent = 'No trading days in this period.'; return; }
+    const width = Math.max(280, el.clientWidth);
+    const height = 250, m = { t: 12, r: 8, b: 26, l: 26 }, gap = 18;
+    const h1 = 80, h2 = height - m.t - m.b - h1 - gap;
+    const x = d3.scaleBand().domain(rows.map((r) => r.day)).range([m.l, width - m.r]).paddingInner(0.18);
+    const full = d3.max(rows, (r) => Number(r.full_shelf)) || 1;
+    const yS = d3.scaleLinear().domain([0, Math.max(full, d3.max(rows, (r) => Number(r.on_shelf)))]).nice(4).range([m.t + h1, m.t]);
+    const yP = d3.scaleLinear().domain([0, Math.max(1, d3.max(rows, (r) => Number(r.pcs)))]).nice(4).range([height - m.b, height - m.b - h2]);
+    const svg = d3.create('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('role', 'img')
+      .attr('aria-label', 'Flavours on the shelf on average each day, above the pieces sold each day');
+    for (const [scale, ticks] of [[yS, yS.ticks(3)], [yP, yP.ticks(3)]]) {
+      svg.append('g').selectAll('line').data(ticks).join('line')
+        .attr('x1', m.l).attr('x2', width - m.r).attr('y1', (t) => scale(t)).attr('y2', (t) => scale(t)).style('stroke', 'var(--cds-chart-grid)');
+      svg.append('g').selectAll('text').data(ticks).join('text').attr('x', m.l - 6).attr('y', (t) => scale(t) + 3).attr('text-anchor', 'end').text((t) => t);
+    }
+    svg.append('line').attr('x1', m.l).attr('x2', width - m.r).attr('y1', yS(full)).attr('y2', yS(full))
+      .style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '4 3');
+    svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (r) => x(r.day)).attr('width', x.bandwidth()).attr('y', (r) => yS(Number(r.on_shelf)))
+      .attr('height', (r) => yS(0) - yS(Number(r.on_shelf))).style('fill', seriesColor(1));
+    svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (r) => x(r.day)).attr('width', x.bandwidth()).attr('y', (r) => yP(Number(r.pcs)))
+      .attr('height', (r) => yP(0) - yP(Number(r.pcs))).attr('rx', 1).style('fill', seriesColor(0));
+    const every = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor((width - m.l) / 64))));
+    svg.append('g').selectAll('text').data(rows.filter((_, i) => i % every === 0)).join('text')
+      .attr('x', (r) => x(r.day) + x.bandwidth() / 2).attr('y', height - 8).attr('text-anchor', 'middle').text((r) => dayMonth(parseDay(r.day)));
+    const tip = tooltip(el);
+    svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (r) => x(r.day)).attr('width', x.step()).attr('y', m.t).attr('height', height - m.t - m.b).style('fill', 'transparent')
+      .on('pointermove', (ev, r) => tip.show(ev, [dayMonthYear(parseDay(r.day)), `${f1(r.on_shelf)} of ${r.full_shelf} flavour${Number(r.full_shelf) === 1 ? '' : 's'} on the shelf on average`, `${r.pcs} piece${r.pcs === 1 ? '' : 's'} sold · ${peso(r.net)}`]))
+      .on('pointerleave', () => tip.hide());
+    el.replaceChildren(svg.node(), ...el.querySelectorAll('.cf-tip'));
+  });
+  dash.draw('sw-pcs', (el) => { el.style.background = seriesColor(0); });
+  dash.draw('sw-shelf', (el) => { el.style.background = seriesColor(1); });
+  dash.draw('sw-full', (el) => { el.style.background = 'transparent'; el.style.border = '1px dashed var(--cds-chart-reference)'; });
+
+  // Flavour speed: one row each, coloured by product line.
+  // each line's colour is fixed by its name (the lines of both tables in name order), so a line keeps its colour when the
+  // ranking changes
+  function lineColors() {
+    const names = new Set();
+    for (const id of ['flavours', 'lines']) { const d = dash.data(id); if (d.status === 'ok') for (const r of d.data) names.add(r.line); }
+    const lines = [...names].sort((a, b) => String(a).localeCompare(String(b), 'en', { sensitivity: 'base' }));
+    return new Map(lines.map((l, i) => [l, seriesColor(i)]));
+  }
+  dash.draw('flav-legend', (el) => {
+    const d = dash.data('flavours');
+    const rows = d.status === 'ok' ? d.data : [];
+    const colors = lineColors();
+    const shown = new Set(rows.map((r) => r.line));
+    el.replaceChildren(...[...colors].filter(([line]) => shown.has(line)).map(([line, c]) => {
+      const s = document.createElement('span'); const i = document.createElement('i'); i.style.background = c;
+      s.append(i, line); return s;
+    }));
+  });
+  dash.draw('flav-rows', (tbody) => {
+    const d = dash.data('flavours');
+    if (d.status !== 'ok') {
+      const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 4;
+      td.textContent = d.status === 'error' ? 'Couldn’t load the flavours.' : '—';
+      tr.append(td); tbody.replaceChildren(d.status === 'loading' ? '' : tr); return;
+    }
+    const rows = d.data;
+    const max = d3.max(rows, (r) => Number(r.pcs_per_shelf_day) || 0) || 1;
+    const colors = lineColors();
+    // out for under an hour: no rate (the query gives none), so it is left out of the ranking and says why
+    const under = (r) => r.pcs_per_shelf_day == null && (num(r.shelf_days) || 0) < 0.05;
+    const ld = dash.data('lines');
+    const lineUnder = ld.status === 'ok' && ld.data.some((r) => r.net_per_flavour_day == null && (num(r.shelf_days) || 0) < 0.05);
+    for (const p of document.querySelectorAll('#flav-hint')) p.hidden = !(rows.some(under) || lineUnder);
+    tbody.replaceChildren(...rows.map((r) => {
+      const tr = document.createElement('tr'); tr.dataset.key = encodeURIComponent(r.product);
+      const name = document.createElement('td'); name.className = 'cf-flav'; name.textContent = r.product;
+      const small = document.createElement('small'); small.textContent = r.line; name.append(small);
+      const bar = document.createElement('div'); bar.className = 'cf-bar';
+      bar.style.width = `${Math.max(2, 100 * (Number(r.pcs_per_shelf_day) || 0) / max)}%`; bar.style.background = colors.get(r.line);
+      if (!under(r)) name.append(bar);
+      const speed = document.createElement('td'); speed.className = under(r) ? 'cf-under' : 'cf-num';
+      speed.textContent = under(r) ? 'under an hour out' : r.pcs_per_shelf_day == null ? '—' : f2(r.pcs_per_shelf_day);
+      const days = document.createElement('td'); days.className = 'cf-num'; days.textContent = f1(r.shelf_days);
+      const sold = document.createElement('td'); sold.className = 'cf-num'; sold.textContent = f0(r.pcs);
+      tr.append(name, speed, days, sold);
+      return tr;
+    }));
+  });
+
+  dash.draw('line-rows', (tbody) => {
+    const d = dash.data('lines');
+    if (d.status !== 'ok') {
+      const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 4;
+      td.textContent = d.status === 'error' ? 'Couldn’t load the product lines.' : '—';
+      tr.append(td); tbody.replaceChildren(d.status === 'loading' ? '' : tr); return;
+    }
+    const colors = lineColors();
+    // a line out for under an hour in the period: no rate (the query gives none), left out of the ranking, says why
+    const under = (r) => r.net_per_flavour_day == null && (num(r.shelf_days) || 0) < 0.05;
+    tbody.replaceChildren(...d.data.map((r) => {
+      const tr = document.createElement('tr'); tr.dataset.key = encodeURIComponent(r.line);
+      const name = document.createElement('td'); name.className = 'cf-flav';
+      const sw = document.createElement('i'); sw.style.cssText = `display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${colors.get(r.line) || seriesColor(0)}`;
+      name.append(sw, r.line);
+      const n = document.createElement('td'); n.className = 'cf-num'; n.textContent = f0(r.flavours);
+      if (under(r)) {
+        const u = document.createElement('td'); u.className = 'cf-under'; u.colSpan = 2; u.textContent = 'under an hour out';
+        tr.append(name, u, n);
+        return tr;
+      }
+      const net = document.createElement('td'); net.className = 'cf-num'; net.textContent = r.net_per_flavour_day == null ? '—' : peso(r.net_per_flavour_day);
+      const pcs = document.createElement('td'); pcs.className = 'cf-num'; pcs.textContent = r.pcs_per_flavour_day == null ? '—' : f2(r.pcs_per_flavour_day);
+      tr.append(name, net, pcs, n);
+      return tr;
+    }));
+  });
+
+  // What is owed, split by age.
+  dash.draw('owed-stack', (el) => {
+    const r = first('owed');
+    if (!r) { el.replaceChildren(); return; }
+    const total = Number(r.owed) || 1;
+    const parts = [[Number(r.usual), 'var(--color-ok)'], [Number(r.late), 'var(--color-warn)'], [Number(r.very_late), 'var(--color-bad)']];
+    el.replaceChildren(...parts.filter(([v]) => v > 0).map(([v, c]) => { const i = document.createElement('i'); i.style.width = `${100 * v / total}%`; i.style.background = c; return i; }));
+  });
+  dash.draw('sw-usual', (el) => { el.style.background = 'var(--color-ok)'; });
+  dash.draw('sw-late', (el) => { el.style.background = 'var(--color-warn)'; });
+  dash.draw('sw-vlate', (el) => { el.style.background = 'var(--color-bad)'; });
+
+  // The smaller lines in the profit tree: the period before.
+  dash.draw('t-pcs-prev', (el) => {
+    const r = first('money');
+    if (!(r && r.prev_pcs != null && Number(r.prev_days) > 0)) { el.textContent = ''; return; }
+    // a one-day period: today's pieces are the day's, so only the period before's pace
+    el.textContent = Number(r.days) <= 1 ? `${f0(r.prev_pcs)} before, ${f1(r.prev_pcs_per_day ?? 0)} a day`
+      : `${f0(r.prev_pcs)} before · ${f1(r.pcs_per_day ?? 0)} a day now, ${f1(r.prev_pcs_per_day ?? 0)} before`;
+  });
+  dash.draw('t-price-prev', (el) => {
+    const r = first('money');
+    const before = r && r.prev_price_per_pc != null ? `${peso(r.prev_price_per_pc)} before` : '';
+    el.textContent = noSales(r) ? `${back() === 0 ? 'No sales yet' : 'No sales'}${before ? `; ${before}` : ''}` : before;
+  });
+  dash.draw('o-credit-line', (el) => {
+    const s = settle(el, 'ops');
+    const r = first('money'), o = first('ops');
+    if (!r || !o) { el.textContent = s === 'error' ? '' : '—'; return; }
+    if (noSales(r) || o.credit_pct == null) { el.textContent = back() === 0 ? 'No sales this period yet.' : 'No sales in this period.'; return; }
+    el.replaceChildren(cell('ops', 'credit_pct', f0(o.credit_pct)), '% of this period’s sales were sold on credit (rung up as Not paid yet).');
+  });
+  dash.draw('t-cost-pc', (el) => { const r = first('money'); el.textContent = r && r.cost_per_pc != null ? `${peso(r.cost_per_pc)} a piece${r.prev_cost_per_pc != null ? `, ${peso(r.prev_cost_per_pc)} before` : ''}` : ''; });
+</script>

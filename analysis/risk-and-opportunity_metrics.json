@@ -1,0 +1,598 @@
+{
+ "opportunity_by_period": {
+  "value": [
+   {
+    "label": "Quarter: 1 Oct to 30 Nov (all since opening)",
+    "f": "2026-10-01",
+    "e": "2026-11-30",
+    "range": 11,
+    "pace": 2.997339015870428,
+    "full_pace": 5.194486590570393,
+    "gpp": 159.35402298850573,
+    "empty_day": 477.63803043936133,
+    "empty_days": 5.370374467592592,
+    "thin_days": 7.100535555555556,
+    "full_days": 12.32075564814815,
+    "lost_low": 2565,
+    "lost_high": 14608,
+    "late_days": 2.0303099074074074,
+    "unknown_days": 3.058410300925926,
+    "supplier_days": 0.28165425925925924,
+    "money_days": 0.0,
+    "late": 970,
+    "unknown": 1461,
+    "supplier": 135,
+    "money": 0,
+    "saved_low": 970,
+    "saved_high": 2431,
+    "sellout": 3343,
+    "pcs": 87
+   },
+   {
+    "label": "Month: November (to date)",
+    "f": "2026-11-01",
+    "e": "2026-11-30",
+    "range": 11,
+    "pace": 2.997339015870428,
+    "full_pace": 5.194486590570393,
+    "gpp": 159.35402298850573,
+    "empty_day": 477.63803043936133,
+    "empty_days": 5.370374467592592,
+    "thin_days": 7.100535555555556,
+    "full_days": 9.043537766203706,
+    "lost_low": 2565,
+    "lost_high": 14298,
+    "late_days": 2.0303099074074074,
+    "unknown_days": 3.058410300925926,
+    "supplier_days": 0.28165425925925924,
+    "money_days": 0.0,
+    "late": 970,
+    "unknown": 1461,
+    "supplier": 135,
+    "money": 0,
+    "saved_low": 970,
+    "saved_high": 2431,
+    "sellout": 3343,
+    "pcs": 63
+   },
+   {
+    "label": "Month: October (27 to 31 Oct)",
+    "f": "2026-10-01",
+    "e": "2026-10-31",
+    "range": 10,
+    "pace": 5.200971015469601,
+    "full_pace": 5.904513216844509,
+    "gpp": 152.03333333333327,
+    "empty_day": 790.7209600518946,
+    "empty_days": 0.0,
+    "thin_days": 0.0,
+    "full_days": 3.3872394328703703,
+    "lost_low": 0,
+    "lost_high": 494,
+    "late_days": 0.0,
+    "unknown_days": 0.0,
+    "supplier_days": 0.0,
+    "money_days": 0.0,
+    "late": 0,
+    "unknown": 0,
+    "supplier": 0,
+    "money": 0,
+    "saved_low": 0,
+    "saved_high": 0,
+    "sellout": 5535,
+    "pcs": 24
+   },
+   {
+    "label": "Week of Mon 26 Oct",
+    "f": "2026-10-26",
+    "e": "2026-11-01",
+    "range": 10,
+    "pace": 4.274628549343227,
+    "full_pace": 5.904513216844509,
+    "gpp": 152.03333333333327,
+    "empty_day": 649.8860271184817,
+    "empty_days": 0.0,
+    "thin_days": 0.0,
+    "full_days": 3.3872394328703703,
+    "lost_low": 0,
+    "lost_high": 1391,
+    "late_days": 0.0,
+    "unknown_days": 0.0,
+    "supplier_days": 0.0,
+    "money_days": 0.0,
+    "late": 0,
+    "unknown": 0,
+    "supplier": 0,
+    "money": 0,
+    "saved_low": 0,
+    "saved_high": 0,
+    "sellout": 4549,
+    "pcs": 24
+   },
+   {
+    "label": "Week of Mon 02 Nov",
+    "f": "2026-11-02",
+    "e": "2026-11-08",
+    "range": 10,
+    "pace": 2.888348662694123,
+    "full_pace": 5.904513216844509,
+    "gpp": 152.0333333333333,
+    "empty_day": 439.12527501826304,
+    "empty_days": 2.2279652430555554,
+    "thin_days": 2.957951111111111,
+    "full_days": 0.0,
+    "lost_low": 978,
+    "lost_high": 5372,
+    "late_days": 0.0,
+    "unknown_days": 2.2279652430555554,
+    "supplier_days": 0.0,
+    "money_days": 0.0,
+    "late": 0,
+    "unknown": 978,
+    "supplier": 0,
+    "money": 0,
+    "saved_low": 0,
+    "saved_high": 978,
+    "sellout": 3074,
+    "pcs": 6
+   },
+   {
+    "label": "Week of Mon 09 Nov",
+    "f": "2026-11-09",
+    "e": "2026-11-15",
+    "range": 10,
+    "pace": 2.7784299995705326,
+    "full_pace": 3.7697371582641424,
+    "gpp": 157.19275362318837,
+    "empty_day": 436.74906238176607,
+    "empty_days": 0.8304450578703704,
+    "thin_days": 0.0024857870370370372,
+    "full_days": 6.162497986111112,
+    "lost_low": 363,
+    "lost_high": 496,
+    "late_days": 0.0,
+    "unknown_days": 0.8304450578703704,
+    "supplier_days": 0.0,
+    "money_days": 0.0,
+    "late": 0,
+    "unknown": 363,
+    "supplier": 0,
+    "money": 0,
+    "saved_low": 0,
+    "saved_high": 363,
+    "sellout": 3057,
+    "pcs": 16
+   },
+   {
+    "label": "Week of Mon 16 Nov",
+    "f": "2026-11-16",
+    "e": "2026-11-22",
+    "range": 10,
+    "pace": 2.46220592156387,
+    "full_pace": 3.609796035107618,
+    "gpp": 159.19425287356324,
+    "empty_day": 391.9690321042236,
+    "empty_days": 0.0,
+    "thin_days": 0.6704084722222221,
+    "full_days": 1.5312210648148148,
+    "lost_low": 0,
+    "lost_high": 1869,
+    "late_days": 0.0,
+    "unknown_days": 0.0,
+    "supplier_days": 0.0,
+    "money_days": 0.0,
+    "late": 0,
+    "unknown": 0,
+    "supplier": 0,
+    "money": 0,
+    "saved_low": 0,
+    "saved_high": 0,
+    "sellout": 2744,
+    "pcs": 12
+   },
+   {
+    "label": "Week of Mon 23 Nov",
+    "f": "2026-11-23",
+    "e": "2026-11-29",
+    "range": 11,
+    "pace": 2.867850666939215,
+    "full_pace": 5.026363089849506,
+    "gpp": 159.60987654320988,
+    "empty_day": 457.73729089453025,
+    "empty_days": 2.311964166666667,
+    "thin_days": 3.4696901851851853,
+    "full_days": 1.218345625,
+    "lost_low": 1058,
+    "lost_high": 4319,
+    "late_days": 2.0303099074074074,
+    "unknown_days": 0.0,
+    "supplier_days": 0.28165425925925924,
+    "money_days": 0.0,
+    "late": 929,
+    "unknown": 0,
+    "supplier": 129,
+    "money": 0,
+    "saved_low": 929,
+    "saved_high": 929,
+    "sellout": 3204,
+    "pcs": 23
+   },
+   {
+    "label": "Week of Mon 30 Nov",
+    "f": "2026-11-30",
+    "e": "2026-11-30",
+    "range": 11,
+    "pace": 2.997339015870428,
+    "full_pace": 5.194486590570393,
+    "gpp": 159.35402298850573,
+    "empty_day": 477.63803043936133,
+    "empty_days": 0.0,
+    "thin_days": 0.0,
+    "full_days": 0.7815972222222222,
+    "lost_low": 0,
+    "lost_high": 0,
+    "late_days": 0.0,
+    "unknown_days": 0.0,
+    "supplier_days": 0.0,
+    "money_days": 0.0,
+    "late": 0,
+    "unknown": 0,
+    "supplier": 0,
+    "money": 0,
+    "saved_low": 0,
+    "saved_high": 0,
+    "sellout": 3343,
+    "pcs": 6
+   }
+  ],
+  "unit": "",
+  "how": "scorecard ops rules per period; pace and profit a piece as of each period's end"
+ },
+ "owed_avg_30d": {
+  "value": 4095.0,
+  "unit": "PHP",
+  "how": "receivables at the end of each day, 1-30 Nov, averaged"
+ },
+ "owed_cost_month": {
+  "value": 122.85,
+  "unit": "PHP/month",
+  "how": "average owed x 3% a month (WACC assumption)"
+ },
+ "payout_uncovered": {
+  "value": 3889.0,
+  "unit": "PHP",
+  "how": "min(payout, next order - fund now): the part of the 25 Nov payout the next order now lacks"
+ },
+ "pace_pods_steady": {
+  "value": 3.0453,
+  "unit": "pieces/day",
+  "how": "(Batch 3 pods - waiting buyers + 7 x Batches 1-2 pace) / (days + 7)"
+ },
+ "pace_dev_steady": {
+  "value": 1.0875,
+  "unit": "pieces/day",
+  "how": "(devices after the first burst + 7 x new buyers a day) / (days + 7)"
+ },
+ "one_batch_needs": {
+  "value": 84.3954,
+  "unit": "pieces",
+  "how": "pace x rhythm + waiting buyers + spare - left on arrival"
+ },
+ "fund_pickup_rule": {
+  "value": {
+   "mean": 7260.608596655622,
+   "p5": 4465.319520534487,
+   "p20": 5508.279520534486,
+   "p50": 6969.062975044214,
+   "p_short_5639": 0.23828499292276156,
+   "e_short_5639": 179.13848426503262
+  },
+  "unit": "PHP",
+  "how": "exact DP over open balances"
+ },
+ "fund_pickup_paid_only": {
+  "value": {
+   "mean": 7600.608596655622,
+   "p5": 4805.319520534487,
+   "p20": 5848.279520534486,
+   "p50": 7309.062975044214,
+   "p_short_5639": 0.17664618688749023,
+   "e_short_5639": 112.60053090173525
+  },
+  "unit": "PHP",
+  "how": "exact DP over open balances"
+ },
+ "fund_pickup_app_days": {
+  "value": {
+   "mean": 7257.166215644919,
+   "p5": 4474.127576090043,
+   "p20": 5574.33960202834,
+   "p50": 6964.33960202834,
+   "p_short_5639": 0.23618554636915112,
+   "e_short_5639": 173.95267697830997
+  },
+  "unit": "PHP",
+  "how": "exact DP over open balances"
+ },
+ "fund_pickup_sim_pool": {
+  "value": {
+   "mean": 7465.928236884554,
+   "p5": 4688.5413794458655,
+   "p20": 5725.729950874436,
+   "p50": 7114.4613794458655,
+   "p_short_5639": 0.19486238544942877,
+   "e_short_5639": 128.7195874244879
+  },
+  "unit": "PHP",
+  "how": "exact DP over open balances"
+ },
+ "fund_pickup_min5": {
+  "value": {
+   "mean": 7260.608596655622,
+   "p5": 4465.319520534487,
+   "p20": 5508.279520534486,
+   "p50": 6969.062975044214,
+   "p_short_5639": 0.23828499292276156,
+   "e_short_5639": 179.13848426503262
+  },
+  "unit": "PHP",
+  "how": "exact DP over open balances"
+ },
+ "fund_pickup_d7": {
+  "value": {
+   "mean": 6340.271002677552,
+   "p5": 4558.38583218707,
+   "p20": 5248.38583218707,
+   "p50": 6278.38583218707,
+   "p_short_5639": 0.32260607266269775,
+   "e_short_5639": 177.03168283786192
+  },
+  "unit": "PHP",
+  "how": "exact DP over open balances"
+ },
+ "fund_pickup_d5": {
+  "value": {
+   "mean": 4455.380258792721,
+   "p5": 3395.685301630969,
+   "p20": 3735.685301630969,
+   "p50": 4425.685301630969,
+   "p_short_5639": 0.9053625436025687,
+   "e_short_5639": 1232.9787015210795
+  },
+  "unit": "PHP",
+  "how": "exact DP over open balances"
+ },
+ "fund_pickup_no_new": {
+  "value": {
+   "mean": 6218.860617013245,
+   "p5": 3649.7800000000007,
+   "p20": 4670.477142857144,
+   "p50": 6042.105714285715,
+   "p_short_5639": 0.40301108058643287,
+   "e_short_5639": 466.377566165407
+  },
+  "unit": "PHP",
+  "how": "exact DP over open balances"
+ },
+ "fund_pickup_till_only": {
+  "value": {
+   "mean": 6783.227879736767,
+   "p5": 4214.1472627235225,
+   "p20": 5234.844405580665,
+   "p50": 6606.472977009236,
+   "p_short_5639": 0.32722136776970473,
+   "e_short_5639": 261.1146545164031
+  },
+  "unit": "PHP",
+  "how": "exact DP over open balances"
+ },
+ "plan_rule_order": {
+  "value": {
+   "pods": 22,
+   "devices": 8,
+   "pieces": 30,
+   "cost": 5471.5,
+   "budget": 5508.279520534486
+  },
+  "unit": "",
+  "how": ""
+ },
+ "plan_rule_flavours": {
+  "value": {
+   "Banana": 3,
+   "Black": 3,
+   "Bubblegum": 5,
+   "Grapes": 2,
+   "Mango": 2,
+   "Melon": 1,
+   "Mix Berries": 1,
+   "Strawberry": 0,
+   "Watermelon": 3,
+   "Yakult": 2
+  },
+  "unit": "pods",
+  "how": "flavour split of the rule's order"
+ },
+ "p_short_normal_approx": {
+  "value": 0.2201,
+  "unit": "share",
+  "how": "Phi((cost - base - mean) / sd), mixed over the delivery"
+ },
+ "p_fund_pays_b4_and_b5": {
+  "value": [
+   0.9018670850593515,
+   0.9965784676011019
+  ],
+  "unit": "share",
+  "how": ""
+ },
+ "plan_simpool_order": {
+  "value": {
+   "pieces": 31,
+   "cost": 5638.75,
+   "budget": 5725.729950874436
+  },
+  "unit": "",
+  "how": ""
+ },
+ "p_short_collection_speed": {
+  "value": {
+   "0.5": 2.7113710081847247e-07,
+   "1.5": 0.9203707075052103,
+   "2.0": 0.9929366585449017
+  },
+  "unit": "share",
+  "how": "delays x 0.5 / 1.5 / 2"
+ },
+ "wait_days_pickup": {
+  "value": 0.3889,
+  "unit": "days",
+  "how": "sum over days after pick-up of P(fund < cost), 7-day delivery"
+ },
+ "wait_days_pay_at_order": {
+  "value": 6.6933,
+  "unit": "days",
+  "how": "sum over days of P(fund < cost)"
+ },
+ "credit": {
+  "value": {
+   "owed": 9950.0,
+   "usual_days": 9,
+   "late_after": 11,
+   "very_late_after": 18,
+   "usual_amt": 9610.0,
+   "late_amt": 0.0,
+   "very_late_amt": 340.0,
+   "expected_bad_debt": 222.28571428571428,
+   "days_of_sales": 13.948598130841122,
+   "credit_share_30d": 0.8266355140186916,
+   "credit_share_7d": 0.9307228915662651,
+   "credit_share_to_date": 0.7953920220082531,
+   "top1": 1380.0,
+   "top1_share": 0.13869346733668342,
+   "top3": 2760.0,
+   "top3_share": 0.27738693467336684,
+   "hhi": 0.07041337339966162
+  },
+  "unit": "",
+  "how": ""
+ },
+ "stockout": {
+  "value": {
+   "empty_days_usual": 2.7311865750925923,
+   "days_left": 4.26881342491582,
+   "empty_at": "2026-12-05 01:12",
+   "order_by": "2026-11-28 01:12",
+   "exp_empty_days_if_ordered_now": 3.0645199084259254,
+   "exp_cost": 1463.731253302771
+  },
+  "unit": "",
+  "how": ""
+ },
+ "payout": {
+  "value": {
+   "safe": 0.0,
+   "hold": 2515.006193751228,
+   "suggested": 0.0
+  },
+  "unit": "PHP",
+  "how": ""
+ },
+ "lines_gp_30d": {
+  "value": {
+   "BLXCK Signature": 2862.8,
+   "Black TEO": 5006.000000000001,
+   "XBLACK MAX": 912.2,
+   "XBLACK device": 1434.0
+  },
+  "unit": "PHP",
+  "how": "landed gross profit by line, last 30 days"
+ },
+ "tax_exposure": {
+  "value": 872.4,
+  "unit": "PHP",
+  "how": "3% x net sales to date"
+ },
+ "tax_month": {
+  "value": 642.0,
+  "unit": "PHP/month",
+  "how": "3% x 30 days"
+ },
+ "risk_register": {
+  "value": [
+   {
+    "id": "R1",
+    "risk": "Shelf empty before Batch 4 arrives, if ordered today (usual 7-day delivery)",
+    "likelihood": 1.0,
+    "impact": 1304.5185764896507,
+    "basis": "computed: 13 pods at the steady pace vs a 7-day delivery",
+    "expected": 1304.5185764896507
+   },
+   {
+    "id": "R3",
+    "risk": "Percentage tax due at 3% (rate set to 0% until the accountant confirms)",
+    "likelihood": 0.5,
+    "impact": 872.4,
+    "basis": "impact computed; likelihood [A7] an even chance until the accountant answers",
+    "expected": 436.2
+   },
+   {
+    "id": "R6",
+    "risk": "A payout leaves the next order short (the reserve is used up by Batch 4's pick-up)",
+    "likelihood": 0.1,
+    "impact": 3889.0,
+    "basis": "impact = what the 25 Nov payout left Batch 4 short at order; likelihood [A9] 1 in 10 cycles",
+    "expected": 388.90000000000003
+   },
+   {
+    "id": "R4",
+    "risk": "Supplier slower than the usual 7 days on Batch 4",
+    "likelihood": 0.600000000000017,
+    "impact": 477.6406839839614,
+    "basis": "computed: 5-7-10 delivery; impact = average days past 7 when late x an empty day",
+    "expected": 286.58441039038496
+   },
+   {
+    "id": "R7",
+    "risk": "Bad debt on what buyers owe",
+    "likelihood": 0.0223402727925341,
+    "impact": 9950.0,
+    "basis": "computed: Jeffreys PD by age group x balance; likelihood = expected loss / owed",
+    "expected": 222.28571428571428
+   },
+   {
+    "id": "R2",
+    "risk": "Company fund short on Batch 4's pick-up day (paid on pick-up)",
+    "likelihood": 0.23828499292276156,
+    "impact": 779.4472618471901,
+    "basis": "computed: exact over the 17 open balances; impact = days waiting for the money when short x an empty day (or an average owner top-up of ₱752)",
+    "expected": 185.73058527292358
+   },
+   {
+    "id": "R5",
+    "risk": "Supplier can't supply the next batch for a week (one supplier, one line on the shelf)",
+    "likelihood": 0.05,
+    "impact": 3343.466213075529,
+    "basis": "impact computed; likelihood [A8] 1 in 20 batches, no data yet",
+    "expected": 167.17331065377647
+   }
+  ],
+  "unit": "",
+  "how": "ranked by expected peso loss"
+ },
+ "order5_by": {
+  "value": "2026-12-05",
+  "unit": "",
+  "how": "B4 arrival + pods after waiting buyers / pace - delivery"
+ },
+ "switch_halfwidth_now": {
+  "value": 1.4608,
+  "unit": "share",
+  "how": "t95(n-1) x CV / sqrt(n) over sold-out batches' paces"
+ },
+ "checks": {
+  "value": 60,
+  "unit": "",
+  "how": "all agree"
+ }
+}
