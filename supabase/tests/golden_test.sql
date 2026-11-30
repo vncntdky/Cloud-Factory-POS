@@ -1,0 +1,1 @@
+-- golden checks. Owner: package P4. Stub; included from pos_test.sql.

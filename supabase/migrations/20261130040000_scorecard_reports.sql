@@ -1,0 +1,2 @@
+-- Scorecard: period_report(), shelf_report() (M5)
+-- Owner: package P2 (see the build design). Stub written by the lead; replaced by the package.

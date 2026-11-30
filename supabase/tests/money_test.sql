@@ -1,0 +1,1 @@
+-- money checks. Owner: package P1. Stub; included from pos_test.sql.

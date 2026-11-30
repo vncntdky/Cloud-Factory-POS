@@ -1,0 +1,2 @@
+-- Per-batch plan: batch_plan() (M2)
+-- Owner: package P1 (see the build design). Stub written by the lead; replaced by the package.

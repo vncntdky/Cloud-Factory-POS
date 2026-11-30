@@ -1,0 +1,2 @@
+-- Collections rule v3 and the exact money odds (M1)
+-- Owner: package P1 (see the build design). Stub written by the lead; replaced by the package.

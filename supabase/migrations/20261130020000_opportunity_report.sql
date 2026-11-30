@@ -1,0 +1,2 @@
+-- Opportunity cost: opportunity_report() (M3)
+-- Owner: package P2 (see the build design). Stub written by the lead; replaced by the package.

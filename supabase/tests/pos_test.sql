@@ -1243,5 +1243,15 @@ select public.delete_batch_payment((select id from public.batch_payments where b
 select public.delete_batch_order(:'rv_ln');
 reset role;
 reset role;
+-- ───────── Reports: money odds, per-batch plan, opportunity cost, scorecard, risk ─────────
+-- These wipe the test shop (pg_temp.clean_shop), so they run last, just before the results.
+\ir report_helpers.sql
+\ir money_test.sql
+\ir plan_test.sql
+\ir opportunity_test.sql
+\ir scorecard_test.sql
+\ir risk_test.sql
+\ir golden_test.sql
+reset role;
 select case when ok then 'ok   ' else 'FAIL ' end || name as result from results;
 select count(*) filter (where not ok) as failures, count(*) as checks from results;

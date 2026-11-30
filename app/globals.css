@@ -108,6 +108,8 @@
 
   --alert: #B42318;           /* attention text */
   --alert-soft: #FDE8E6;
+  --warn: #8A5A00;            /* "Watch" status text (amber) */
+  --warn-soft: #FDF1D8;
   --danger-bg: #B42318;       /* destructive button */
   --danger-hover: #9A1D14;
   --on-danger: #FFFFFF;
@@ -186,6 +188,8 @@
 
     --alert: #FF8F80;
     --alert-soft: #3A1C19;
+    --warn: #F2C063;
+    --warn-soft: #33270F;
     --danger-bg: #FF8F80;
     --danger-hover: #FFA294;
     --on-danger: #1A0B09;
@@ -261,6 +265,8 @@
 
   --alert: #FF8F80;
   --alert-soft: #3A1C19;
+  --warn: #F2C063;
+  --warn-soft: #33270F;
   --danger-bg: #FF8F80;
   --danger-hover: #FFA294;
   --on-danger: #1A0B09;
@@ -1436,6 +1442,9 @@ a.kpi--due::after { background: var(--mint-ink); }
 .chip--neutral  { background: var(--surface-sunken); color: var(--ink-muted); }
 .chip--info     { background: var(--info-soft); color: var(--info); }
 .chip--danger   { background: var(--alert-soft); color: var(--alert); }
+/* Report status: On track / Watch / Act now (lib/report-status.ts) */
+.chip--success  { background: var(--brand-soft); color: var(--brand); }
+.chip--warn     { background: var(--warn-soft); color: var(--warn); }
 .chip--money    { background: var(--mint-soft); color: var(--mint-ink); }
 .chip--role     { background: transparent; border-color: var(--line-strong); color: var(--ink); }
 

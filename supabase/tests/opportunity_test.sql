@@ -1,0 +1,1 @@
+-- opportunity checks. Owner: package P2. Stub; included from pos_test.sql.

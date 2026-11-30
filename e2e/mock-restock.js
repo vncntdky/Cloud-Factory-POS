@@ -1,6 +1,8 @@
 // Stand-in for the Supabase APIs the Restock tab uses, with a 10-flavour pod shop.
 const http = require("http");
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 
 const USER_ID = "aaaaaaaa-1111-4111-8111-000000000001";
 const role = process.env.ROLE || "owner";
@@ -40,6 +42,8 @@ products.forEach((p, i) => {
   }
 });
 const log = [];
+// review_risk calls (Risk page, owner), shown by /__log.
+const reviews = [];
 // Orders (batch_order_lines) and payments to suppliers (batch_payments). ORDER=1 adds an order on the way.
 const orderLines = [];
 const payments = [];
@@ -191,13 +195,28 @@ http
       const p = url.pathname;
       const one = (req.headers.accept || "").includes("vnd.pgrst.object");
       const rows = (list) => send(res, 200, one ? list[0] ?? null : list);
-      if (p === "/__log") return send(res, 200, { log, products, settings, batches, orderLines, payments });
+      if (p === "/__log") return send(res, 200, { log, products, settings, batches, orderLines, payments, reviews });
       if (p === "/auth/v1/user") return send(res, 200, USER);
 
       if (p.startsWith("/rest/v1/rpc/")) {
         const fn = p.slice("/rest/v1/rpc/".length);
         const body = raw.length ? JSON.parse(raw) : {};
         log.push({ rpc: fn, body });
+        // The report RPCs (Opportunity cost, Risk, Scorecard, Next batch) answer from e2e/fixtures/<fn>[.variant].json,
+        // read on every call. OPP=empty: the shelf is empty now. PLAN=otw: a batch is on the way.
+        const REPORTS = { opportunity_report: "manager", shelf_report: "manager", period_report: "manager",
+                          risk_report: "manager", batch_plan: "manager", review_risk: "owner" };
+        if (fn in REPORTS) {
+          if (role === "cashier" || (REPORTS[fn] === "owner" && role !== "owner"))
+            return send(res, 403, { code: "42501", message: REPORTS[fn] === "owner" ? "Only the owner can set how likely a risk is." : "Only owners and managers can see this report." });
+          if (fn === "review_risk") { reviews.push(body); return send(res, 204); }
+          const variant = process.env.OPP === "empty" && fn === "opportunity_report" ? ".empty-now" : process.env.PLAN === "otw" && fn === "batch_plan" ? ".on-the-way" : "";
+          try {
+            return send(res, 200, JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", fn + variant + ".json"), "utf8")));
+          } catch (e) {
+            return send(res, 500, { code: "XX000", message: `mock: no fixture e2e/fixtures/${fn}${variant}.json (${e.message})` });
+          }
+        }
         if (fn === "collectibles")
           return send(res, 200, process.env.SHOTS ? [{ id: "66666666-0000-4000-8000-000000000001", sale_number: 4, business_date: new Date(Date.now() - 2 * day).toISOString().slice(0, 10), created_at: ago(2), customer_name: "Ana Reyes", total_cents: 68000, balance_cents: 68000, items: [{ name: "XBLACK MAX Pods · Mint", quantity: 2 }] }] : []);
         if (fn === "sales_pace")

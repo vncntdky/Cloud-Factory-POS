@@ -1,0 +1,1 @@
+-- risk checks. Owner: package P3. Stub; included from pos_test.sql.
