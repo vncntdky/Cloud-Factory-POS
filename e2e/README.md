@@ -12,7 +12,7 @@ NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=sb
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 npx next start -p 3100 -H 127.0.0.1 &
 
 # 2. For each suite: start a FRESH mock (suites change its state), then run the suite
-node e2e/mock-restock.js &   # ROLE=owner|manager|cashier, NOBATCH=1, SHOTS=1, OPP=empty, PLAN=otw|nomoney, SC=quarter as the suite needs
+node e2e/mock-restock.js &   # ROLE=owner|manager|cashier, NOBATCH=1, SHOTS=1, OPP=empty, PLAN=otw|nomoney, SC=quarter|nosales as the suite needs
 node e2e/test-finance.js     # ROLE=owner|manager
 kill %2
 ```
@@ -23,11 +23,12 @@ another port (the app and the suites expect 54321), to check it beside one that 
 The report RPCs (`opportunity_report`, `risk_report`, `period_report`, `shelf_report`, `batch_plan`) answer from
 `e2e/fixtures/<function>[.variant].json`, read on every call. `opportunity_report` follows the period asked for: Month
 (`p_period` `month`, the database's default) gets `opportunity_report.month.json`, Week and Quarter get the Quarter's
-`opportunity_report.json` (This or Last alike). The other reports answer the same whatever period is asked for. Each
-fixture is the database's own answer: the report's internal `*_at` function on the golden shop of 30 Nov 2026
-(`supabase/tests/fixtures/shop_20261130.sql`, made-up buyer names) at a fixed moment, with jsonb's own keys, nulls and
-decimals. Rebuild them all on a throwaway local Postgres (each is moved into place only when all are written, so a
-running mock never reads half a file):
+`opportunity_report.json` (This or Last alike). `period_report` and `shelf_report` follow the period too, their own way:
+Week gets their Week fixtures, Month and Quarter the Month's (`SC` overrides both). The other reports answer the same
+whatever period is asked for. Each fixture is the database's own answer: the report's internal `*_at` function on the
+golden shop of 30 Nov 2026 (`supabase/tests/fixtures/shop_20261130.sql`, made-up buyer names) at a fixed moment, with
+jsonb's own keys, nulls and decimals. Rebuild them all on a throwaway local Postgres (each is moved into place only when
+all are written, so a running mock never reads half a file):
 
 ```bash
 PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash e2e/fixtures/make.sh
@@ -43,6 +44,8 @@ PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash e2e/fixtures/make.sh
 | `opportunity_report.empty-now.json` (`OPP=empty`, every period) | 27 Nov 18:45, Month | the shelf empty now, Batch 3 due Sat 28 Nov 12:00 |
 | `batch_plan.on-the-way.json`, `risk_report.on-the-way.json` (`PLAN=otw`) | 30 Nov 18:47 | state B: Batch 4 recorded at 18:46 and on the way; the plan is for Batch 5. The ₱2,361 reserve left is for Batch 5 (Minimum ₱4,864.75): Act now |
 | `period_report.quarter.json`, `shelf_report.quarter.json` (`SC=quarter`) | 30 Nov 18:45, Quarter | nothing before it to compare with, no bridge |
+| `period_report.week.json`, `shelf_report.week.json` (`p_period` `week`, This or Last) | 30 Nov 18:45, Week | Mon 30 Nov against 23-29 Nov: each bridge step rounded on its own would come to ₱936 against the ₱935 end, so the bridge must round them to add up |
+| `period_report.no-sales.json`, `shelf_report.no-sales.json` (`SC=nosales`) | 1 Nov 10:20, Month | This month on the 1st with nothing sold yet, October before it: no change lines, no profit bridge |
 
 Two kinds of values are swapped in after the database answers: `batch_plan`'s product ids become the mock's (so Order
 this pre-fills its rows; Melon has none, so it says what it couldn't fill), and Batch 4's random id a fixed one.
@@ -63,7 +66,7 @@ JSON shape changes, run `make.sh` again and update the figures the suites expect
 | test-report.js (Sales → Finance → Report, owner; changing a batch's date there) | mock-restock.js with REPORT=1 (a second batch) or REPORT=3 (a third, nothing sold: All batches) | ROLE=owner / manager / cashier with REPORT=1; ROLE=owner with REPORT=3 (same on both) |
 | test-opportunity.js (Sales → Finance → Opportunity cost: period chips, the causes, each empty stretch, other costs) | mock-restock.js; OPP=empty for "The shelf is empty now" (mock and suite) | ROLE=owner / manager / cashier |
 | test-risk.js (Sales → Finance → Risk: the register, money for the next batch, credit, payout; the owner's Save likelihood, recorded in /__log `reviews`) | mock-restock.js; with PLAN=otw it serves state B's risk_report (Batch 4 on the way, the reserve for Batch 5) | ROLE=owner / manager / cashier |
-| test-scorecard.js (Sales → Finance → Scorecard: the six sections, the profit bridge and the changes against October, links to Opportunity cost and Risk; both bridges a row a step, every step shown at 360 px with nothing to scroll) | mock-restock.js; SC=quarter for the Quarter, with no period before it (mock and suite) | ROLE=owner / manager / cashier |
+| test-scorecard.js (Sales → Finance → Scorecard: the six sections, the profit bridge and the changes against October, links to Opportunity cost and Risk; both bridges a row a step, every step shown at 360 px with nothing to scroll) | mock-restock.js; SC=quarter for the Quarter, with no period before it; SC=nosales for This month with nothing sold yet (mock and suite) | ROLE=owner / manager / cashier |
 | test-dash.js (dashboard) | mock-dash.js | ROLE=cashier for the staff check |
 | test-delete.js (owner deletes) | mock-delete.js | MODE=product / sale, ROLE=manager |
 
