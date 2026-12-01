@@ -1,0 +1,171 @@
+{
+    "daily": [
+        {
+            "day": "2026-11-30",
+            "pcs": 6,
+            "on_shelf": 9.44,
+            "net_cents": 207000,
+            "full_shelf": 11
+        }
+    ],
+    "lines": [
+        {
+            "pcs": 3,
+            "line": "BLXCK Signature 88000",
+            "rank": 1,
+            "flavours": 9,
+            "net_cents": 102000,
+            "shelf_days": 7.03,
+            "pcs_per_flavour_day": 0.43,
+            "net_per_flavour_day_cents": 14507
+        },
+        {
+            "pcs": 3,
+            "line": "Device",
+            "rank": null,
+            "flavours": 1,
+            "net_cents": 105000,
+            "shelf_days": 0.34,
+            "pcs_per_flavour_day": 8.74,
+            "net_per_flavour_day_cents": 306014
+        }
+    ],
+    "period": {
+        "to": "2026-11-30",
+        "back": 0,
+        "days": 1,
+        "from": "2026-11-30",
+        "kind": "week",
+        "last": "2026-12-06",
+        "today": "2026-11-30",
+        "prev_to": "2026-11-29",
+        "first_day": "2026-10-27",
+        "prev_days": 7,
+        "prev_from": "2026-11-23",
+        "window_from": "2026-10-27"
+    },
+    "run_at": "2026-11-30T10:45:00+00:00",
+    "flavours": [
+        {
+            "pcs": 3,
+            "line": "Device",
+            "rank": null,
+            "share": 0.5072,
+            "on_hand": 0,
+            "product": "XBLACK Transparent Device V5",
+            "net_cents": 105000,
+            "product_id": "da86a284-0000-4000-8000-000000000021",
+            "shelf_days": 0.34,
+            "pcs_per_shelf_day": 8.74
+        },
+        {
+            "pcs": 1,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.1643,
+            "on_hand": 1,
+            "product": "BLXCK Signature Grapes",
+            "net_cents": 34000,
+            "product_id": "038946f7-0000-4000-8000-000000000014",
+            "shelf_days": 0.78,
+            "pcs_per_shelf_day": 1.28
+        },
+        {
+            "pcs": 1,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.1643,
+            "on_hand": 1,
+            "product": "BLXCK Signature Mango",
+            "net_cents": 34000,
+            "product_id": "c77fdb3e-0000-4000-8000-000000000015",
+            "shelf_days": 0.78,
+            "pcs_per_shelf_day": 1.28
+        },
+        {
+            "pcs": 1,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.1643,
+            "on_hand": 1,
+            "product": "BLXCK Signature Yakult",
+            "net_cents": 34000,
+            "product_id": "c1650427-0000-4000-8000-000000000020",
+            "shelf_days": 0.78,
+            "pcs_per_shelf_day": 1.28
+        },
+        {
+            "pcs": 0,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0000,
+            "on_hand": 1,
+            "product": "BLXCK Signature Banana",
+            "net_cents": 0,
+            "product_id": "a98e9345-0000-4000-8000-000000000011",
+            "shelf_days": 0.78,
+            "pcs_per_shelf_day": 0.00
+        },
+        {
+            "pcs": 0,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0000,
+            "on_hand": 1,
+            "product": "BLXCK Signature Black",
+            "net_cents": 0,
+            "product_id": "f79721dd-0000-4000-8000-000000000012",
+            "shelf_days": 0.78,
+            "pcs_per_shelf_day": 0.00
+        },
+        {
+            "pcs": 0,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0000,
+            "on_hand": 2,
+            "product": "BLXCK Signature Melon",
+            "net_cents": 0,
+            "product_id": "1c8ad5e7-0000-4000-8000-000000000016",
+            "shelf_days": 0.78,
+            "pcs_per_shelf_day": 0.00
+        },
+        {
+            "pcs": 0,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0000,
+            "on_hand": 2,
+            "product": "BLXCK Signature Mix Berries",
+            "net_cents": 0,
+            "product_id": "04adcf96-0000-4000-8000-000000000017",
+            "shelf_days": 0.78,
+            "pcs_per_shelf_day": 0.00
+        },
+        {
+            "pcs": 0,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0000,
+            "on_hand": 3,
+            "product": "BLXCK Signature Strawberry",
+            "net_cents": 0,
+            "product_id": "bffb3bca-0000-4000-8000-000000000018",
+            "shelf_days": 0.78,
+            "pcs_per_shelf_day": 0.00
+        },
+        {
+            "pcs": 0,
+            "line": "BLXCK Signature 88000",
+            "rank": null,
+            "share": 0.0000,
+            "on_hand": 1,
+            "product": "BLXCK Signature Watermelon",
+            "net_cents": 0,
+            "product_id": "e8fc0ba3-0000-4000-8000-000000000019",
+            "shelf_days": 0.78,
+            "pcs_per_shelf_day": 0.00
+        }
+    ],
+    "min_rank_days": 3
+}

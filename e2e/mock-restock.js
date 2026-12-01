@@ -207,11 +207,13 @@ http
         // The report RPCs (Opportunity cost, Risk, Scorecard, Next batch) answer from e2e/fixtures/<fn>[.variant].json
         // (the database's own answers on the golden shop, e2e/fixtures/make.sh), read on every call. opportunity_report
         // follows the period asked for: Month (p_period "month", the database's default) gets the Month fixture, any
-        // other period the Quarter's. The other reports answer the same whatever period is asked for. OPP=empty: the shelf
-        // is empty now (opportunity_report, every period). PLAN=otw: a batch is on the way (batch_plan and risk_report).
-        // PLAN=nomoney: the money on pick-up can't be worked out (batch_plan: no range, no money cap, its reason).
-        // SC=quarter: the scorecard's period_report and shelf_report for the Quarter (no quarter before it), instead of
-        // the Month (October before it).
+        // other period the Quarter's. period_report and shelf_report: Week (p_period "week", This or Last) gets the Week
+        // fixture (Mon 30 Nov against 23-29 Nov), Month and Quarter the Month's. The other reports answer the same whatever
+        // period is asked for. OPP=empty: the shelf is empty now (opportunity_report, every period). PLAN=otw: a batch is
+        // on the way (batch_plan and risk_report). PLAN=nomoney: the money on pick-up can't be worked out (batch_plan: no
+        // range, no money cap, its reason). SC=quarter: the scorecard's period_report and shelf_report for the Quarter (no
+        // quarter before it) for every period. SC=nosales: theirs for 1 Nov 10:20, This month with nothing sold yet
+        // (October before it), for every period.
         const REPORTS = { opportunity_report: "manager", shelf_report: "manager", period_report: "manager",
                           risk_report: "manager", batch_plan: "manager", review_risk: "owner" };
         if (fn in REPORTS) {
@@ -222,7 +224,9 @@ http
             ? (process.env.OPP === "empty" ? ".empty-now" : (body.p_period ?? "month") === "month" ? ".month" : "")
             : process.env.PLAN === "otw" && (fn === "batch_plan" || fn === "risk_report") ? ".on-the-way"
             : process.env.PLAN === "nomoney" && fn === "batch_plan" ? ".no-money"
-            : process.env.SC === "quarter" && (fn === "period_report" || fn === "shelf_report") ? ".quarter" : "";
+            : fn === "period_report" || fn === "shelf_report"
+              ? (process.env.SC === "quarter" ? ".quarter" : process.env.SC === "nosales" ? ".no-sales" : body.p_period === "week" ? ".week" : "")
+            : "";
           try {
             return send(res, 200, JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", fn + variant + ".json"), "utf8")));
           } catch (e) {

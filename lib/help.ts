@@ -1313,7 +1313,7 @@ export const PLANNING: PlanTopic[] = [
         text: [
           "Either order the suggestion, and order the next batch by the earlier day the card shows; or order the Minimum with owner money ready on pick-up. The card gives that money as odds, never as “up to”: what covers it 4 times in 5, what covers it 19 times in 20, and how often some is needed. Owner money counts as owner capital.",
           "Example, 30 Nov at 18:45, before Batch 4 was ordered: “The fund pays ₱5,402 (30 pcs: 24 pods, 6 devices) on pick-up 4 times in 5. That is below the Minimum, ₱6,810 (38 pcs).” Its choices: order ₱5,402 and order Batch 5 by Sat 5 Dec; or order the Minimum with owner money ready on pick-up: ₱1,235 covers it 4 times in 5 and ₱2,335 covers it 19 times in 20. Some owner money is needed about 1 time in 2.",
-          "Below the Minimum, the next order comes sooner. Batch 4 was ordered below its Minimum at the time (1 Dec 03:18: Minimum ₱8,148, 46 pcs; ordered 30 pods and 10 devices, ₱7,214), so Batch 5 must be ordered by Sat 5 Dec, before Batch 4 arrives (Tue 8 Dec): “two supplier bills close together”. Check Risk → Money before the second pick-up. Above the Maximum, money sits in stock for the batch after.",
+          "Below the Minimum, the next order comes sooner. Batch 4 was ordered below its Minimum at the time (1 Dec 03:18: Minimum ₱8,148, 46 pcs; ordered 30 pods and 10 devices, ₱7,214), so on 1 Dec at 07:02 the card said to order Batch 5 by Sat 5 Dec, before Batch 4 arrives (due Tue 8 Dec): “two supplier bills close together”. The day moves as sales come in; the card shows today's. Check Risk → Money before the second pick-up. Above the Maximum, money sits in stock for the batch after.",
         ],
       },
       {

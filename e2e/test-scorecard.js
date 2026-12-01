@@ -6,7 +6,10 @@
 // the same moment (the order-by day Sat 28 Nov 01:11 shows as Fri 27 Nov, the deadline rule). SC=quarter (mock and
 // suite): period_report.quarter.json and shelf_report.quarter.json, This quarter with no quarter before it (nothing to
 // compare with, no profit bridge). Both bridges are drawn a row a step (StepBridge): every step's label and amount
-// show on a 360px phone with nothing to scroll. Owner: P7.
+// show on a 360px phone with nothing to scroll, in whole pesos that add up exactly to the totals shown (the Week chip
+// gets period_report.week.json, whose steps rounded one by one would come to ₱1 more than its end). SC=nosales (mock
+// and suite): This month on the 1st with nothing sold yet (1 Nov 10:20, October before it): the Profit section says
+// so, with no change lines and no bridge. Owner: P7.
 // Owner and manager: the chip on Finance, the four reports asked for together (same period), the period chips (URL and
 // the database calls), the six sections in order, the bottom line (at most 3 sentences, status in words), the figures
 // of the fixtures, one link each to Opportunity cost and Risk, "too few days on the shelf to rank" for a short flavour,
@@ -23,16 +26,30 @@ const B = process.env.BASE || "http://127.0.0.1:3100";
 const MOCK = process.env.MOCK || "http://127.0.0.1:54321";
 const ROLE = process.env.ROLE || "owner";
 const QUARTER = process.env.SC === "quarter"; // the mock serves the Quarter's period_report and shelf_report
+const NOSALES = process.env.SC === "nosales"; // the mock serves 1 Nov 10:20's: This month, nothing sold yet
 const REPORTS = ["period_report", "shelf_report", "opportunity_report", "risk_report"];
 
 const getLog = async () => (await (await fetch(`${MOCK}/__log`)).json()).log;
 /** The report calls made since `mark` (the log is shared, so only new entries count). */
 const reportCalls = async (mark) => (await getLog()).slice(mark).filter((l) => REPORTS.includes(l.rpc));
+/** "₱21,893" → 21893, "−₱11,706" → −11706, "+₱1,320" → 1320 (a bridge row's amount, whole pesos). */
+const pesoValue = (s) => {
+  const m = s.replace(/[\s\u2060]/g, "").match(/^([+−-]?)₱([\d,]+)$/);
+  return m ? (m[1] === "−" || m[1] === "-" ? -1 : 1) * Number(m[2].replace(/,/g, "")) : NaN;
+};
+/** Each bridge on the page (or in a part of it), as "label amount" rows. */
+const bridges = (scope) => scope.locator(".step-bridge").evaluateAll((figs) => figs.map((fig) =>
+  [...fig.querySelectorAll(".step-bridge__row")].map((e) => `${e.querySelector(".step-bridge__label").textContent} ${e.querySelector(".step-bridge__value").textContent}`)));
+/** The shown steps add up exactly to the shown end: start + each move = end, to the peso. */
+const addsUp = (rows) => {
+  const v = rows.map((r) => pesoValue(r.slice(r.lastIndexOf(" ") + 1)));
+  return v.length >= 2 && v.every(Number.isFinite) && v.slice(1, -1).reduce((a, b) => a + b, v[0]) === v[v.length - 1];
+};
 
 (async () => {
   const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const r = [];
-  const check = (n, ok, x = "") => r.push(`${ok ? "ok  " : "FAIL"} ${ROLE}${QUARTER ? " SC=quarter" : ""}: ${n}${x ? ` (${x})` : ""}`);
+  const check = (n, ok, x = "") => r.push(`${ok ? "ok  " : "FAIL"} ${ROLE}${process.env.SC ? ` SC=${process.env.SC}` : ""}: ${n}${x ? ` (${x})` : ""}`);
   const errors = [];
   const cookie = { name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" };
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -59,6 +76,42 @@ const reportCalls = async (mark) => (await getLog()).slice(mark).filter((l) => R
     check("the page says it is for owners and managers", (await page.getByText("The scorecard is for owners and managers.").count()) === 1);
     const calls = await reportCalls(mark);
     check("no report was asked for", calls.length === 0, JSON.stringify(calls.map((c) => c.rpc)));
+    return done();
+  }
+
+  if (NOSALES) {
+    // This month on the 1st before the first sale (period_report.no-sales.json): the database still gives October's
+    // pace, −100% changes and a bridge to ₱0; the page shows only that nothing is sold yet.
+    await page.goto(`${B}/sales/scorecard`, { timeout: 120000 });
+    await page.locator(".sc-bottom").waitFor({ timeout: 120000 });
+    const t = await text();
+    check("the caption: 1 day of trading, a day against October, as of Sun 1 Nov 10:20",
+      t.includes("1 day of trading · a day against October · as of Sun 1 Nov 10:20"), t.slice(t.indexOf("Sun 1 Nov"), t.indexOf("Sun 1 Nov") + 120));
+    const profit = await sectionText("Profit");
+    check("Profit leads with 'Nothing sold this month yet.'", profit.startsWith("Profit Nothing sold this month yet."), profit.slice(0, 120));
+    const deltas = await section("Profit").locator(".sc-delta, .sc-note").allInnerTexts();
+    check("no change lines on the tiles: no '100% less a day than October', no 'against ₱730 a day'",
+      deltas.length === 0 && !/% less|% more|points (higher|lower)|against ₱/.test(profit), JSON.stringify(deltas));
+    check("no profit bridge (₱730 → −₱730 → ₱0) and no 'What moved net profit'",
+      (await section("Profit").locator(".step-bridge").count()) === 0 && !profit.includes("What moved net profit") && !profit.includes("Before, scaled"), profit.slice(0, 400));
+    const b = (await page.locator(".sc-bottom__item").allInnerTexts()).map(flat);
+    check("the bottom line says nothing about profit moving", !b.some((x) => /Net profit (rose|fell)/.test(x)), b.join(" | "));
+    const walk = (await bridges(section("Cash and payouts")))[0] ?? [];
+    check("the cash walk still shows, and adds up: ₱2,240, nothing in or out yet",
+      walk.join(" | ") === "Start ₱2,240 | Collected ₱0 | Stock ₱0 | Expenses ₱0 | Payouts ₱0 | End ₱2,240" && addsUp(walk), walk.join(" | "));
+    check("the credit share line says no sales yet", (await sectionText("Collections")).includes("No sales this month yet."));
+    await page.screenshot({ path: `${__dirname}/shots/scorecard-${ROLE}-nosales.png`, fullPage: true });
+    for (const scheme of ["light", "dark"]) {
+      const c2 = await browser.newContext({ viewport: { width: 360, height: 780 }, colorScheme: scheme });
+      await c2.addCookies([cookie]);
+      const p2 = await c2.newPage();
+      p2.on("pageerror", (e) => errors.push(e.message));
+      await p2.goto(`${B}/sales/scorecard`, { timeout: 120000 });
+      await p2.locator(".sc-bottom").waitFor({ timeout: 120000 });
+      await p2.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+      check(`360px ${scheme}: no sideways scroll`, !(await p2.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
+      await c2.close();
+    }
     return done();
   }
 
@@ -188,6 +241,7 @@ const reportCalls = async (mark) => (await getLog()).slice(mark).filter((l) => R
           && near(bars[4].right, bars[3].left) && near(bars[5].left, bars[0].left) && near(bars[5].right, bars[4].left);
       }));
     check("…and says how the period before is scaled", profit.includes("The period before is scaled to this period's days."));
+    check("…its steps add up exactly to the ₱9,475 shown (₱21,893 − ₱12,315 + ₱1,240 − ₱603 − ₱740)", addsUp(steps), steps.join(" | "));
   }
 
   // 3. Shelf (the tiles from opportunity_report for the period on screen: November's in the Month view, the Quarter's
@@ -196,17 +250,19 @@ const reportCalls = async (mark) => (await getLog()).slice(mark).filter((l) => R
   if (QUARTER) {
     check("in stock 46%, 5.0 of 11 flavours, nothing before it to compare with", /46%/.test(shelf) && shelf.includes("5.0 of 11 flavours on an average day") && !shelf.includes("points"), shelf.slice(0, 300));
     check("empty / thin / full 5.4 / 7.1 / 12.3", /Days with nothing to sell 5\.4 7\.1 days thin · 12\.3 days full/i.test(shelf));
-    check("sales followed the shelf this quarter (the period named, as against the 90-day tile)",
-      shelf.includes("This quarter, sales followed the shelf: 5.2 pieces a day on full-shelf days, 1.0 on thin ones."));
+    check("the lead's pieces a day are this quarter's own full-shelf days (the period named), not the 90-day tile's",
+      shelf.includes("On this quarter's full-shelf days the shop sold 5.2 pieces a day, 1.0 on thin ones: sales followed the shelf."), shelf.slice(0, 160));
   } else {
     check("in stock 41%, 4.6 of 11 flavours, ▼ 31.0 points lower than October (bad news)",
       /41%/.test(shelf) && shelf.includes("4.6 of 11 flavours on an average day") && shelf.includes("▼ 31.0 points lower than October")
         && (await section("Shelf").locator(".sc-delta.rpt-delta--bad").count()) === 1, shelf.slice(0, 300));
     check("empty / thin / full 5.4 / 7.1 / 9.0", /Days with nothing to sell 5\.4 7\.1 days thin · 9\.0 days full/i.test(shelf));
-    check("sales followed the shelf this month (the period named, as against the 90-day tile)",
-      shelf.includes("This month, sales followed the shelf: 5.0 pieces a day on full-shelf days, 1.0 on thin ones."));
+    check("the lead's pieces a day are this month's own full-shelf days (the period named), not the 90-day tile's",
+      shelf.includes("On this month's full-shelf days the shop sold 5.0 pieces a day, 1.0 on thin ones: sales followed the shelf."), shelf.slice(0, 160));
   }
-  check("pace 3.0, full-shelf pace 5.2", /Usual pace 3\.0/i.test(shelf) && /Full-shelf pace 5\.2/i.test(shelf));
+  check("the pace tiles say they are 90 days: usual pace 3.0, full-shelf pace 5.2",
+    /Usual pace \(90 days\) 3\.0 pieces a day while there is stock/i.test(shelf) && /Full-shelf pace \(90 days\) 5\.2 pieces a day with a full shelf/i.test(shelf),
+    shelf.slice(shelf.search(/Usual pace/i), shelf.search(/Usual pace/i) + 140));
   await section("Shelf").getByText("Show as table").click();
   const days = (await section("Shelf").locator(".chart__table tbody tr").allInnerTexts()).map(flat);
   check(
@@ -246,7 +302,7 @@ const reportCalls = async (mark) => (await getLog()).slice(mark).filter((l) => R
   check("the cash walk, a row a step: start, collected, stock, expenses, payouts, end",
     walk.join(" | ") === (QUARTER
       ? "Start ₱0 | Collected +₱19,130 | Stock −₱12,408 | Expenses −₱740 | Payouts −₱4,232 | End ₱1,750"
-      : "Start ₱2,240 | Collected +₱16,890 | Stock −₱12,408 | Expenses −₱740 | Payouts −₱4,232 | End ₱1,750"),
+      : "Start ₱2,240 | Collected +₱16,890 | Stock −₱12,408 | Expenses −₱740 | Payouts −₱4,232 | End ₱1,750") && addsUp(walk),
     walk.join(" | "));
   check("Safe to distribute ₱0, reserve ₱8,000, owner capital ₱5,039", /Safe to distribute now .*₱0/.test(cash) && /Inventory reserve .*₱8,000/.test(cash) && /Owner capital .*₱5,039/.test(cash));
   const riskLine = flat(await section("Cash and payouts").locator(".sc-goline").innerText());
@@ -307,6 +363,20 @@ const reportCalls = async (mark) => (await getLog()).slice(mark).filter((l) => R
     asked("period_report", "week", 0) && asked("shelf_report", "week", 0) && asked("opportunity_report", "week", 0),
     JSON.stringify(calls.map((c) => [c.rpc, c.body])),
   );
+  if (!QUARTER) {
+    // This week (period_report.week.json, Mon 30 Nov against 23-29 Nov): ₱513.59 + ₱436.07 + ₱11.74 − ₱40.29 + ₱14.29 =
+    // ₱935.40. Each step rounded on its own would show ₱514 + ₱436 + ₱12 − ₱40 + ₱14 = ₱936 against the ₱935 end; the
+    // bridge rounds them so they add up (the peso goes to the step with the most centavos cut off).
+    const wk = (await bridges(section("Profit")))[0] ?? [];
+    const wkProfit = await sectionText("Profit");
+    check("this week's profit bridge adds up to the ₱935 shown: ₱514 + ₱436 + ₱12 − ₱41 + ₱14",
+      wk.join(" | ") === "Before, scaled ₱514 | Pieces +₱436 | Price +₱12 | Cost −₱41 | Expenses +₱14 | This week ₱935" && addsUp(wk), wk.join(" | "));
+    check("…the Net profit tile shows the same ₱935, and the lead's ₱421 is the end less the start",
+      /^NET PROFIT ₱935\b/.test(flat(await section("Profit").locator(".kpi").first().innerText()))
+        && wkProfit.includes("Net profit was ₱935: up ₱421 on last week's pace, mostly from selling more pieces a day (+₱436)."), wkProfit.slice(0, 200));
+    const wkCash = (await bridges(section("Cash and payouts")))[0] ?? [];
+    check("…and its cash walk adds up", addsUp(wkCash), wkCash.join(" | "));
+  }
   mark = (await getLog()).length;
   await page.getByRole("link", { name: "Last week", exact: true }).click();
   await page.waitForURL(/period=week&back=1/, { timeout: 120000 });
@@ -347,6 +417,21 @@ const reportCalls = async (mark) => (await getLog()).slice(mark).filter((l) => R
       return { w: Math.round(t.getBoundingClientRect().width), scrolls, oneLine: lines.length === 4 && lines.every((l) => l < 1.5), lines };
     });
     check(`360px ${scheme}: the Shelf table's four columns fit, no inner scroll, each day on one line`, !tbl.scrolls && tbl.oneLine, JSON.stringify(tbl));
+    // The two pace tiles' "(90 days)" stays on one line (it broke as "USUAL PACE (90 / DAYS)" on a 360px phone).
+    const ninety = await p2.locator(".sc-tiles .kpi__label").evaluateAll((els) => els
+      .filter((el) => /pace/i.test(el.textContent))
+      .map((el) => {
+        const node = el.firstChild;
+        const at = node.textContent.indexOf("(90");
+        if (at < 0) return { label: el.textContent, lines: 0 };
+        const range = document.createRange();
+        range.setStart(node, at);
+        range.setEnd(node, at + "(90 days)".length);
+        const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+        return { label: el.textContent, lines: tops.size };
+      }));
+    check(`360px ${scheme}: the pace tiles' "(90 days)" stays on one line`,
+      ninety.length === 2 && ninety.every((x) => x.lines === 1), JSON.stringify(ninety));
     // The bridges on the phone: every step's label and amount on screen, side by side, inside the card, and nothing in
     // the card (or around it) scrolls sideways. Month: the profit bridge and the cash walk; Quarter: the cash walk only.
     const fit = await p2.locator(".step-bridge").evaluateAll((figs) => figs.map((fig) => {

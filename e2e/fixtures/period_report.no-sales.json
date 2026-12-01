@@ -1,0 +1,87 @@
+{
+    "cur": {
+        "pcs": 0,
+        "net_cents": 0,
+        "tax_cents": 0,
+        "cogs_cents": 0,
+        "gross_cents": 0,
+        "expenses_cents": 0,
+        "discounts_cents": 0,
+        "net_profit_cents": 0,
+        "gross_profit_cents": 0
+    },
+    "now": {
+        "cash_cents": 224000,
+        "safe_cents": 224000,
+        "spare_cents": 224000,
+        "reserve_cents": 0,
+        "on_the_way_cents": 0,
+        "profit_kept_cents": 364880,
+        "receivables_cents": 544000,
+        "owner_capital_cents": 503900
+    },
+    "cash": {
+        "in_cents": 0,
+        "end_cents": 224000,
+        "costs_cents": 0,
+        "other_cents": 0,
+        "start_cents": 224000,
+        "stock_cents": 0,
+        "capital_cents": 0,
+        "payouts_cents": 0
+    },
+    "prev": {
+        "pcs": 24,
+        "net_cents": 768000,
+        "tax_cents": 0,
+        "cogs_cents": 403120,
+        "expenses_cents": 0,
+        "net_profit_cents": 364880,
+        "gross_profit_cents": 364880
+    },
+    "bridge": {
+        "end_cents": 0,
+        "cost_cents": 0,
+        "price_cents": 0,
+        "start_cents": 72976,
+        "volume_cents": -72976,
+        "expenses_cents": 0
+    },
+    "change": {
+        "net_pct": -100,
+        "pcs_pct": -100,
+        "margin_pts": null,
+        "profit_pct": -100
+    },
+    "period": {
+        "to": "2026-11-01",
+        "back": 0,
+        "days": 1,
+        "from": "2026-11-01",
+        "kind": "month",
+        "last": "2026-11-30",
+        "today": "2026-11-01",
+        "prev_to": "2026-10-31",
+        "first_day": "2026-10-27",
+        "prev_days": 5,
+        "prev_from": "2026-10-01",
+        "window_from": "2026-10-27"
+    },
+    "ratios": {
+        "margin_pct": null,
+        "prev_margin_pct": 47.5,
+        "cost_per_pc_cents": null,
+        "price_per_pc_cents": null,
+        "prev_cost_per_pc_cents": 16797,
+        "prev_price_per_pc_cents": 32000
+    },
+    "run_at": "2026-11-01T02:20:00+00:00",
+    "per_day": {
+        "pcs": 0.00,
+        "prev_pcs": 4.80,
+        "net_cents": 0,
+        "profit_cents": 0,
+        "prev_net_cents": 153600,
+        "prev_profit_cents": 72976
+    }
+}

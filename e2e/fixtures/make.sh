@@ -17,6 +17,11 @@
 #   risk_report.json                   risk_at(30 Nov 18:45)                  state A
 #   period_report.json, shelf_report.json                  *_at(30 Nov 18:45, Month, This): October before it
 #   period_report.quarter.json, shelf_report.quarter.json  *_at(30 Nov 18:45, Quarter, This): no quarter before it
+#   period_report.week.json, shelf_report.week.json        *_at(30 Nov 18:45, Week, This): Mon 30 Nov against 23-29 Nov
+#                                      (the mock: p_period "week"); its bridge's steps, each rounded to the peso on its
+#                                      own, come to ₱1 more than the end (₱514 + ₱436 + ₱12 − ₱40 + ₱14 = ₱936, end ₱935)
+#   period_report.no-sales.json, shelf_report.no-sales.json  *_at(1 Nov 10:20, Month, This): the 1st, nothing sold yet,
+#                                      October before it (the mock: SC=nosales)
 #   batch_plan.on-the-way.json         batch_plan_at(30 Nov 18:47)            state B: Batch 4 recorded at 18:46 as
 #                                      golden_test.sql does (23 pods + 8 devices, ₱5,639, nothing paid, on the way)
 #   risk_report.on-the-way.json        risk_at(30 Nov 18:47)                  state B (the reserve left is for Batch 5)
@@ -75,6 +80,10 @@ fixture period_report "public.period_report_at($at, 'month', 0)"
 fixture shelf_report "public.shelf_report_at($at, 'month', 0)"
 fixture period_report.quarter "public.period_report_at($at, 'quarter', 0)"
 fixture shelf_report.quarter "public.shelf_report_at($at, 'quarter', 0)"
+fixture period_report.week "public.period_report_at($at, 'week', 0)"
+fixture shelf_report.week "public.shelf_report_at($at, 'week', 0)"
+fixture period_report.no-sales "public.period_report_at('2026-11-01 10:20:00+08'::timestamptz, 'month', 0)"
+fixture shelf_report.no-sales "public.shelf_report_at('2026-11-01 10:20:00+08'::timestamptz, 'month', 0)"
 # The money on pick-up can't be worked out (plan_test.sql's stand-in fund_odds with no money figures, rolled back):
 # no range, no money cap, nothing to order, and the plan's reason.
 psql -q -d "$db" -v ON_ERROR_STOP=1 -At > "$work/batch_plan.no-money.json" <<SQL

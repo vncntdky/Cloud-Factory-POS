@@ -266,10 +266,12 @@ export function ReceiveForm({
             <span className="num-hero num">{summary.pieces} pcs</span>
             <span className="actionbar__meta">
               {summary.lines} product{summary.lines === 1 ? "" : "s"}
+              {/* Goods + the restock costs typed below. With none typed it is the goods alone, and says so: Order this's
+                  note gives the plan's cost with fees, which this isn't. */}
               {summary.pieces > 0 && summary.costed && (
                 <>
                   {" · "}
-                  <Money cents={summary.value + extras} /> with costs
+                  <Money cents={summary.value + extras} /> {extras > 0 ? "with costs" : "of goods"}
                 </>
               )}
             </span>

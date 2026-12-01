@@ -168,6 +168,10 @@ const log = async () => (await fetch(`${MOCK}/__log`)).json();
     check("stock: order Batch 5 by Sat 5 Dec (14:31), in 5 days, On track: before Batch 4's pods run out, the day Restock's card uses",
       t1.includes("Order by in 5 days: a usual delivery before Batch 4's pods are expected to run out Sat 5 Dec On track"),
       t1.slice(t1.indexOf("Order by"), t1.indexOf("Order by") + 120));
+    // ₱0 a day only while Batch 5's order-by day is ahead: the hint says until when, and R1's ₱478 an empty day after it.
+    check("stock: each day's delay ₱0 until the order-by day, Sat 5 Dec (the deadline rule); then about ₱478 a day",
+      t1.includes("Each day's delay ₱0 until the order-by day, Sat 5 Dec; then about ₱478 a day ₱0"),
+      t1.slice(t1.indexOf("Each day's delay"), t1.indexOf("Each day's delay") + 100));
     check("payout: hold ₱2,449 for Batch 4 on the way; the ₱2,361 kept is below Batch 5's Minimum (₱4,865): set it to its Suggested ₱6,308, Act now",
       t1.includes("Hold for the next batch what Batch 4 may still need on pick-up, 4 times in 5, plus a month of running costs (₱634) ₱2,449")
         && t1.includes("Reserve against the next batch below Batch 5's Minimum ₱4,865: set it to ₱6,308; the fund holds ₱1,750 of it now ₱2,361 Act now")
@@ -180,6 +184,8 @@ const log = async () => (await fetch(`${MOCK}/__log`)).json();
     check("stock: the order-by day (Sat 28 Nov 01:11) reads Fri 27 Nov, passed 3 days ago, Act now: as on Restock's card",
       t1.includes("Order by passed 3 days ago, with nothing on the way Fri 27 Nov Act now"),
       t1.slice(t1.indexOf("Order by"), t1.indexOf("Order by") + 120));
+    check("stock: past the order-by day each day's delay costs an empty day's profit, ₱478",
+      t1.includes("Each day's delay profit an empty day costs ₱478"), t1.slice(t1.indexOf("Each day's delay"), t1.indexOf("Each day's delay") + 80));
     check("payout: hold ₱2,211 (what Batch 4 may still need, plus a month of running costs ₱634), the ₱8,000 reserve against Batch 4's Minimum (₱6,810, above its Suggested; the fund holds ₱1,750 of it), the last payout",
       t1.includes("Hold for the next batch what Batch 4 may still need on pick-up, 4 times in 5, plus a month of running costs (₱634) ₱2,211")
         && t1.includes("Reserve against the next batch Batch 4's Minimum is ₱6,810; the fund holds ₱1,750 of it now ₱8,000 On track") && t1.includes("Last payout: ₱4,232 on Wed 25 Nov."),
@@ -195,8 +201,18 @@ const log = async () => (await fetch(`${MOCK}/__log`)).json();
     await page.locator("#risk-R3 .risk-row__action").innerText());
   // The fixture has no names; made-up test names look like "Zed Buyer" or "Buyer 07".
   check("no buyer names on the page", !/\bBuyer\b|Zed|Ana |Cruz|Reyes/.test(t1));
+  // The fold looks like the Scorecard's and Opportunity cost's: a card row with the chevron on the right, no ▶ marker.
+  const fold = await page.locator("details.risk-how > summary").evaluate((s) => {
+    const chev = s.querySelector(".cat__chevron");
+    const box = s.getBoundingClientRect();
+    return { cls: s.className, display: getComputedStyle(s).display, marker: getComputedStyle(s).listStyleType,
+      chevRight: chev ? Math.round(box.right - chev.getBoundingClientRect().right) : null, last: s.lastElementChild === chev };
+  });
+  check("How it's worked out folds like the Scorecard's: chevron on the right, no native ▶ marker",
+    fold.cls === "cat__head" && fold.display === "flex" && fold.last && fold.chevRight !== null && fold.chevRight <= 24, JSON.stringify(fold));
   await page.locator("details.risk-how summary").click();
   check("How it's worked out opens", /Expected loss = how likely × what it costs in pesos/.test(await text()));
+  check("…and its chevron turns", (await page.locator("details.risk-how[open] .cat__chevron").count()) === 1);
   check("How it's worked out: Late once 4 in 5 had been paid; Very late once 19 in 20, at least a week after Late (as Help says)",
     (await text()).includes("Late once 4 in 5 of them had been paid; Very late once 19 in 20 had been paid, and at least a week after Late (7 and 30 days until 10 are paid)."));
   for (const href of ["/collectibles", "/restock", "/sales/pnl#next-restock"]) {

@@ -74,6 +74,6 @@
 .risk-fund__cost { position: absolute; top: 0; padding: 0 6px; font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; }
 .risk-fund__cost--right { transform: translateX(-100%); }
 
-/* How it's worked out */
-.risk-how { display: grid; gap: var(--space-3); }
-.risk-how > summary { cursor: pointer; padding: 10px 0; }
+/* How it's worked out: a fold like the Scorecard's and Opportunity cost's (chevron on the right) */
+.risk-how .cat__name { font-size: 15px; }
+.risk-how__list { padding: var(--space-4) var(--space-4) var(--space-4) calc(var(--space-4) + 18px); }

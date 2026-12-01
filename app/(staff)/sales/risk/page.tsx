@@ -38,6 +38,7 @@ import {
   days,
   daysLeftHint,
   daysOfSalesHint,
+  delayHint,
   fundBars,
   holdHint,
   howLines,
@@ -335,7 +336,7 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
             <Row label="If ordered today" hint={orderedNowHint(r)} value={<Money cents={s.if_ordered_now.cents} decimals={0} />} />
           )}
           {s.delay_day_cents !== null && (
-            <Row label="Each day's delay" hint="profit an empty day costs" value={<Money cents={s.delay_day_cents} decimals={0} />} />
+            <Row label="Each day's delay" hint={delayHint(r)} value={<Money cents={s.delay_day_cents} decimals={0} />} />
           )}
         </dl>
         {s.late_batches.length > 0 ? (
@@ -392,9 +393,14 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
         )}
       </Section>
 
-      <details className="card risk-how" id="how">
-        <summary className="card__title">How it&apos;s worked out</summary>
-        <ul className="fin-notes t-sm">
+      <details className="cat risk-how" id="how">
+        <summary className="cat__head">
+          <span className="cat__main">
+            <span className="cat__name">How it&apos;s worked out</span>
+          </span>
+          <Icon name="chevron-down" className="cat__chevron" />
+        </summary>
+        <ul className="rpt-notes risk-how__list">
           {howLines(r).map((t) => (
             <li key={t}>{t}</li>
           ))}

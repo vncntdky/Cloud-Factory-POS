@@ -584,6 +584,19 @@ export function orderByHint(r: RiskReport): string {
     : `${when}: a usual delivery before the shelf is expected to empty`;
 }
 
+/** Under Each day's delay: once the order-by day has passed, a day's delay costs an empty day's profit; before it, a day
+ *  costs nothing yet (₱0), so say until when and what it costs after, by the card's deadline rule: "₱0 until the
+ *  order-by day, Sun 6 Dec; then about ₱490 a day". */
+export function delayHint(r: RiskReport): string {
+  const s = r.stock;
+  // ₱0 because the order-by day is still ahead (not because an empty day earns ₱0 after it has passed).
+  if (s.delay_day_cents === 0 && s.order_by && daysBetween(r.run_at, s.order_by) > 0) {
+    const after = r.empty_day_cents !== null && r.empty_day_cents > 0 ? `; then about ${peso0(r.empty_day_cents)} a day` : "";
+    return `₱0 until the order-by day, ${deadlineText(s.order_by)}${after}`;
+  }
+  return "profit an empty day costs";
+}
+
 export function orderedNowHint(r: RiskReport): string {
   const x = r.stock.if_ordered_now;
   if (!x) return "";

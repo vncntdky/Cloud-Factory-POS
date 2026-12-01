@@ -108,6 +108,13 @@ const loadedImg = (img) =>
       // The range part: Minimum, Maximum, Suggested and its three colours; owner money as odds, never "up to ₱".
       check(`${label}: the range explained, with its colours and the owner-money odds`,
         ["The range", "Minimum", "Maximum", "Suggested", "Pays the Minimum and no more", "19 times in 20"].every((w) => batch.includes(w)) && !/up to ₱/.test(batch));
+      // Below the Minimum: the Batch 5 order-by day in the example is a reading (1 Dec 07:02), not a standing fact: the
+      // card moves it as sales come in (Sun 6 Dec by 10:20 that day).
+      const flat = batch.replace(/\s+/g, " ");
+      check(`${label}: the two choices' Batch 5 day says which moment it is from (1 Dec 07:02) and that the card shows today's`,
+        flat.includes("so on 1 Dec at 07:02 the card said to order Batch 5 by Sat 5 Dec, before Batch 4 arrives (due Tue 8 Dec)")
+          && flat.includes("The day moves as sales come in; the card shows today's.") && !flat.includes("so Batch 5 must be ordered by"),
+        flat.slice(flat.indexOf("Below the Minimum, the next order"), flat.indexOf("Below the Minimum, the next order") + 260));
       const open = page.locator("details#plan-batch").getByRole("link", { name: /Open Restock/ });
       check(`${label}: topic links to its page`, (await open.getAttribute("href")) === "/restock");
       await page.locator("details#plan-colours summary").click();

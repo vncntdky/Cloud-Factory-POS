@@ -220,6 +220,11 @@ async function context(browser, viewport) {
         && (await pieces(page, "XBLACK MAX Pods · Blueberry")) === "3" && (await pieces(page, "XBLACK MAX Pods · Peach")) === "8"
         && (await pieces(page, "XBLACK MAX Pods · Strawberry")) === ""
         && /^33 pcs/.test(await page.locator(".actionbar__total").innerText()), await page.locator(".actionbar__total").innerText());
+    // The bar adds up the goods (no restock costs typed), so it says "of goods", not "with costs", beside the note's
+    // "about ₱6,308 with fees".
+    const barOtw = squeeze(await page.locator(".actionbar__meta").innerText());
+    check("on the way: the bar says the pre-filled pieces' pesos are of goods, apart from the note's cost with fees",
+      /^\d+ products · ₱[\d,]+ of goods$/.test(barOtw) && !barOtw.includes("with costs"), barOtw);
     check("no page errors", errors.length === 0, errors.join("; "));
     await browser.close();
     console.log(results.join("\n"));
@@ -379,6 +384,10 @@ async function context(browser, viewport) {
     (await pieces(page, "XBLACK MAX Pods · Mint")) === "5" && (await pieces(page, "XBLACK MAX Pods · Mango")) === "3" && (await pieces(page, "XBLACK MAX Pods · Banana")) === "3"
       && (await pieces(page, "XBLACK MAX Pods · Peach")) === "6" && (await pieces(page, "XBLACK MAX Pods · Strawberry")) === ""
       && /^29 pcs/.test(await page.locator(".actionbar__total").innerText()), await page.locator(".actionbar__total").innerText());
+  // The note gives the plan's cost with fees; the bar adds up the goods alone (no restock costs typed) and says so.
+  const bar = squeeze(await page.locator(".actionbar__meta").innerText());
+  check("Order this: the bar says its pesos are of goods (₱X of goods), not 'with costs', beside the note's '₱5,402 with fees'",
+    /^\d+ products · ₱[\d,]+ of goods$/.test(bar) && !bar.includes("with costs"), bar);
   st = await mock("/__log");
   check("the plan comes from batch_plan", st.log.some((l) => l.rpc === "batch_plan"));
   await page.goto(`${BASE}/restock`);
@@ -404,7 +413,7 @@ async function context(browser, viewport) {
   await page.fill("#cost-shipping", "450");
   await page.fill("#cost-other", "50");
   await page.fill("#cost-other-label", "Courier");
-  check("total with restock costs", /₱21,\d{3}/.test(await page.locator(".actionbar__meta").innerText()), await page.locator(".actionbar__meta").innerText());
+  check("total with restock costs: goods + shipping + other, 'with costs'", /₱21,\d{3} with costs$/.test(squeeze(await page.locator(".actionbar__meta").innerText())), await page.locator(".actionbar__meta").innerText());
   check("total follows edits", /104 pcs/.test(await page.locator(".actionbar__total").innerText()));
   // A downpayment with the owner's money: the rest is shown as due on pick-up.
   await page.getByRole("radio", { name: "Downpayment" }).click();

@@ -64,9 +64,35 @@ export function peso0(cents: number | null | undefined): string {
   return pesos(cents ?? null, 0);
 }
 
-/** Whole pesos in centavos (the scorecard shows whole pesos throughout, as its tiles do). */
+/** Whole pesos in centavos (the scorecard shows whole pesos throughout, as its tiles do): half a peso away from ₱0,
+ *  as the tiles' ₱ figures round. */
 function whole(cents: number): number {
-  return Math.round(cents / 100) * 100;
+  return Math.sign(cents) * Math.round(Math.abs(cents) / 100) * 100;
+}
+
+/**
+ * A walk from a start through its moves to an end (the profit bridge, the cash walk) in whole pesos that add up: the
+ * start and the end are rounded on their own, as the tiles show them, and each move is cut down to the peso; the pesos
+ * still needed to reach the shown end go one each to the moves with the largest centavos cut off (largest remainder).
+ * So ₱21,892.80 − ₱11,706.57 + ₱1,320 − ₱617.63 − ₱740 = ₱10,148.60 shows as ₱21,893 − ₱11,706 + ₱1,320 − ₱618 − ₱740
+ * = ₱10,149, not − ₱11,707 (₱1 short of the end). All in centavos.
+ */
+export function wholeWalk(start: number, moves: number[], end: number): { start: number; moves: number[]; end: number } {
+  const s = whole(start);
+  const e = whole(end);
+  const out = moves.map((m) => Math.floor(m / 100) * 100);
+  if (!out.length) return { start: s, moves: out, end: e };
+  // Pesos to hand out: 0 to one per move when the report's parts add up to the centavo (they do); if they ever don't,
+  // the walk still ends on the shown end.
+  let k = Math.round((e - s - out.reduce((a, b) => a + b, 0)) / 100);
+  const parts = moves.map((m, i) => ({ i, cut: m - out[i], size: Math.abs(m) }));
+  // A peso to add goes to the most centavos cut off; one to take back (only when a start and an end of exactly half a
+  // peso fall either side of ₱0) to the fewest, the largest move first, so a ₱0 move never shows −₱1.
+  const give = [...parts].sort((a, b) => b.cut - a.cut || b.size - a.size || a.i - b.i).map((x) => x.i);
+  const take = [...parts].sort((a, b) => a.cut - b.cut || b.size - a.size || a.i - b.i).map((x) => x.i);
+  for (let j = 0; k > 0; j++, k--) out[give[j % give.length]] += 100;
+  for (let j = 0; k < 0; j++, k++) out[take[j % take.length]] -= 100;
+  return { start: s, moves: out, end: e };
 }
 
 /** Keeps "−₱6,250" on one line inside a sentence. */
@@ -173,16 +199,24 @@ function nextBatchName(r: RiskReport): string {
   return r.next_batch ? `Batch ${r.next_batch.batch_no}` : "the next batch";
 }
 
-/** The largest part of the profit bridge, in words: "selling more pieces a day", and its pesos. */
+/** The profit bridge in the whole pesos it shows: start, Pieces, Price, Cost, Expenses, end, adding up exactly. */
+function bridgeWhole(b: NonNullable<PeriodReport["bridge"]>) {
+  const w = wholeWalk(b.start_cents, [b.volume_cents, b.price_cents, b.cost_cents, b.expenses_cents], b.end_cents);
+  const [volume, price, cost, expenses] = w.moves;
+  return { start: w.start, volume, price, cost, expenses, end: w.end, change: w.end - w.start };
+}
+
+/** The largest part of the profit bridge, in words: "selling more pieces a day", and its pesos as the bridge shows them. */
 function bridgeLead(b: NonNullable<PeriodReport["bridge"]>): { why: string; cents: number } {
-  const parts: { cents: number; up: string; down: string }[] = [
-    { cents: b.volume_cents, up: "selling more pieces a day", down: "selling fewer pieces a day" },
-    { cents: b.price_cents, up: "a higher price a piece", down: "a lower price a piece" },
-    { cents: b.cost_cents, up: "stock costing less a piece", down: "stock costing more a piece" },
-    { cents: b.expenses_cents, up: "lower expenses", down: "higher expenses" },
+  const w = bridgeWhole(b);
+  const parts: { cents: number; size: number; up: string; down: string }[] = [
+    { cents: w.volume, size: b.volume_cents, up: "selling more pieces a day", down: "selling fewer pieces a day" },
+    { cents: w.price, size: b.price_cents, up: "a higher price a piece", down: "a lower price a piece" },
+    { cents: w.cost, size: b.cost_cents, up: "stock costing less a piece", down: "stock costing more a piece" },
+    { cents: w.expenses, size: b.expenses_cents, up: "lower expenses", down: "higher expenses" },
   ];
-  const top = [...parts].sort((x, y) => Math.abs(y.cents) - Math.abs(x.cents))[0];
-  return { why: top.cents < 0 ? top.down : top.up, cents: top.cents };
+  const top = [...parts].sort((x, y) => Math.abs(y.size) - Math.abs(x.size))[0];
+  return { why: top.size < 0 ? top.down : top.up, cents: top.cents };
 }
 
 /**
@@ -246,8 +280,8 @@ export function bottomLine(sc: Scorecard): BottomItem[] {
 
   // Profit moved, against the period before at this period's length.
   if (p.bridge && !noSales(p)) {
-    const change = p.bridge.end_cents - p.bridge.start_cents;
-    if (Math.round(change / 100) !== 0) {
+    const change = bridgeWhole(p.bridge).change;
+    if (change !== 0) {
       const lead = bridgeLead(p.bridge);
       out.push({
         key: "profit",
@@ -340,7 +374,7 @@ export function profitLead(p: PeriodReport): string {
     return `Nothing sold ${words}${p.period.back === 0 ? " yet" : ""}${np !== 0 ? `, so net profit ${p.period.back === 0 ? "is" : "was"} ${peso0(np)} after expenses` : ""}.`;
   }
   if (st === "ok" && p.bridge) {
-    const change = p.bridge.end_cents - p.bridge.start_cents;
+    const change = bridgeWhole(p.bridge).change;
     const lead = bridgeLead(p.bridge);
     return (
       `Net profit was ${peso0(p.cur.net_profit_cents)}: ${change >= 0 ? "up" : "down"} ${peso0(Math.abs(change))} on ${prevName(p.period)}'s pace, ` +
@@ -356,18 +390,23 @@ export function profitLead(p: PeriodReport): string {
   );
 }
 
-/** Net profit, gross margin, net sales and pieces, each a day against the period before. */
+/** Net profit, gross margin, net sales and pieces, each a day against the period before. With nothing sold in the
+ *  period (yet), no change lines: the section's lead says "Nothing sold this month yet" and nothing compares. */
 export function profitTiles(p: PeriodReport): Tile[] {
   const prev = prevName(p.period);
   const d = p.per_day;
+  const quiet = noSales(p);
+  const change = (x: Delta | null) => (quiet ? null : x);
   const lossAfterProfit = (d.profit_cents ?? 0) < 0 && (d.prev_profit_cents ?? 0) > 0;
-  const profitDelta: Delta | null = lossAfterProfit
-    ? { dir: "down", tone: "bad", text: `a loss, against ${peso0(d.prev_profit_cents)} a day in ${prev}` }
-    : pctDelta(p.change.profit_pct, true, prev);
+  const profitDelta: Delta | null = change(
+    lossAfterProfit
+      ? { dir: "down", tone: "bad", text: `a loss, against ${peso0(d.prev_profit_cents)} a day in ${prev}` }
+      : pctDelta(p.change.profit_pct, true, prev),
+  );
   // A period before that made a loss gives no percentage: say what it was a day. With nothing earlier to compare
   // with, the section's lead says so once (not under every tile).
   const profitNote =
-    !profitDelta && compareState(p) === "ok" && d.prev_profit_cents !== null ? `against ${peso0(d.prev_profit_cents)} a day in ${prev}` : null;
+    !quiet && !profitDelta && compareState(p) === "ok" && d.prev_profit_cents !== null ? `against ${peso0(d.prev_profit_cents)} a day in ${prev}` : null;
   return [
     {
       key: "profit",
@@ -383,7 +422,7 @@ export function profitTiles(p: PeriodReport): Tile[] {
       label: "Gross margin",
       figure: p.ratios.margin_pct !== null ? `${f1(p.ratios.margin_pct)}%` : "–",
       meta: p.ratios.margin_pct !== null ? "left after the landed cost of stock" : p.period.back === 0 ? "no sales yet" : "no sales",
-      delta: ptsDelta(p.change.margin_pts, prev),
+      delta: change(ptsDelta(p.change.margin_pts, prev)),
       note: null,
     },
     {
@@ -391,7 +430,7 @@ export function profitTiles(p: PeriodReport): Tile[] {
       label: "Net sales",
       cents: p.cur.net_cents,
       meta: d.net_cents !== null ? `${peso0(d.net_cents)} a day` : "",
-      delta: pctDelta(p.change.net_pct, true, prev),
+      delta: change(pctDelta(p.change.net_pct, true, prev)),
       note: null,
     },
     {
@@ -399,7 +438,7 @@ export function profitTiles(p: PeriodReport): Tile[] {
       label: "Pieces sold",
       figure: String(p.cur.pcs),
       meta: d.pcs !== null ? `${f1(d.pcs)} a day` : "",
-      delta: pctDelta(p.change.pcs_pct, true, prev),
+      delta: change(pctDelta(p.change.pcs_pct, true, prev)),
       note: null,
     },
   ];
@@ -431,27 +470,33 @@ export function profitTree(p: PeriodReport): TreeLine[] {
   ];
 }
 
-/** The profit bridge from the period before (scaled to this period's days) to this period, or why there is none. */
+/** A move of a walk (whole pesos in centavos, signed) as a bridge row: + in, − out. */
+function move(label: string, cents: number): BridgeStep {
+  return { label, cents: Math.abs(cents), kind: cents < 0 ? "out" : "in" };
+}
+
+/** The profit bridge from the period before (scaled to this period's days) to this period, or why there is none (with
+ *  nothing sold in the period yet there is nothing to bridge to: the lead says so). Whole pesos that add up exactly
+ *  to the start and end shown (wholeWalk). */
 export function profitBridge(p: PeriodReport): { steps: BridgeStep[]; label: string } | { none: string } {
   const st = compareState(p);
-  if (!p.bridge || st !== "ok") {
+  if (!p.bridge || st !== "ok" || noSales(p)) {
     if (st === "none") return { none: `Nothing earlier to compare with yet: this is the shop's first ${p.period.kind} of trading.` };
     if (st === "nosales") return { none: `Nothing sold in ${prevName(p.period)}, so there is no profit a piece to compare with.` };
     return { none: `Nothing sold ${periodWords(p.period)}${p.period.back === 0 ? " yet" : ""}.` };
   }
-  const b = p.bridge;
-  const move = (label: string, cents: number): BridgeStep => ({ label, cents: whole(Math.abs(cents)), kind: cents < 0 ? "out" : "in" });
+  const w = bridgeWhole(p.bridge);
   const steps: BridgeStep[] = [
-    { label: "Before, scaled", cents: whole(b.start_cents), kind: "total" },
-    move("Pieces", b.volume_cents),
-    move("Price", b.price_cents),
-    move("Cost", b.cost_cents),
-    move("Expenses", b.expenses_cents),
-    { label: periodLabel(p.period.kind, p.period.back), cents: whole(b.end_cents), kind: "total" },
+    { label: "Before, scaled", cents: w.start, kind: "total" },
+    move("Pieces", w.volume),
+    move("Price", w.price),
+    move("Cost", w.cost),
+    move("Expenses", w.expenses),
+    { label: periodLabel(p.period.kind, p.period.back), cents: w.end, kind: "total" },
   ];
   return {
     steps,
-    label: `Profit bridge: ${prevName(p.period)} at this period's length ${pesosSaid(b.start_cents)}, ${periodWords(p.period)} ${pesosSaid(b.end_cents)}`,
+    label: `Profit bridge: ${prevName(p.period)} at this period's length ${pesosSaid(w.start)}, ${periodWords(p.period)} ${pesosSaid(w.end)}`,
   };
 }
 
@@ -461,7 +506,8 @@ export function profitBridge(p: PeriodReport): { steps: BridgeStep[]; label: str
 export function shelfLead(o: OpportunityReport): string {
   const s = o.shelf;
   if (s.full_pcs_per_day !== null && s.thin_pcs_per_day !== null && s.full_days >= 1 && s.thin_days >= 1 && s.full_pcs_per_day > s.thin_pcs_per_day)
-    return `${capFirst(periodWords(o.period))}, sales followed the shelf: ${f1(s.full_pcs_per_day)} pieces a day on full-shelf days, ${f1(s.thin_pcs_per_day)} on thin ones.`;
+    // This period's own full and thin days, not the 90-day full-shelf pace in the tile below it.
+    return `On ${periodWords(o.period)}'s full-shelf days the shop sold ${f1(s.full_pcs_per_day)} pieces a day, ${f1(s.thin_pcs_per_day)} on thin ones: sales followed the shelf.`;
   if (s.on_shelf_avg === 0) return `The shelf was empty all ${o.period.kind}${o.period.back === 0 ? " so far" : ""}.`;
   const held = `The shelf held ${f1(s.on_shelf_avg)} of ${plural(s.full_shelf, "flavour")} on an average day`;
   if (s.empty_days >= 0.05) return `${held}, and had nothing to sell for ${daysText(s.empty_days)}.`;
@@ -469,7 +515,8 @@ export function shelfLead(o: OpportunityReport): string {
   return `${held}, and always had something to sell.`;
 }
 
-/** Shelf filled, empty / thin / full days, the usual pace and the full-shelf pace. */
+/** Shelf filled, empty / thin / full days, the usual pace and the full-shelf pace (both over 90 days, so their labels
+ *  say so: the lead's pieces a day are this period's own). */
 export function shelfTiles(o: OpportunityReport): Tile[] {
   const s = o.shelf;
   const prev = prevName(o.period);
@@ -494,17 +541,17 @@ export function shelfTiles(o: OpportunityReport): Tile[] {
     },
     {
       key: "pace",
-      label: "Usual pace",
+      label: "Usual pace (90\u00a0days)", // "(90 days)" kept on one line on a phone
       figure: f1(s.pace_open),
-      meta: "pieces a day while there is stock (90 days)",
+      meta: "pieces a day while there is stock",
       delta: null,
       note: null,
     },
     {
       key: "full-pace",
-      label: "Full-shelf pace",
+      label: "Full-shelf pace (90\u00a0days)",
       figure: f1(s.pace_full),
-      meta: "pieces a day with a full shelf (90 days)",
+      meta: "pieces a day with a full shelf",
       delta: null,
       note: null,
     },
@@ -604,40 +651,41 @@ export function creditShareLine(p: PeriodReport, o: OpportunityReport | null): s
 
 // ───────── 5. Cash and payouts ─────────
 
-/** Where the cash went, in one sentence, naming only what moved. */
-export function cashLead(p: PeriodReport): string {
+/** The cash walk's amounts in whole pesos that add up exactly (wholeWalk): the moves signed, + in and − out. */
+function cashWhole(p: PeriodReport) {
   const c = p.cash;
-  const moved = (v: number) => Math.round(v / 100) !== 0;
-  const ins: string[] = [];
-  if (moved(c.in_cents)) ins.push(`${peso0(c.in_cents)} came in`);
-  if (moved(c.capital_cents)) ins.push(`${peso0(c.capital_cents)} was put in by the owners`);
-  const outs: string[] = [];
-  const outParts: [number, string][] = [[c.stock_cents, "stock"], [c.costs_cents, "expenses"], [c.payouts_cents, "payouts"]];
-  outParts.filter(([v]) => moved(v)).forEach(([v, w], i) => outs.push(`${peso0(v)} ${i === 0 ? "went " : ""}to ${w}`));
-  const join = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-  const other = moved(c.other_cents) ? `${ins.length || outs.length ? "; " : ""}other changes ${c.other_cents > 0 ? "+" : ""}${peso0(c.other_cents)}` : "";
-  if (!ins.length && !outs.length && !other)
-    return `Cash stayed at ${peso0(c.end_cents)}: no cash came in or went out${p.period.back === 0 ? " yet" : ""}.`;
-  return `Cash went from ${peso0(c.start_cents)} to ${peso0(c.end_cents)}: ${join(ins)}${ins.length && outs.length ? "; " : ""}${join(outs)}${other}.`;
+  const w = wholeWalk(c.start_cents, [c.in_cents, c.capital_cents, -c.stock_cents, -c.costs_cents, -c.payouts_cents, c.other_cents], c.end_cents);
+  const [collected, capital, stock, costs, payouts, other] = w.moves;
+  return { start: w.start, end: w.end, collected, capital, stock, costs, payouts, other };
 }
 
-/** The cash walk: start, what came in and went out, end. */
+/** Where the cash went, in one sentence, naming only what moved (the walk's whole pesos, so the two agree). */
+export function cashLead(p: PeriodReport): string {
+  const w = cashWhole(p);
+  const ins: string[] = [];
+  if (w.collected !== 0) ins.push(`${peso0(w.collected)} came in`);
+  if (w.capital !== 0) ins.push(`${peso0(w.capital)} was put in by the owners`);
+  const outs: string[] = [];
+  const outParts: [number, string][] = [[-w.stock, "stock"], [-w.costs, "expenses"], [-w.payouts, "payouts"]];
+  outParts.filter(([v]) => v !== 0).forEach(([v, x], i) => outs.push(`${peso0(v)} ${i === 0 ? "went " : ""}to ${x}`));
+  const join = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  const other = w.other !== 0 ? `${ins.length || outs.length ? "; " : ""}other changes ${w.other > 0 ? "+" : ""}${peso0(w.other)}` : "";
+  if (!ins.length && !outs.length && !other)
+    return `Cash stayed at ${peso0(w.end)}: no cash came in or went out${p.period.back === 0 ? " yet" : ""}.`;
+  return `Cash went from ${peso0(w.start)} to ${peso0(w.end)}: ${join(ins)}${ins.length && outs.length ? "; " : ""}${join(outs)}${other}.`;
+}
+
+/** The cash walk: start, what came in and went out, end, in whole pesos that add up exactly (wholeWalk). Owners in and
+ *  Other show only when they are not ₱0. */
 export function cashBridge(p: PeriodReport): { steps: BridgeStep[]; label: string } {
-  const c = p.cash;
-  const steps: BridgeStep[] = [
-    { label: "Start", cents: whole(c.start_cents), kind: "total" },
-    { label: "Collected", cents: whole(c.in_cents), kind: "in" },
-  ];
-  if (whole(c.capital_cents) !== 0)
-    steps.push({ label: "Owners in", cents: whole(Math.abs(c.capital_cents)), kind: c.capital_cents < 0 ? "out" : "in" });
-  steps.push(
-    { label: "Stock", cents: whole(c.stock_cents), kind: "out" },
-    { label: "Expenses", cents: whole(c.costs_cents), kind: "out" },
-    { label: "Payouts", cents: whole(c.payouts_cents), kind: "out" },
-  );
-  if (whole(c.other_cents) !== 0) steps.push({ label: "Other", cents: whole(Math.abs(c.other_cents)), kind: c.other_cents < 0 ? "out" : "in" });
-  steps.push({ label: "End", cents: whole(c.end_cents), kind: "total" });
-  return { steps, label: `Cash: ${pesosSaid(c.start_cents)} at the start, ${pesosSaid(c.end_cents)} at the end` };
+  const w = cashWhole(p);
+  const out = (label: string, cents: number): BridgeStep => ({ label, cents: Math.abs(cents), kind: cents > 0 ? "in" : "out" });
+  const steps: BridgeStep[] = [{ label: "Start", cents: w.start, kind: "total" }, move("Collected", w.collected)];
+  if (w.capital !== 0) steps.push(move("Owners in", w.capital));
+  steps.push(out("Stock", w.stock), out("Expenses", w.costs), out("Payouts", w.payouts));
+  if (w.other !== 0) steps.push(move("Other", w.other));
+  steps.push({ label: "End", cents: w.end, kind: "total" });
+  return { steps, label: `Cash: ${pesosSaid(w.start)} at the start, ${pesosSaid(w.end)} at the end` };
 }
 
 /** Safe to distribute, the inventory reserve and owner capital (now). */
@@ -765,7 +813,7 @@ export function howLines(s: ShelfReport): string[] {
     "Weeks run Monday to Sunday, months and quarters by the calendar, in Manila time. A period still running counts its days so far.",
     "Changes compare amounts a day, over the days the shop was trading, so a partial week or the shop's first days compare fairly.",
     "Landed cost: what a piece cost plus its batch's restocking fees (shipping, tax, MOOE, other) shared over the pieces received.",
-    "Profit bridge: the period before, scaled to this period's days. Pieces: more or fewer pieces at the earlier profit a piece. Price: the change in price a piece. Cost: the change in landed cost a piece. Expenses: the change in expenses and tax.",
+    "Profit bridge: the period before, scaled to this period's days. Pieces: more or fewer pieces at the earlier profit a piece. Price: the change in price a piece. Cost: the change in landed cost a piece. Expenses: the change in expenses and tax. Both bridges show whole pesos, rounded so the steps add up to the totals shown.",
     "Shelf filled: the average number of flavours on the shelf, by the clock, against a full shelf (the most the shop has had out at once in 90 days). Full means at least 7 in 10 of them, thin 3 in 10 or fewer.",
     "Usual pace: pieces sold a day while there is stock, over the last 90 days. What each empty day costs, and why the shelf was empty, are on Opportunity cost.",
     "Still owed counts every sale not paid in full yet. Usual, Late and Very late come from how long the shop's own buyers took to pay in full (sales paid in full in the last 180 days): half within the usual days, Late once 4 in 5 had been paid, Very late once 19 in 20 had been paid and at least a week after Late (7 and 30 days until 10 are paid).",
