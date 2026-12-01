@@ -233,8 +233,15 @@ the bottom. Commits on `main` hold the code for each step.
       are "unknown" until the owner says (short at order shows Watch, not Act now). **H** built on a branch off `main`
       with the analysis files, so the oracle scripts ship with the tests. **I** the new Finance chips sit right after
       Overview. **J** no migration writes shop data (M4 creates an empty table).
-    - Numbers at hand-off: database checks TBD at ship; live check (after applying): Opportunity cost TBD at ship,
-      Risk TBD at ship, Next batch TBD at ship, Scorecard TBD at ship; speed TBD at ship.
+    - Numbers at hand-off: database checks 0 failures of 606; browser suites 1,282 checks, 0 FAIL on a production
+      build (the last full pass: 49 runs, 1,424 checks). Applied live 1 Dec 11:52–12:13 Manila (collections_and_odds,
+      batch_plan, opportunity_report, risk_report, scorecard_reports): 33 new functions, all equal to the repo build;
+      no row or existing function changed. Live check as the owner at 12:20: Next batch = Batch 5, order by Sun 6 Dec,
+      Minimum ₱4,829.75 (27 pcs), Suggested ₱6,237.75 (35), Maximum ₱12,846 (72), "between"; Risk ₱3,521 (R1 ₱1,873,
+      Act now; reserve ₱0 against Batch 5, Act now); Opportunity cost for November about ₱2,670 (ordered late ₱1,009,
+      no order day ₱1,520, supplier slower ₱140), up to ₱14,724; Scorecard November net profit ₱10,148.60 on
+      ₱22,760. Speed (second call): batch_plan 0.14 s, risk_report 0.26 s, opportunity ≤ 0.05 s, period ≤ 0.03 s,
+      shelf < 0.01 s. At 12:33 the owner, in the app, set the reserve to ₱10,500 and deleted the Batch 4 order.
 
 ## Decisions the owner made
 
