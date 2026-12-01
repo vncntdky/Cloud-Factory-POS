@@ -126,11 +126,11 @@ under Help & SOPs).
 
 ## Docs (Claude Docs in the owner's account; private until shared from the doc's Share menu)
 
-- SOPs + App handbook (the same text and pictures as Help & SOPs, updated 26 Nov for orders and payments; a third tab
-  "Planning and risk" = Help → Planning, printed by `node docs/sop-doc.js` after the handbook, to add at ship):
+- SOPs + App handbook (the same text and pictures as Help & SOPs, updated 1 Dec; tabs SOPs, App handbook and
+  "Planning and risk" = Help → Planning, all printed by `node docs/sop-doc.js`; the 17 pictures = `public/help/*.webp`):
   https://claude.ai/artifact/4AGjBD9f5jYSuAQ1N9wHyC
-- Finance guide (the same text as `docs/finance-guide.md`, updated 26 Nov; its Opportunity cost and Risk sections and the
-  order range rules to add at ship): https://claude.ai/artifact/HeShp2BXvro6KcmMWxegsu
+- Finance guide (the same text as `docs/finance-guide.md`, updated 1 Dec with Opportunity cost, Risk and the order range
+  rules): https://claude.ai/artifact/HeShp2BXvro6KcmMWxegsu
 - Made in the original account, now out of date and not readable from the owner's account: the old SOPs
   (JopnrD6iEhw99erbLfrG6C), Finance guide (JXSvi5AvpM9QTLDvb9te3B) and System map (AjVFzU2b6UwYdgBNuTukjb).
 

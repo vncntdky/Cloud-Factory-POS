@@ -51,7 +51,7 @@ Stock paid with the owner's money or an investment isn't cash: it is owner capit
 | Receivables | net sales − collected | Owed to suppliers | every batch's cost − what was paid for it |
 | Inventory at cost | batches that arrived (goods + fees) − cost of goods sold ± count differences | Owner capital | cash put in + supplier payments with the owner's money or an investment |
 | Stock on the way | orders not arrived yet, at cost | Profit earned | all net profit to date |
-| | | Owner distributions | subtracted |
+| Paid to suppliers ahead | only when a batch was paid more than it cost | Owner distributions | subtracted |
 | **Total assets** | | **Owed + owners' share** | always equals total assets |
 
 A batch's cost in full (its pieces at cost + shipping, tax, MOOE, other) counts from the day it was ordered, as
