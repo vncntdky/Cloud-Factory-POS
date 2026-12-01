@@ -46,12 +46,12 @@ const B1 = "bbbbbbbb-0000-4000-8000-000000000001";
   if (ROLE === "owner") {
     await page.getByRole("button", { name: "Add expense" }).click();
     await page.fill("#exp-amount", "5000");
-    await page.fill("#exp-note", "Cara, batch 1");
+    await page.fill("#exp-note", "Cashier B, batch 1");
     await page.getByRole("button", { name: "Save expense" }).click();
     await page.waitForURL(/expense=added/, { waitUntil: "commit" });
     await page.getByText("Expense saved.").waitFor();
     t = await pnl();
-    check("salary charged to the batch shows as its own line", /Salaries [^(]*Cara, batch 1 \(₱5,000\)/.test(t) && /Net profit so far \(₱873\)/.test(t) && /Net profit when sold out ₱8,773/.test(t) && /Expenses \(1\) ₱5,000/.test(t) && /Batch cost ₱30,900/.test(t), t);
+    check("salary charged to the batch shows as its own line", /Salaries [^(]*Cashier B, batch 1 \(₱5,000\)/.test(t) && /Net profit so far \(₱873\)/.test(t) && /Net profit when sold out ₱8,773/.test(t) && /Expenses \(1\) ₱5,000/.test(t) && /Batch cost ₱30,900/.test(t), t);
     check("net profit so far KPI turns red at a loss", (await page.locator(".kpi--alert", { hasText: "Net profit so far" }).count()) === 1);
     const shares = (await page.locator('[aria-label="Profit split"] .kpi').allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
     check("split 2/3 : 1/3 of net profit so far and when sold out", /OWNER −₱582/i.test(shares[0]) && /when sold out: ₱5,848\.67/.test(shares[0]) && /MANAGER −₱291/i.test(shares[1]) && /when sold out: ₱2,924\.33/.test(shares[1]), shares.join(" | "));

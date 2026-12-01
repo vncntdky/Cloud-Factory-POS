@@ -9,7 +9,11 @@
 -- * Money odds, exact (no Monte Carlo): each open balance comes in by the end of day j from today with chance
 --     p = count(d : age ≤ d ≤ age + j) / count(d : d ≥ age)
 --   over the days to collect d above (0 past Very late, or with no such d). The money collected is the sum of the
---   balances that come in, each on its own (a Poisson-binomial), worked out exactly in ₱10 steps.
+--   balances that come in, each on its own (a Poisson-binomial), worked out exactly in ₱10 steps. With a large credit
+--   book the step grows so that one mix stays under about 250,000 cells (open balances × steps owed): ₱10 × ⌈balances ×
+--   ₱10 steps owed ÷ 250,000⌉, the balances rounded to it with the remainder carried to the next one (each within a step
+--   of its size, the total within half a step). Today's book (about 16 balances, ₱10,000) is far below that, so its odds
+--   are the ₱10 ones.
 -- * The fund on pick-up: what the company fund can pay now (cash − tax still owed − what arrived batches still owe
 --   their supplier; the inventory reserve counts, it is kept for this order) + buyers' money in by the end of the day
 --   before pick-up + the shelf's own sales by then (expected) − running costs, over the delivery's whole pick-up days
@@ -46,10 +50,15 @@ as $$
 $$;
 
 -- The collection rule's inputs at a moment: days to collect of the sales paid in full (sorted), the thresholds, and
--- each open balance's age (days) and size in ₱10 steps (rounded up), oldest first.
+-- each open balance's age (days) and size in steps, oldest first. A step is ₱10 (each balance rounded up) while open
+-- balances × ₱10 steps owed is at most 250,000 (the cells of one mix); past that it is ₱10 × ⌈that ÷ 250,000⌉ (step_cents)
+-- and the balances, oldest first, are rounded to it with the remainder carried to the next one (step i = the running
+-- total to i in steps, rounded, less the running total before i, rounded): each balance is within a step of its size
+-- and the total within half a step, so the odds don't drift as a whole, and the work stays bounded however large the
+-- credit book grows.
 create function public.collection_basis_at(p_at timestamptz,
   out paid_days int[], out paid_count int, out guess boolean, out usual_days int, out late_after int,
-  out very_late_after int, out open_ages int[], out open_steps int[])
+  out very_late_after int, out open_ages int[], out open_steps int[], out step_cents int)
 language sql stable set search_path = ''
 as $$
   with t as (select (p_at at time zone 'Asia/Manila')::date as today),
@@ -61,15 +70,22 @@ as $$
                percentile_disc(0.8) within group (order by d.d) as p80,
                percentile_disc(0.95) within group (order by d.d) as p95
           from d),
-  o as (select coalesce(array_agg(t.today - c.sold_on order by c.sold_on, c.sale_id), '{}') as ages,
-               coalesce(array_agg(ceil(c.balance_cents / 1000.0)::int order by c.sold_on, c.sale_id), '{}') as steps
-          from c, t where c.balance_cents > 0)
+  k as (select greatest(1, ceil(count(*) * coalesce(sum(ceil(c.balance_cents / 1000.0)), 0) / 250000.0))::int as k
+          from c where c.balance_cents > 0),
+  ob as (select c.sold_on, c.sale_id, c.balance_cents,
+                 sum(c.balance_cents) over (order by c.sold_on, c.sale_id rows unbounded preceding) as cum
+            from c where c.balance_cents > 0),
+  o as (select coalesce(array_agg(t.today - ob.sold_on order by ob.sold_on, ob.sale_id), '{}') as ages,
+               coalesce(array_agg(case when k.k = 1 then ceil(ob.balance_cents / 1000.0)
+                                       else round(ob.cum / (1000.0 * k.k)) - round((ob.cum - ob.balance_cents) / (1000.0 * k.k)) end::int
+                                  order by ob.sold_on, ob.sale_id), '{}') as steps
+          from ob, t, k)
   select coalesce(q.arr, '{}'), q.n, q.n < 10,
          case when q.n < 10 then 7 else q.p50 end,
          case when q.n < 10 then 7 else q.p80 end,
          case when q.n < 10 then 30 else greatest(q.p95, q.p80 + 7) end,
-         o.ages, o.steps
-    from q, o
+         o.ages, o.steps, 1000 * k.k
+    from q, o, k
 $$;
 
 -- ───────── What buyers owe (Risk → credit) ─────────
@@ -211,7 +227,7 @@ begin
   select * into m from public.collection_mix(b.open_steps,
     public.collection_chances(b.open_ages, array(select ceil(d * coalesce(p_scale, 1))::int from unnest(b.paid_days) d),
                               b.very_late_after, p_day));
-  return query select (u.s * 1000)::bigint, u.c from unnest(m.steps, m.chances) u(s, c) where u.c > 0 order by u.s;
+  return query select (u.s::bigint * b.step_cents), u.c from unnest(m.steps, m.chances) u(s, c) where u.c > 0 order by u.s;
 end;
 $$;
 
@@ -261,7 +277,8 @@ begin
              - ((v_d ->> 'suppliers_owed')::numeric - v_otw),
     'run_day', v_run, 'credit_share', coalesce(v_share, 0),
     'pool', to_jsonb(array(select ceil(d * coalesce(p_scale, 1))::int from unnest(b.paid_days) d order by 1)),
-    'very_late_after', b.very_late_after, 'ages', to_jsonb(b.open_ages), 'steps', to_jsonb(b.open_steps));
+    'very_late_after', b.very_late_after, 'ages', to_jsonb(b.open_ages), 'steps', to_jsonb(b.open_steps),
+    'step_cents', b.step_cents);
 end;
 $$;
 
@@ -336,6 +353,7 @@ declare
   v_pool     int[] := array(select x::int from jsonb_array_elements_text(p_basis -> 'pool') x);
   v_ages     int[] := array(select x::int from jsonb_array_elements_text(p_basis -> 'ages') x);
   v_steps    int[] := array(select x::int from jsonb_array_elements_text(p_basis -> 'steps') x);
+  v_unit     float8 := coalesce((p_basis ->> 'step_cents')::float8, 1000);   -- centavos a step (₱10 unless the book is large)
   v_cost     float8 := coalesce((p ->> 'cost_cents')::float8, 0);
   v_due      float8 := coalesce((p ->> 'due_first_cents')::float8, 0);
   v_lead     float8 := coalesce((p ->> 'lead')::float8, 7);
@@ -443,11 +461,11 @@ begin
     v_i := array_position(v_pk, v_d);
     if v_i is not null then
       v_cw := v_cw + v_pw[v_i];
-      v_mv := v_mv || array(select v_base + s * 1000.0 from unnest(v_ms) with ordinality u(s, o) order by o);
+      v_mv := v_mv || array(select v_base + s * v_unit from unnest(v_ms) with ordinality u(s, o) order by o);
       v_mw := v_mw || array(select c * v_pw[v_i] from unnest(v_mc) with ordinality u(c, o) order by o);
     end if;
     if v_want_wait and not v_at_order then
-      select coalesce(sum(u.c) filter (where v_base + u.s * 1000.0 < v_cost), 0) into v_s from unnest(v_ms, v_mc) u(s, c);
+      select coalesce(sum(u.c) filter (where v_base + u.s * v_unit < v_cost), 0) into v_s from unnest(v_ms, v_mc) u(s, c);
       v_wait := v_wait + v_cw * v_s;
       exit when v_d >= v_pk[array_length(v_pk, 1)] and (v_s < 0.001 or v_d >= v_pk[array_length(v_pk, 1)] + 60);
     else
@@ -469,7 +487,7 @@ begin
       end if;
       v_base := public.fund_shelf_cash(v_ln_n, v_ln_v, v_ln_c, v_x, v_d, v_frac, v_cs, v_le, v_new)
                 + v_fund0 - v_run * v_x - v_due;
-      select coalesce(sum(u.c) filter (where v_base + u.s * 1000.0 < v_cost), 0) into v_s from unnest(v_ms, v_mc) u(s, c);
+      select coalesce(sum(u.c) filter (where v_base + u.s * v_unit < v_cost), 0) into v_s from unnest(v_ms, v_mc) u(s, c);
       v_wait := v_wait + v_s;
       exit when v_s < 0.001;
     end loop;
@@ -486,7 +504,7 @@ begin
       end if;
       v_base := public.fund_shelf_cash(v_ln_n, v_ln_v, v_ln_c, v_x, v_d, v_frac, v_cs, v_le, v_new)
                 + v_fund0 - v_run * v_x - v_due;
-      select coalesce(sum(u.c) filter (where v_base + u.s * 1000.0 >= v_cover), 0) into v_s from unnest(v_ms, v_mc) u(s, c);
+      select coalesce(sum(u.c) filter (where v_base + u.s * v_unit >= v_cover), 0) into v_s from unnest(v_ms, v_mc) u(s, c);
       v_best_p := greatest(v_best_p, v_s);
       if v_s >= 0.9 then
         v_cover_by := v_today + v_d;
@@ -502,12 +520,13 @@ begin
     c as (select m.v, sum(m.w) over (order by m.v rows unbounded preceding) as cw from m),
     tw as (select sum(m.w) as tw from m)
     select jsonb_build_object(
-      'mean_cents', round((select sum(m.v * m.w) from m) / tw.tw)::bigint,
-      'p5_cents', (select round(c.v)::bigint from c where c.cw >= 0.05 * tw.tw - 1e-12 order by c.v limit 1),
-      'p20_cents', (select round(c.v)::bigint from c where c.cw >= 0.20 * tw.tw - 1e-12 order by c.v limit 1),
-      'p50_cents', (select round(c.v)::bigint from c where c.cw >= 0.50 * tw.tw - 1e-12 order by c.v limit 1),
+      -- centavos rounded half away from zero (numeric), as everywhere else; round(float8) would round half to even
+      'mean_cents', round(((select sum(m.v * m.w) from m) / tw.tw)::numeric)::bigint,
+      'p5_cents', (select round(c.v::numeric)::bigint from c where c.cw >= 0.05 * tw.tw - 1e-12 order by c.v limit 1),
+      'p20_cents', (select round(c.v::numeric)::bigint from c where c.cw >= 0.20 * tw.tw - 1e-12 order by c.v limit 1),
+      'p50_cents', (select round(c.v::numeric)::bigint from c where c.cw >= 0.50 * tw.tw - 1e-12 order by c.v limit 1),
       'p_short', round(((select coalesce(sum(m.w), 0) from m where m.v < v_cost) / tw.tw)::numeric, 4),
-      'e_short_cents', round((select coalesce(sum(greatest(0, v_cost - m.v) * m.w), 0) from m) / tw.tw)::bigint,
+      'e_short_cents', round(((select coalesce(sum(greatest(0, v_cost - m.v) * m.w), 0) from m) / tw.tw)::numeric)::bigint,
       'wait_days', case when v_want_wait then round(v_wait::numeric, 2) end,
       -- unrounded, for the pesos worked out from it (the reports show wait_days; fund_on_pickup_at leaves this out)
       'wait_exact', case when v_want_wait then v_wait end,

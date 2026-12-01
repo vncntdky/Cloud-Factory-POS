@@ -3,11 +3,11 @@
 //
 //   node docs/sop-doc.js            all sections, one after another (to read or paste)
 //   node docs/sop-doc.js out.json   { order, sections: { rules, who, sop1…, pictures, screens, words, problems,
-//                                    plan-batch, plan-opportunity, plan-risk, plan-scorecard, plan-colours }, tabs, pics }
+//                                    plan-intro, plan-batch, plan-opportunity, plan-risk, plan-scorecard, plan-colours }, tabs, pics }
 //
 // Each section is one block of the doc: the SOPs tab holds rules, who and every SOP; the App handbook tab
 // holds pictures (the images are public/help/*.webp), screens, words and problems; the Planning and risk tab
-// holds one section per PLANNING topic (Help → Planning in the app, owner and manager).
+// holds the intro (PLANNING_INTRO) and one section per PLANNING topic (Help → Planning in the app, owner and manager).
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
@@ -53,7 +53,8 @@ sections.problems =
   H.PROBLEMS.map((p) => `| ${cell(p.see)} | ${cell(p.doThis)} | ${p.managers ? "Owner & manager" : "Everyone"} |`).join("\n") +
   "\n\nAnything not covered here: write down what you tapped and what the screen said, and tell the owner the same day.";
 
-// Planning and risk (third tab): one section per topic, after the handbook.
+// Planning and risk (third tab): the intro (what the dated figures are), then one section per topic, after the handbook.
+sections["plan-intro"] = H.PLANNING_INTRO;
 const table = (t) =>
   `| ${t.head.map(cell).join(" | ")} |\n| ${t.head.map(() => "---").join(" | ")} |\n` + t.rows.map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
 for (const t of H.PLANNING) {
@@ -70,7 +71,7 @@ for (const t of H.PLANNING) {
 const tabs = {
   SOPs: ["rules", "who", ...H.SOPS.map((s) => `sop${s.no}`)],
   "App handbook": ["pictures", "screens", "words", "problems"],
-  "Planning and risk": H.PLANNING.map((t) => t.id),
+  "Planning and risk": ["plan-intro", ...H.PLANNING.map((t) => t.id)],
 };
 
 const out = process.argv[2];

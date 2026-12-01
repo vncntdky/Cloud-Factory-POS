@@ -11,7 +11,7 @@ import type { RankRow } from "@/components/charts/RankBars";
 import type { ColumnSeries } from "@/components/charts/ColumnChart";
 import type { PartsRow } from "@/components/report/PartsBars";
 import { pesos } from "./format";
-import { formatManilaDate, manilaParts } from "./time";
+import { deadlineText, formatManilaDate, manilaParts } from "./time";
 export type { Period } from "./report-period";
 
 export type PeriodReport = { run_at: string; period: Period;
@@ -117,6 +117,11 @@ export function moment(iso: string): string {
 
 const capFirst = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
+/** Whole pesos for a screen reader: "21893 pesos". */
+function pesosSaid(cents: number): string {
+  return `${Math.round(cents / 100)} pesos`;
+}
+
 /** Days from a to b (b later = positive). */
 function daysBetween(a: string, b: string): number {
   return (new Date(b).getTime() - new Date(a).getTime()) / 86_400_000;
@@ -200,28 +205,31 @@ export function bottomLine(sc: Scorecard): BottomItem[] {
           ? `Batch ${nb.batch_no} still owes ${peso0(nb.cost_cents)} and the fund holds ${peso0(nb.fund_now_cents)}: ` +
             `${peso0(nb.short_at_order_cents)} short if it were paid today. Hold payouts and collect what is owed before pick-up.`
           : `${capFirst(nextBatchName(r))} will cost about ${peso0(nb.cost_cents)} and the fund holds ${peso0(nb.fund_now_cents)}: ` +
-            `${peso0(nb.short_at_order_cents)} short if the supplier wants paying at order. ` +
+            `${peso0(nb.short_at_order_cents)} short if the supplier asks to be paid when you order. ` +
             "Hold payouts, collect what is owed, or ask to pay on pick-up.",
       link: { href: `${RISK_HREF}#money`, label: "Risk" },
     });
   }
 
-  // Order due within 7 days, or its order-by day passed.
+  // Order due within 7 days, or its order-by day passed. The day by the deadline rule, as on Restock → Next batch (a
+  // deadline before 06:00 is the evening before).
   if (r && r.stock.order_by) {
     const left = daysBetween(r.run_at, r.stock.order_by);
-    const name = nb && nb.source === "plan" ? `Batch ${nb.batch_no}` : "the next batch";
+    // The batch the order-by day is for: the one Next batch plans (reserve_for; with a batch on the way, the one after it).
+    const f = r.payout.reserve_for;
+    const name = f ? `Batch ${f.batch_no}` : nb && nb.source === "plan" ? `Batch ${nb.batch_no}` : "the next batch";
     if (left < 0)
       out.push({
         key: "order",
         rag: r.stock.order_by_status,
-        text: `Order ${name} today: its order-by day was ${dayName(r.stock.order_by)}.`,
+        text: `Order ${name} today: its order-by day was ${deadlineText(r.stock.order_by)}.`,
         link: { href: "/restock", label: "Restock" },
       });
     else if (left <= 7)
       out.push({
         key: "order",
         rag: r.stock.order_by_status,
-        text: `Order ${name} by ${dayName(r.stock.order_by)}.`,
+        text: `Order ${name} by ${deadlineText(r.stock.order_by)}.`,
         link: { href: "/restock", label: "Restock" },
       });
   }
@@ -443,7 +451,7 @@ export function profitBridge(p: PeriodReport): { steps: BridgeStep[]; label: str
   ];
   return {
     steps,
-    label: `Profit bridge: ${prevName(p.period)} at this period's length ${b.start_cents / 100} pesos, ${periodWords(p.period)} ${b.end_cents / 100} pesos`,
+    label: `Profit bridge: ${prevName(p.period)} at this period's length ${pesosSaid(b.start_cents)}, ${periodWords(p.period)} ${pesosSaid(b.end_cents)}`,
   };
 }
 
@@ -453,7 +461,7 @@ export function profitBridge(p: PeriodReport): { steps: BridgeStep[]; label: str
 export function shelfLead(o: OpportunityReport): string {
   const s = o.shelf;
   if (s.full_pcs_per_day !== null && s.thin_pcs_per_day !== null && s.full_days >= 1 && s.thin_days >= 1 && s.full_pcs_per_day > s.thin_pcs_per_day)
-    return `Sales follow the shelf: ${f1(s.full_pcs_per_day)} pieces a day with a full shelf, ${f1(s.thin_pcs_per_day)} with a thin one.`;
+    return `${capFirst(periodWords(o.period))}, sales followed the shelf: ${f1(s.full_pcs_per_day)} pieces a day on full-shelf days, ${f1(s.thin_pcs_per_day)} on thin ones.`;
   if (s.on_shelf_avg === 0) return `The shelf was empty all ${o.period.kind}${o.period.back === 0 ? " so far" : ""}.`;
   const held = `The shelf held ${f1(s.on_shelf_avg)} of ${plural(s.full_shelf, "flavour")} on an average day`;
   if (s.empty_days >= 0.05) return `${held}, and had nothing to sell for ${daysText(s.empty_days)}.`;
@@ -480,7 +488,7 @@ export function shelfTiles(o: OpportunityReport): Tile[] {
       key: "empty",
       label: "Days with nothing to sell",
       figure: emptyFig,
-      meta: `thin ${f1(s.thin_days)} · full ${f1(s.full_days)} days`,
+      meta: `${f1(s.thin_days)} days thin · ${f1(s.full_days)} days full`,
       delta: null,
       note: null,
     },
@@ -522,8 +530,9 @@ export function shelfChart(s: ShelfReport): {
       `${plural(d.pcs, "piece")} sold · ${peso0(d.net_cents)}`,
     ]),
     table: {
-      head: ["Day", "Flavours on the shelf", "Pieces sold", "Net sales"],
-      rows: s.daily.map((d, i) => [dayName(d.day), f1(on[i]), String(d.pcs), peso0(d.net_cents)]),
+      // Short heads and "1 Nov" days, so the four columns fit a 360 px phone without scrolling sideways.
+      head: ["Day", "Flavours", "Pieces", "Sales"],
+      rows: s.daily.map((d, i) => [dayMonth(d.day), f1(on[i]), String(d.pcs), peso0(d.net_cents)]),
     },
   };
 }
@@ -628,7 +637,7 @@ export function cashBridge(p: PeriodReport): { steps: BridgeStep[]; label: strin
   );
   if (whole(c.other_cents) !== 0) steps.push({ label: "Other", cents: whole(Math.abs(c.other_cents)), kind: c.other_cents < 0 ? "out" : "in" });
   steps.push({ label: "End", cents: whole(c.end_cents), kind: "total" });
-  return { steps, label: `Cash: ${c.start_cents / 100} pesos at the start, ${c.end_cents / 100} pesos at the end` };
+  return { steps, label: `Cash: ${pesosSaid(c.start_cents)} at the start, ${pesosSaid(c.end_cents)} at the end` };
 }
 
 /** Safe to distribute, the inventory reserve and owner capital (now). */
@@ -707,7 +716,7 @@ export function lineRows(s: ShelfReport): RankRow[] {
       label: l.line,
       value: l.net_per_flavour_day_cents ?? 0,
       valueText: `${peso0(l.net_per_flavour_day_cents)} a day`,
-      meta: `${plural(l.flavours, "flavour")} · ${f1(l.shelf_days)} flavour-days · ${plural(l.pcs, "piece")} sold`,
+      meta: `${plural(l.flavours, "flavour")} · ${f1(l.shelf_days)} days on the shelf, all flavours together · ${plural(l.pcs, "piece")} sold`,
     }));
 }
 
@@ -732,7 +741,7 @@ export function tooFew(s: ShelfReport): TooFew[] {
       name: `${l.line} (line)`,
       text:
         (l.net_per_flavour_day_cents !== null ? `${peso0(l.net_per_flavour_day_cents)} a day over ` : "") +
-        `${f1(l.shelf_days)} flavour-days · ${plural(l.pcs, "piece")} sold`,
+        `${f1(l.shelf_days)} days on the shelf, all flavours together · ${plural(l.pcs, "piece")} sold`,
     }));
   const flavours = s.flavours
     .filter((f) => f.rank === null)
@@ -759,7 +768,7 @@ export function howLines(s: ShelfReport): string[] {
     "Profit bridge: the period before, scaled to this period's days. Pieces: more or fewer pieces at the earlier profit a piece. Price: the change in price a piece. Cost: the change in landed cost a piece. Expenses: the change in expenses and tax.",
     "Shelf filled: the average number of flavours on the shelf, by the clock, against a full shelf (the most the shop has had out at once in 90 days). Full means at least 7 in 10 of them, thin 3 in 10 or fewer.",
     "Usual pace: pieces sold a day while there is stock, over the last 90 days. What each empty day costs, and why the shelf was empty, are on Opportunity cost.",
-    "Still owed counts every sale not paid in full yet. Usual, Late and Very late come from how long the shop's own buyers took to pay in full (sales paid in full in the last 180 days): half within the usual days, Late beyond 8 in 10, Very late a week past that or beyond 19 in 20.",
+    "Still owed counts every sale not paid in full yet. Usual, Late and Very late come from how long the shop's own buyers took to pay in full (sales paid in full in the last 180 days): half within the usual days, Late once 4 in 5 had been paid, Very late once 19 in 20 had been paid and at least a week after Late (7 and 30 days until 10 are paid).",
     "Safe to distribute: the same figure as Finance, the lower of profit kept and spare cash (cash less tax, what is owed to suppliers and the inventory reserve). What to hold back before a payout is on Risk.",
     `Products: each flavour by pieces sold a day while it was on the shelf, each line by net sales a day for each flavour on the shelf. Under ${s.min_rank_days} days on the shelf is too few to rank.`,
     "Bottom line: up to three things to act on, in this order: money for the next order, ordering, a late batch, profit, empty shelves, late payers, a payout.",

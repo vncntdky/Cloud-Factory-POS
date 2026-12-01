@@ -118,6 +118,8 @@ const movements = [
   { id: "dddddddd-1111-4111-8111-000000000005", product_id: LYCHEE, kind: "count", delta: -2, on_hand_after: 2, note: null, unit_cost_cents: null, created_at: ago(2), batch_id: B1, sale: null, who: null },
 ];
 // REPORT=1: a second batch, 2 days old and still selling, so the owner's batch report has two batches to compare.
+// Its order and arrival days are Manila days (as the app and test-report.js count them), not UTC ones: from 16:00 to
+// 24:00 UTC the UTC day is a day behind, and the "before it was ordered" date the suite types was not refused then.
 // REPORT=3: also a third batch, received today with nothing sold yet, to compare with All batches.
 const B2 = "bbbbbbbb-0000-4000-8000-000000000002";
 const B3 = "bbbbbbbb-0000-4000-8000-000000000003";
@@ -128,7 +130,7 @@ if (process.env.REPORT === "3") {
   });
 }
 if (process.env.REPORT === "1" || process.env.REPORT === "3") {
-  batches.push({ id: B2, batch_no: 2, supplier: null, ordered_on: new Date(Date.now() - 4 * day).toISOString().slice(0, 10), received_on: new Date(Date.now() - 2 * day).toISOString().slice(0, 10), note: null, created_at: ago(2), shipping_cents: 24400, tax_cents: 0, mooe_cents: 0, other_cents: 0, other_label: null });
+  batches.push({ id: B2, batch_no: 2, supplier: null, ordered_on: new Date(Date.now() + 8 * 3600000 - 4 * day).toISOString().slice(0, 10), received_on: new Date(Date.now() + 8 * 3600000 - 2 * day).toISOString().slice(0, 10), note: null, created_at: ago(2), shipping_cents: 24400, tax_cents: 0, mooe_cents: 0, other_cents: 0, other_label: null });
   [5, 3, 2, 1].forEach((sold, k) => {
     batchRows.push({ batch_id: B2, product_id: products[6 + k].id, received: 12, sold, sales_cents: sold * 35000, cost_cents: sold * 21000, uncosted: 0, owed_cents: k === 0 ? 35000 : 0, received_cost_cents: 12 * 21000, received_uncosted: 0, adjusted: 0, first_in: ago(2), first_sold_at: ago(2), last_sold_at: ago(0) });
   });
@@ -203,17 +205,21 @@ http
         const body = raw.length ? JSON.parse(raw) : {};
         log.push({ rpc: fn, body });
         // The report RPCs (Opportunity cost, Risk, Scorecard, Next batch) answer from e2e/fixtures/<fn>[.variant].json
-        // (the database's own answers on the golden shop, e2e/fixtures/make.sh), read on every call, whatever period is
-        // asked for. OPP=empty: the shelf is empty now. PLAN=otw: a batch is on the way. SC=quarter: the scorecard's
-        // period_report and shelf_report for the Quarter (no quarter before it), instead of the Month (October before it).
+        // (the database's own answers on the golden shop, e2e/fixtures/make.sh), read on every call. opportunity_report
+        // follows the period asked for: Month (p_period "month", the database's default) gets the Month fixture, any
+        // other period the Quarter's. The other reports answer the same whatever period is asked for. OPP=empty: the shelf
+        // is empty now (opportunity_report, every period). PLAN=otw: a batch is on the way (batch_plan and risk_report).
+        // SC=quarter: the scorecard's period_report and shelf_report for the Quarter (no quarter before it), instead of
+        // the Month (October before it).
         const REPORTS = { opportunity_report: "manager", shelf_report: "manager", period_report: "manager",
                           risk_report: "manager", batch_plan: "manager", review_risk: "owner" };
         if (fn in REPORTS) {
           if (role === "cashier" || (REPORTS[fn] === "owner" && role !== "owner"))
             return send(res, 403, { code: "42501", message: REPORTS[fn] === "owner" ? "Only the owner can set how likely a risk is." : "Only owners and managers can see this report." });
           if (fn === "review_risk") { reviews.push(body); return send(res, 204); }
-          const variant = process.env.OPP === "empty" && fn === "opportunity_report" ? ".empty-now"
-            : process.env.PLAN === "otw" && fn === "batch_plan" ? ".on-the-way"
+          const variant = fn === "opportunity_report"
+            ? (process.env.OPP === "empty" ? ".empty-now" : (body.p_period ?? "month") === "month" ? ".month" : "")
+            : process.env.PLAN === "otw" && (fn === "batch_plan" || fn === "risk_report") ? ".on-the-way"
             : process.env.SC === "quarter" && (fn === "period_report" || fn === "shelf_report") ? ".quarter" : "";
           try {
             return send(res, 200, JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", fn + variant + ".json"), "utf8")));
@@ -507,7 +513,7 @@ http
             now: { cash: end.cash, retained: end.retained, tax_reserve: taxRes, supplier_reserve: owedSup, inventory_reserve: kept, spare_cash: spare, safe_to_distribute: Math.max(0, Math.min(end.retained, spare)),
               register: { cash_received: end.collected_by_method.cash, capital_cash: end.capital_cash, stock: end.paid_company + end.loose_goods, expenses: end.opex - (end.opex_by_category.fees || 0), payment_fees: end.opex_by_category.fees || 0, tax_paid: end.tax_paid, distributions: end.distributions,
                 elsewhere: end.collected - end.collected_by_method.cash, elsewhere_by_method: end.collected - end.collected_by_method.cash ? { gcash: end.collected - end.collected_by_method.cash } : {}, expected: end.cash - (end.collected - end.collected_by_method.cash) + (end.opex_by_category.fees || 0) } },
-            receivables: [{ sale_id: "66666666-0000-4000-8000-000000000001", customer_name: "RODS", cents: 96000, days: 7 }, { sale_id: "66666666-0000-4000-8000-000000000002", customer_name: "PAOLO", cents: 32000, days: 6 }] });
+            receivables: [{ sale_id: "66666666-0000-4000-8000-000000000001", customer_name: "BUYER A", cents: 96000, days: 7 }, { sale_id: "66666666-0000-4000-8000-000000000002", customer_name: "BUYER B", cents: 32000, days: 6 }] });
         }
         if (fn === "add_capital") {
           capital.push({ id: crypto.randomUUID(), amount_cents: body.p_amount_cents, note: body.p_note || null, put_in_on: body.p_put_in_on || new Date().toISOString().slice(0, 10) });
@@ -578,4 +584,5 @@ http
       return send(res, 404, { message: "unhandled" });
     });
   })
-  .listen(54321, "127.0.0.1", () => console.log("mock on 54321"));
+  // MOCK_PORT: another port, to check the mock beside a running one (the app and the suites expect 54321)
+  .listen(Number(process.env.MOCK_PORT) || 54321, "127.0.0.1", () => console.log(`mock on ${Number(process.env.MOCK_PORT) || 54321}`));

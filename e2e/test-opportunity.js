@@ -1,6 +1,7 @@
 // End-to-end: Sales → Finance → Opportunity cost against mock-restock.js (its report fixtures block answers
-// opportunity_report from e2e/fixtures/opportunity_report.json: the database's own answer, opportunity_at on the golden
-// shop at 30 Nov 18:45, Quarter This; e2e/fixtures/make.sh rebuilds it). Owner: package P5.
+// opportunity_report for the period asked for: the default Month view from e2e/fixtures/opportunity_report.month.json,
+// Week and Quarter from opportunity_report.json; the database's own answers, opportunity_at on the golden shop at
+// 30 Nov 18:45, Month This and Quarter This; e2e/fixtures/make.sh rebuilds them). Owner: package P5.
 // Owner and manager: the chip on Finance, the period chips (URL and the database call), the answer and the tiles,
 // the reasons in order with their status words, each empty stretch (the 26-28 Nov paragraph says "Ordered late" and
 // then the supplier in one paragraph), other costs, a 360px phone and dark mode with no sideways scroll.
@@ -66,6 +67,10 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
     const t = await text();
     const now = t.indexOf("The shelf is empty now");
     check("says the shelf is empty now", now >= 0);
+    // Its status in words too, never by colour alone: Act now, then a space, then the sentence.
+    const nowTitle = (await page.locator(".opp-now .notice__title").textContent()).replace(/\s+/g, " ").trim();
+    check("…with its status in words: 'Act now The shelf is empty now, …'",
+      nowTitle.startsWith("Act now The shelf is empty now") && (await page.locator(".opp-now .notice__title .chip.chip--danger").count()) === 1, nowTitle.slice(0, 40));
     // Tile labels are upper case on screen (innerText follows the CSS), so compare in lower case.
     const tl = t.toLowerCase();
     check("…before the answer and the tiles", now >= 0 && now < tl.indexOf("empty shelves cost") && now < tl.indexOf("profit lost to empty shelves"));
@@ -77,9 +82,9 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
     check("the open stretch runs to now", /^Thu 26 Nov 11:16 to now Batch 3 · 1\.3 days so far · about ₱464 /.test(first), first);
     check("…ordered late so far, and what it costs by the time the batch comes",
       first.endsWith("Ordered late, 1.3 days (it had to be ordered by Thu 19 Nov 11:16): ₱464. Batch 3 is expected Sat 28 Nov 12:00; by then this stretch costs about ₱719."), first);
-    check("the answer and the first tile count the open stretch too: about ₱1,547 this month (4.4 days × ₱354)",
+    check("the answer and the first tile count the open stretch too: about ₱1,547 this month (4.4 days at about ₱354)",
       t.includes("Act now Empty shelves cost about ₱1,547 of profit this month (4.4 days). Ordering on time would have saved ₱464.")
-        && /about ₱1,547 4\.4 days × ₱354 an empty day/.test(t), t.slice(t.indexOf("Act now"), t.indexOf("Act now") + 200));
+        && /about ₱1,547 4\.4 days at about ₱354 an empty day/.test(t), t.slice(t.indexOf("Empty shelves cost"), t.indexOf("Empty shelves cost") + 200));
     check("no sideways scroll", !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
     await page.screenshot({ path: `${__dirname}/shots/opportunity-${ROLE}-empty-now.png`, fullPage: true });
     return done();
@@ -87,24 +92,26 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
 
   const t = await text();
   check("no empty-now notice", !t.includes("The shelf is empty now"));
-  check("the caption says the period and days open", t.includes("1 Oct to 30 Nov · 35 days open"));
+  check("the caption says the period and days open (This month)", t.includes("1 to 30 Nov · 30 days open"));
   check(
     "the answer line, with its status in words",
-    /Act now Empty shelves cost about ₱2,565 of profit this quarter \(5\.4 days\)\. Ordering on time would have saved ₱970\./.test(t),
+    /Act now Empty shelves cost about ₱2,565 of profit this month \(5\.4 days\)\. Ordering on time would have saved ₱970\./.test(t),
   );
 
   // Tiles.
   const tile = async (label) => (await page.locator(".kpi", { hasText: label }).first().innerText()).replace(/\s+/g, " ");
   const lost = await tile("Profit lost to empty shelves");
-  check("Profit lost: about ₱2,565, 5.4 days × ₱478, Act now", /about ₱2,565/.test(lost) && /5\.4 days × ₱478 an empty day/.test(lost) && /Act now/.test(lost), lost);
+  // "at about", not "×": both figures are rounded, so 5.4 × ₱478 wouldn't give ₱2,565.
+  check("Profit lost: about ₱2,565, 5.4 days at about ₱478 an empty day, Act now", /about ₱2,565/.test(lost) && /5\.4 days at about ₱478 an empty day/.test(lost) && !/×/.test(lost) && /Act now/.test(lost), lost);
   const saved = await tile("Ordering on time would have saved");
-  check("Saved: ₱970, up to ₱2,430 counting No order day", /₱970/.test(saved) && /up to ₱2,430 counting No order day/.test(saved), saved);
+  check("Saved: ₱970, up to ₱2,430 if the time with no order day was also ordered late", /₱970/.test(saved) && /up to ₱2,430 if the time with no order day was also ordered late/.test(saved), saved);
   const days = await tile("Empty days");
-  check("Empty days 5.4, 1.1 a week", /5\.4/.test(days) && /1\.1 a week/.test(days), days);
+  check("Empty days 5.4, 1.3 a week (over November's 30 days)", /5\.4/.test(days) && /1\.3 a week/.test(days), days);
   const sell = await tile("Ordering only at sell-out costs");
   check("Sell-out yardstick ₱3,344 a batch, 7-day delivery", /₱3,344/.test(sell) && /a batch, 7-day delivery$/.test(sell), sell);
 
   // Why the shelf was empty: the bar to scale, then one line per reason in order with its status words.
+  check("the intro says what the bar shows, in plain words", t.includes("Each empty minute gets the first reason that fits. The bar shows the empty days; tap a part to read it."));
   check("the bar has Ordered late, Supplier and No order day parts", (await page.locator(".rpt-part--opp-late, .rpt-part--opp-supplier, .rpt-part--opp-unknown").count()) >= 5);
   check("Waiting for money (0 days) draws no part", (await page.locator(".rpt-bar .rpt-part--opp-money").count()) === 0);
   const lines = page.locator(".opp-lines").first().locator(".opp-line");
@@ -152,7 +159,7 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
     /A payout made before the next order was covered Act now ₱3,652 of the ₱4,232 paid out on Wed 25 Nov\. The next batch costs about ₱5,402; the fund holds ₱1,750\./.test(other), other);
   check("money tied up in what buyers owe and in stock", /about ₱123 a month/.test(other) && /about ₱67 a month/.test(other), other);
   const upto = await page.locator(".opp-upto").innerText();
-  check("the up-to hint, no colour", upto === "Up to ₱14,609 if thin shelves lose sales too." && (await page.locator(".opp-upto .chip").count()) === 0, upto);
+  check("the up-to hint, no colour", upto === "Up to ₱14,298 if thin shelves lose sales too." && (await page.locator(".opp-upto .chip").count()) === 0, upto);
   await page.getByText("How it's worked out").click();
   check("How it's worked out opens", /Profit a piece: ₱159\.35/.test(await text()));
   check("no buyer names", !/Zed|Buyer \d|customer_name/.test(await text()));

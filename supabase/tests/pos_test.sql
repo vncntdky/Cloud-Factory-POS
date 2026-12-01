@@ -29,7 +29,7 @@ grant execute on all functions in schema pg_temp to authenticated;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'owner@x', '{"full_name": "Olive Owner"}');
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('22222222-2222-2222-2222-222222222222', 'cash@x', '{"full_name": "Cara Cashier"}'),
+  ('22222222-2222-2222-2222-222222222222', 'cash@x', '{"full_name": "Cashier B"}'),
   ('33333333-3333-3333-3333-333333333333', 'mgr@x', '{"full_name": "Max Manager"}'),
   ('44444444-4444-4444-4444-444444444444', 'new@x', '{"full_name": "Nina New"}');
 
@@ -386,9 +386,9 @@ select pg_temp.expect_error('staff cannot see the dashboard', $$select public.da
 
 -- ───────── Expenses and profit split ─────────
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
-select public.add_expense(format('{"batch_id": "%s", "category": "salary", "amount_cents": 1500000, "note": " Cara, Nov 1-15 "}', :'ob')::jsonb) as exp1 \gset
+select public.add_expense(format('{"batch_id": "%s", "category": "salary", "amount_cents": 1500000, "note": " Cashier B, Nov 1-15 "}', :'ob')::jsonb) as exp1 \gset
 select pg_temp.check('manager records an expense on a batch (note trimmed, dated today)',
-  (select category = 'salary' and amount_cents = 1500000 and note = 'Cara, Nov 1-15' and spent_on = public.manila_today() and batch_id = :'ob' from public.expenses where id = :'exp1'));
+  (select category = 'salary' and amount_cents = 1500000 and note = 'Cashier B, Nov 1-15' and spent_on = public.manila_today() and batch_id = :'ob' from public.expenses where id = :'exp1'));
 select public.add_expense('{"category": "rent", "amount_cents": 800000, "note": "November"}') as gen \gset
 select pg_temp.check('a general expense has no batch', (select batch_id is null and amount_cents = 800000 from public.expenses where id = :'gen'));
 select pg_temp.expect_error('an expense''s batch must exist', $$select public.add_expense('{"batch_id": "00000000-0000-4000-8000-000000000000", "category": "rent", "amount_cents": 100}')$$, 'no longer exists');

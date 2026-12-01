@@ -22,9 +22,10 @@
 .sc-bottom__item:last-child { padding-bottom: 0; }
 .sc-bottom__text { margin: 0; font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
 
-/* "→ Opportunity cost", "→ Risk": a text link with a tap area, its pending bar under it. */
+/* "→ Opportunity cost", "→ Risk": a text link with a 44 px tap area (the negative margin keeps the line's look), its
+   pending bar under it. */
 .sc-go { position: relative; display: inline-block; font-weight: 600; white-space: nowrap; color: var(--brand); text-decoration: none;
-  padding: 6px 0; margin: -6px 0; }
+  padding: 11px 0; margin: -11px 0; }
 .sc-go:hover { text-decoration: underline; }
 .sc-goline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px var(--space-2); margin: 0; padding-top: var(--space-3);
   border-top: 1px solid var(--line); font-size: 15px; line-height: 22px; }

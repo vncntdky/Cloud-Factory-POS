@@ -190,8 +190,23 @@ select pg_temp.check('plan: with ₱0 in the fund the plan orders nothing: short
   and :'pl'::jsonb -> 'range' -> 'devices_out_since' = 'null'::jsonb
   and pg_temp.order_is_suggested(:'pl'::jsonb)
   and pg_temp.range_problems(:'pl'::jsonb -> 'range', 0, 15000, 20000, 41000 / 7.0, 4250 / 7.0) = '');
-select pg_temp.check('plan: names no buyer', position('Zed' in :'pl') = 0 and position('customer_name' in :'pl') = 0
-  and position('Buyer 0' in :'pl') = 0);
+select pg_temp.check('plan: names no buyer (as typed or as the buyer key, any case)',
+  exists (select 1 from public.sales where nullif(btrim(customer_name), '') is not null)
+  and not pg_temp.has_buyer(:'pl') and position('customer_name' in :'pl') = 0);
+-- When P20 can't be worked out (a stand-in fund_odds with no money figures, rolled back), the plan says why instead of a
+-- "short" range against a cap of ₱0 (review R1-6: greatest(0, null) is 0, so that reason could never show)
+begin;
+create or replace function public.fund_odds(p_basis jsonb, p jsonb) returns jsonb language sql stable set search_path = '' as $$
+  select '{"mean_cents": null, "p5_cents": null, "p20_cents": null, "p50_cents": null, "p_short": null, "e_short_cents": null,
+           "pickup_from": null, "pickup_to": null, "mix_v": [], "mix_w": []}'::jsonb $$;
+select public.batch_plan_at(:'pl_at') as pl_nop20 \gset
+rollback;
+select pg_temp.check('plan: with no P20 the money on pick-up is unknown (not ₱0): no range, and the plan says so',
+  :'pl'::jsonb -> 'range' <> 'null'::jsonb
+  and :'pl_nop20'::jsonb -> 'range' = 'null'::jsonb and :'pl_nop20'::jsonb -> 'money' -> 'cap_cents' = 'null'::jsonb
+  and :'pl_nop20'::jsonb -> 'rule' ->> 'reason' = 'The money on pick-up can''t be worked out yet.'
+  and (:'pl_nop20'::jsonb -> 'order' ->> 'pieces')::int = 0
+  and (select prosrc from pg_proc where oid = 'public.fund_odds(jsonb, jsonb)'::regprocedure) like '%v_unit%');
 
 -- Capital in the fund: never over the cap.
 begin;

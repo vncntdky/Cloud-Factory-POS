@@ -17,12 +17,17 @@ node e2e/test-finance.js     # ROLE=owner|manager
 kill %2
 ```
 
-Restart the mock between suites. Screenshots go to `e2e/shots/` (git-ignored).
+Restart the mock between suites. Screenshots go to `e2e/shots/` (git-ignored). `MOCK_PORT=<port>` starts the mock on
+another port (the app and the suites expect 54321), to check it beside one that is running.
 
 The report RPCs (`opportunity_report`, `risk_report`, `period_report`, `shelf_report`, `batch_plan`) answer from
-`e2e/fixtures/<function>.json`, whatever period is asked for. Each fixture is the database's own answer: the report's
-internal `*_at` function on the golden shop of 30 Nov 2026 (`supabase/tests/fixtures/shop_20261130.sql`, made-up buyer
-names) at a fixed moment, with jsonb's own keys, nulls and decimals. Rebuild them all on a throwaway local Postgres:
+`e2e/fixtures/<function>[.variant].json`, read on every call. `opportunity_report` follows the period asked for: Month
+(`p_period` `month`, the database's default) gets `opportunity_report.month.json`, Week and Quarter get the Quarter's
+`opportunity_report.json` (This or Last alike). The other reports answer the same whatever period is asked for. Each
+fixture is the database's own answer: the report's internal `*_at` function on the golden shop of 30 Nov 2026
+(`supabase/tests/fixtures/shop_20261130.sql`, made-up buyer names) at a fixed moment, with jsonb's own keys, nulls and
+decimals. Rebuild them all on a throwaway local Postgres (each is moved into place only when all are written, so a
+running mock never reads half a file):
 
 ```bash
 PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash e2e/fixtures/make.sh
@@ -30,11 +35,12 @@ PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash e2e/fixtures/make.sh
 
 | Fixture | Moment | What it shows |
 |---|---|---|
-| `batch_plan.json`, `risk_report.json` | 30 Nov 18:45 | state A: Batch 4 not ordered, its order-by day passed; the range is short |
-| `opportunity_report.json` | 30 Nov 18:45, Quarter | two empty stretches, other costs |
+| `batch_plan.json`, `risk_report.json` | 30 Nov 18:45 | state A: Batch 4 not ordered, its order-by day passed; the range is short. The ₱8,000 reserve is for Batch 4 (Minimum ₱6,809.50): On track |
+| `opportunity_report.month.json` (`p_period` `month`) | 30 Nov 18:45, Month | November: two empty stretches, other costs; shelf filled 41% (72% in October), credit share 83% |
+| `opportunity_report.json` (Week, Quarter) | 30 Nov 18:45, Quarter | the same stretches and costs; shelf filled 46%, no quarter before it, credit share 80% |
 | `period_report.json`, `shelf_report.json` | 30 Nov 18:45, Month | November, with October before it: the profit bridge and the changes a day |
-| `opportunity_report.empty-now.json` (`OPP=empty`) | 27 Nov 18:45, Month | the shelf empty now, Batch 3 due Sat 28 Nov 12:00 |
-| `batch_plan.on-the-way.json` (`PLAN=otw`) | 30 Nov 18:47 | state B: Batch 4 recorded at 18:46 and on the way; the plan is for Batch 5 |
+| `opportunity_report.empty-now.json` (`OPP=empty`, every period) | 27 Nov 18:45, Month | the shelf empty now, Batch 3 due Sat 28 Nov 12:00 |
+| `batch_plan.on-the-way.json`, `risk_report.on-the-way.json` (`PLAN=otw`) | 30 Nov 18:47 | state B: Batch 4 recorded at 18:46 and on the way; the plan is for Batch 5. The ₱2,361 reserve left is for Batch 5 (Minimum ₱4,864.75): Act now |
 | `period_report.quarter.json`, `shelf_report.quarter.json` (`SC=quarter`) | 30 Nov 18:45, Quarter | nothing before it to compare with, no bridge |
 
 Two kinds of values are swapped in after the database answers: `batch_plan`'s product ids become the mock's (so Order
@@ -49,23 +55,38 @@ JSON shape changes, run `make.sh` again and update the figures the suites expect
 | test-expenses.js, test-batchpnl.js, test-receive-cat.js | mock-restock.js | ROLE for batchpnl; FIN=batches (mock and suite) makes Profit & loss follow the batch rows, to check the batches tie out to it; SOLDOUT=1 (mock and suite) sells out the stock from before batches, to check a sold-out batch |
 | test-batchfix.js (batch-tagged stock, fix, add to batch) | mock-restock.js | NOBATCH=1 for the no-batch case |
 | test-makebatch.js | mock-restock.js with NOBATCH=1 | |
-| test-finance.js, test-edits.js (Finance, owner edits) | mock-restock.js | ROLE=owner / manager (same on both) |
+| test-finance.js, test-edits.js (Finance, owner edits; test-finance also checks the Inventory reserve's line from the Next batch plan) | mock-restock.js; PLAN=otw for test-finance (mock and suite): the line for Batch 5 instead of Batch 4's short plan | ROLE=owner / manager (same on both) |
 | test-help.js (Help & SOPs: Handbook, SOPs, and the Planning tab for owner and manager, 360 px light and dark) | mock-restock.js | ROLE=owner / manager / cashier (same on all) |
 | test-import.js (Inventory → Import CSV) | mock-restock.js | ROLE=owner / manager / cashier (same on all) |
 | test-orders.js (order → payments → Arrived → back on the way → remove; after Arrived on a new day, Move the pick-up payment to it or Keep the day; Reorder's on the way and days to arrive; Finance's stock on the way and owed to suppliers; a delivery not paid yet) | mock-restock.js with ORDER=1 (Batch 2 ordered 3 days ago, ₱1,000 down) | ROLE=owner / manager (same on both) |
 | test-report.js (Sales → Finance → Report, owner; changing a batch's date there) | mock-restock.js with REPORT=1 (a second batch) or REPORT=3 (a third, nothing sold: All batches) | ROLE=owner / manager / cashier with REPORT=1; ROLE=owner with REPORT=3 (same on both) |
 | test-opportunity.js (Sales → Finance → Opportunity cost: period chips, the causes, each empty stretch, other costs) | mock-restock.js; OPP=empty for "The shelf is empty now" (mock and suite) | ROLE=owner / manager / cashier |
-| test-risk.js (Sales → Finance → Risk: the register, money for the next batch, credit, payout; the owner's Save likelihood, recorded in /__log `reviews`) | mock-restock.js | ROLE=owner / manager / cashier |
-| test-scorecard.js (Sales → Finance → Scorecard: the six sections, the profit bridge and the changes against October, links to Opportunity cost and Risk) | mock-restock.js; SC=quarter for the Quarter, with no period before it (mock and suite) | ROLE=owner / manager / cashier |
+| test-risk.js (Sales → Finance → Risk: the register, money for the next batch, credit, payout; the owner's Save likelihood, recorded in /__log `reviews`) | mock-restock.js; with PLAN=otw it serves state B's risk_report (Batch 4 on the way, the reserve for Batch 5) | ROLE=owner / manager / cashier |
+| test-scorecard.js (Sales → Finance → Scorecard: the six sections, the profit bridge and the changes against October, links to Opportunity cost and Risk; both bridges a row a step, every step shown at 360 px with nothing to scroll) | mock-restock.js; SC=quarter for the Quarter, with no period before it (mock and suite) | ROLE=owner / manager / cashier |
 | test-dash.js (dashboard) | mock-dash.js | ROLE=cashier for the staff check |
 | test-delete.js (owner deletes) | mock-delete.js | MODE=product / sale, ROLE=manager |
 
-Handbook screenshots (public/help/*.webp): start mock-restock.js with `SHOTS=1 ORDER=1`, then
-`node e2e/shots-handbook.js <out-dir>`; restart it with `SHOTS=1` only for `node e2e/shots-finance.js <out-dir>`.
-Convert the PNGs to WebP (quality 80): 05a-order-top → order-details, 05b-order-items → order-pieces,
-05c-order-payment → order-payment, 05d-order-arrived → order-arrived, 06-batch-fix → batch-fix, the rest by
-their names without the number (09-next-batch → next-batch, 10-scorecard → scorecard, 11-opportunity →
-opportunity, 12-risk → risk). Each is referenced by an entry in `PICTURES` in `lib/help.ts`.
+Handbook screenshots (public/help/*.webp), against a production build like the suites:
+
+1. Start mock-restock.js with `SHOTS=1 ORDER=1`, then `node e2e/shots-handbook.js <out-dir>`. It leaves out
+   09-next-batch and says why: the default plan is below its Minimum, and the two choices make the card too tall for
+   one phone screen.
+2. Restart it with `SHOTS=1 PLAN=otw`, then `node e2e/shots-handbook.js <out-dir> 09-next-batch` (picture names after
+   the folder shoot only those report pictures). This is the usual card: Batch 4 on the way, Batch 5's Suggested
+   between its Minimum and Maximum.
+3. Restart it with `SHOTS=1` only, then `node e2e/shots-finance.js <out-dir>`.
+
+Each report picture's callouts must sit fully between the top bar and the tab bar, or the script leaves the callout out
+and logs it; a long section (Profit, Why the shelf was empty, Risks this week) gets a box with an open bottom. Open
+every new picture and check each number sits on what its step in `PICTURES` says.
+
+Convert the PNGs to WebP at quality 80, full size (780 × 1688), with libwebp's other settings left at their defaults:
+Pillow `Image.open(png).convert("RGB").save(webp, "WEBP", quality=80)`, sharp `.webp({ quality: 80 })` and
+`ffmpeg -i png -quality 80 webp` all give the same bytes. Names: 05a-order-top → order-details, 05b-order-items →
+order-pieces, 05c-order-payment → order-payment, 05d-order-arrived → order-arrived, 06-batch-fix → batch-fix, the rest
+by their names without the number (09-next-batch → next-batch, 10-scorecard → scorecard, 11-opportunity →
+opportunity, 12-risk → risk). Each is referenced by an entry in `PICTURES` in `lib/help.ts`. `next start` serves only
+the `public/` files that were there at build time: rebuild before checking new pictures in the app.
 
 Playwright and Chromium come preinstalled in the Claude Code cloud container (`/opt/pw-browsers/chromium`).
 Elsewhere, install Playwright (`npm i -D playwright && npx playwright install chromium`), and on

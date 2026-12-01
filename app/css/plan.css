@@ -43,6 +43,8 @@
 
 /* Worth knowing: one line per reason (two bills close together, devices out, …). */
 .plan-reasons { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+/* "Risk → Money" inside a sentence: a taller tap area (inline padding) without changing the line height. */
+.plan-reasons a { padding: 14px 0; }
 
 /* The two hint lines: what the Minimum and the Maximum mean. */
 .plan-hints { margin: 0; display: grid; gap: var(--space-2); font-size: 13px; line-height: 18px; color: var(--ink-muted); }

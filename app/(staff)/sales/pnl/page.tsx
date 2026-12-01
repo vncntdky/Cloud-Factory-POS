@@ -31,6 +31,7 @@ import { ReleaseForm } from "@/components/restock/ReleaseForm";
 import { SetAsideForm } from "@/components/restock/SetAsideForm";
 import { deleteCapital, undoRelease } from "@/app/(staff)/restock/actions";
 import { requireActiveStaff, type ServerSupabase } from "@/lib/auth";
+import { NEXT_BATCH_HREF, reserveFor, reserveForText, reserveTarget, type BatchPlan } from "@/lib/batch-plan";
 import { friendlyError } from "@/lib/db-errors";
 import {
   balance,
@@ -160,9 +161,12 @@ async function StatementsView({
   today: string;
   isOwner: boolean;
 }) {
-  const [{ report, error, value }, fundsRes, releasesRes, splitRes, capitalRes, ownerBatchesRes, batchNosRes] = await Promise.all([
+  // Finance is only for roles that see costs (the page checks), so the Next batch plan's amounts can show here: on the
+  // Overview, for the line under the inventory reserve. Asked for with the other calls (about 0.2 s, in parallel).
+  const [{ report, error, value }, fundsRes, planRes, releasesRes, splitRes, capitalRes, ownerBatchesRes, batchNosRes] = await Promise.all([
     loadReport(supabase, sp.period, today),
     view === "overview" ? supabase.rpc("company_funds") : Promise.resolve({ data: null }),
+    view === "overview" ? supabase.rpc("batch_plan") : Promise.resolve({ data: null, error: null }),
     view === "overview"
       ? supabase
           .from("fund_releases")
@@ -356,7 +360,7 @@ async function StatementsView({
                 <Line label="Safe to distribute" hint="the lower of profit kept and spare cash" cents={Math.max(0, Number(now.safe_to_distribute))} total />
               </dl>
               <p className="t-sm">
-                <Link href="/sales/risk#payout" style={{ position: "relative", fontWeight: 600 }}>
+                <Link href="/sales/risk#payout" className="tap-link" style={{ position: "relative", fontWeight: 600 }}>
                   Before a payout, read Risk → Payout
                   <LinkPending />
                 </Link>
@@ -387,6 +391,7 @@ async function StatementsView({
                 <ReserveCard
                   funds={fundsRes.data as Funds | null}
                   spare={Number(now.cash) - Number(now.tax_reserve) - Number(now.supplier_reserve ?? 0)}
+                  plan={planRes.error ? null : (planRes.data as BatchPlan | null)}
                 />
               </section>
 
@@ -676,10 +681,25 @@ function href2(v: View, sp: SP) {
   return `/sales/pnl?${q.toString()}`;
 }
 
-function ReserveCard({ funds, spare }: { funds: Funds | null; spare: number }) {
+function ReserveCard({ funds, spare, plan }: { funds: Funds | null; spare: number; plan: BatchPlan | null }) {
   if (!funds) return null;
+  // What to keep, from the Next batch plan's range (none without a range, or when the plan didn't load).
+  const target = plan ? reserveFor(plan) : null;
   return (
     <SetAsideForm
+      planTarget={target ? reserveTarget(target) : null}
+      planLine={
+        target ? (
+          <>
+            {reserveForText(target)} (
+            <Link href={NEXT_BATCH_HREF} style={{ position: "relative" }}>
+              Restock → Next batch
+              <LinkPending />
+            </Link>
+            ).
+          </>
+        ) : null
+      }
       s={{
         needsDecision: funds.needs_decision,
         kept: Number(funds.kept_cents),

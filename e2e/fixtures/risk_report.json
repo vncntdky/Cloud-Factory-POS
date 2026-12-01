@@ -67,6 +67,11 @@
         },
         "hold_cents": 221146,
         "safe_cents": 0,
+        "reserve_for": {
+            "batch_no": 4,
+            "min_cents": 680950,
+            "suggested_cents": 540150
+        },
         "last_release": {
             "on": "2026-11-25",
             "cents": 423200
@@ -175,8 +180,8 @@
             "status": "amber",
             "reviewed": null,
             "likelihood": 0.0500,
-            "impact_cents": 334348,
-            "expected_cents": 16717,
+            "impact_cents": 334351,
+            "expected_cents": 16718,
             "likelihood_from": "assumed"
         },
         {
@@ -238,8 +243,8 @@
         "suppliers": 0,
         "lines_on_shelf": 1,
         "top_supplier_share": null,
-        "week_without_delivery_cents": 334348
+        "week_without_delivery_cents": 334351
     },
     "empty_day_cents": 47764,
-    "total_expected_cents": 289973
+    "total_expected_cents": 289974
 }

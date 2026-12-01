@@ -2,8 +2,9 @@
 
 // Owner, at the Monday review: how likely a risk the records can't give is (R3 tax, R5 supplier, R6 payout).
 // Closed it is one text button under the risk; open, a likelihood, an optional note and "Save likelihood".
-// Keeps what was typed when the server says no (lib/use-form-action.ts).
-import { useState } from "react";
+// Keeps what was typed when the server says no (lib/use-form-action.ts). Focus follows the form: opening it moves focus
+// to "How likely this week"; Cancel puts it back on "Set how likely", so a keyboard or screen-reader user keeps their place.
+import { useEffect, useRef, useState } from "react";
 import { reviewRisk, type RiskFormState } from "@/app/(staff)/sales/risk/actions";
 import { Icon } from "@/components/Icon";
 import { likelihoodOptions } from "@/lib/risk";
@@ -25,11 +26,23 @@ export function ReviewForm({
 }) {
   const [open, setOpen] = useState(false);
   const [state, onSubmit, pending] = useFormAction<RiskFormState>(reviewRisk, null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) openRef.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
   const sel = `risk-${id}-likelihood`;
   const txt = `risk-${id}-note`;
   if (!open) {
     return (
-      <button type="button" className="text-btn risk-review__open" onClick={() => setOpen(true)} aria-label={`Set how likely: ${id}`}>
+      <button
+        ref={openRef}
+        type="button"
+        className="text-btn risk-review__open"
+        onClick={() => setOpen(true)}
+        aria-label={`Set how likely: ${id}`}
+      >
         Set how likely
       </button>
     );
@@ -48,6 +61,7 @@ export function ReviewForm({
               name="likelihood"
               className="select"
               defaultValue={String(current)}
+              autoFocus
               aria-invalid={state?.field === "likelihood" || undefined}
             >
               {likelihoodOptions(current).map((v) => (

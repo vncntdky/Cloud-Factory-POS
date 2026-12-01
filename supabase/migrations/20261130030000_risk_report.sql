@@ -8,7 +8,9 @@
 --   money_basis_at / fund_odds (M1, the engine of fund_on_pickup_at)  the exact money odds; one Finance run (basis) is
 --                             shared by every money question here, the "collections 1.5 times slower" basis stretches
 --                             its pool of days to collect (each ⌈d × 1.5⌉, as money_basis_at(p_at, 1.5) does)
---   shelf_rates_at (M3)       ₱ an empty day = the 90-day pace on days with stock × Finance's profit a piece
+--   shelf_rates_core (M3)     ₱ an empty day = the 90-day pace on days with stock × Finance's profit a piece (shown to
+--                             the centavo; the week without a delivery and R5 use it unrounded, as Opportunity cost's
+--                             sell-out yardstick does, so the same 7 days read the same pesos on both pages)
 --
 -- The register (expected loss = likelihood × pesos; ranked by expected loss; red at ₱ an empty day or more, amber at
 -- ₱100 or more):
@@ -28,6 +30,10 @@
 -- plan's own question, so the chance short matches Restock → Next batch. B1's wait (paid at order) leaves the shelf's
 -- own till sales out, as the consultant's "about 6.7 days". Payout: hold = cost − (P20 − fund now) + a month of
 -- running costs; suggested = the lower of Safe to distribute and fund now − hold, so it is never above Safe to distribute.
+-- The inventory reserve is checked against the batch the plan sizes (Restock → Next batch: with a batch on the way, the
+-- batch after it), never against what a batch on the way still owes: Safe to distribute already holds that back as owed
+-- to suppliers. SOP 3 and 14: right after each order is recorded, set the reserve to the next batch's Suggested, at
+-- least its Minimum. Red below the Minimum, amber below the Suggested, else green (green while the plan has no range).
 -- The owner sets R3, R5 and R6 (review_risk, history in risk_reviews; the latest review counts). No function here
 -- returns a buyer's name: credit comes from collection_stats_at, which groups buyers inside the database.
 
@@ -111,7 +117,8 @@ declare
   v_today    date := (p_at at time zone 'Asia/Manila')::date;
   v_plan     jsonb;
   v_credit   jsonb;
-  v_eday     numeric;                     -- ₱ an empty day (centavos), null while it can't be told
+  v_edx      numeric;                     -- ₱ an empty day (centavos, unrounded), null while it can't be told
+  v_eday     numeric;                     -- the same to the centavo
   v_ed       numeric;                     -- the same, 0 while unknown
   v_L        float8;
   v_lo       float8;
@@ -174,6 +181,7 @@ declare
   v_rel_on   date;
   v_d1       numeric;
   v_last_rel jsonb := 'null';
+  v_rfor     jsonb;                       -- the batch the reserve is for (the plan's), null while the plan has no range
   v_payout   jsonb;
   -- concentration and tax
   v_conc     jsonb;
@@ -198,7 +206,8 @@ declare
 begin
   v_plan := public.batch_plan_at(p_at);
   v_credit := public.collection_stats_at(p_at);
-  v_eday := (public.shelf_rates_at(p_at, v_today) ->> 'empty_day_cents')::numeric;
+  select r.open_rate * r.gp_per_pc_cents into v_edx from public.shelf_rates_core(p_at, v_today) r;
+  v_eday := round(v_edx);
   v_ed := coalesce(greatest(v_eday, 0), 0);
 
   v_L := (v_plan -> 'delivery' ->> 'lead_days')::float8;
@@ -232,9 +241,10 @@ begin
   v_open := greatest(1, v_today - coalesce(least(v_first, v_today), v_today) + 1);
 
   -- ───────── B. The next batch to pay for ─────────
-  -- The oldest batch on the way that still owes (its pick-up counts from its order moment); else the plan's next order
-  -- (its pick-up from now, or from its order-by when the batches on the way are paid). A plan the fund can't pay any
-  -- piece of still has a next batch: the one the shop needs.
+  -- The oldest batch on the way that still owes (its pick-up counts from its order moment); else the plan's next order,
+  -- its pick-up counted from the plan's order moment (its order-by, or now once that has passed), as batch_plan_at sizes
+  -- it, whether or not a batch is on the way. A plan the fund can't pay any piece of still has a next batch: the one the
+  -- shop needs.
   select e into v_owing
     from jsonb_array_elements(v_plan -> 'on_the_way') e
    where (e ->> 'owed_cents')::numeric > 0
@@ -255,9 +265,7 @@ begin
     v_nb_no := (v_plan -> 'target' ->> 'batch_no')::int;
     v_cost := case when (v_plan -> 'order' ->> 'pieces')::int > 0 then (v_plan -> 'order' ->> 'cost_cents')::numeric
                    when (v_plan -> 'need' ->> 'pieces')::numeric > 0 then (v_plan -> 'need' ->> 'cost_cents')::numeric end;
-    if jsonb_array_length(v_plan -> 'on_the_way') > 0 then
-      v_start := greatest(p_at, coalesce((v_plan -> 'target' ->> 'order_by')::timestamptz, p_at));
-    end if;
+    v_start := greatest(p_at, coalesce((v_plan -> 'target' ->> 'order_by')::timestamptz, p_at));
     v_nlo := v_lo;
     v_nL := v_L;
     v_nhi := v_hi;
@@ -391,13 +399,26 @@ begin
       v_d1 := least(v_rel_c, v_short);
     end if;
   end if;
+  -- E4: the reserve is for the batch the plan sizes (its target: with a batch on the way, the batch after it). What a
+  -- batch on the way still owes is held back in Safe to distribute already (owed to suppliers), so it is not this.
+  if jsonb_typeof(v_plan -> 'range') = 'object' then
+    v_rfor := jsonb_build_object('batch_no', (v_plan -> 'target' ->> 'batch_no')::int,
+                                 'suggested_cents', (v_plan -> 'range' -> 'suggested' ->> 'cost_cents')::bigint,
+                                 'min_cents', (v_plan -> 'range' -> 'min' ->> 'cost_cents')::bigint);
+  end if;
   v_payout := jsonb_build_object(
     'safe_cents', v_safe::bigint, 'hold_cents', v_hold::bigint, 'suggested_cents', v_sugg::bigint,
     'running_costs_month_cents', v_month::bigint, 'running_costs_guess', v_open < 30,
-    'reserve_cents', v_kept::bigint, 'next_batch_cents', v_cost::bigint, 'last_release', v_last_rel,
+    'reserve_cents', v_kept::bigint, 'next_batch_cents', v_cost::bigint, 'reserve_for', v_rfor, 'last_release', v_last_rel,
     'status', jsonb_build_object(
       'suggested', case when v_safe > v_sugg then 'amber' else 'green' end,
-      'reserve', case when v_cost is not null and v_kept < v_cost then 'amber' else 'green' end));
+      -- red below the Minimum; amber below the Suggested (when the Suggested is below the Minimum, "short", the
+      -- Minimum is the mark: never amber); green from there, and while the plan has no range
+      'reserve', case when v_rfor is null then 'green'
+                      when v_kept < (v_rfor ->> 'min_cents')::numeric then 'red'
+                      when v_kept < greatest((v_rfor ->> 'suggested_cents')::numeric, (v_rfor ->> 'min_cents')::numeric)
+                        then 'amber'
+                      else 'green' end));
 
   -- ───────── F. Supplier and lines ─────────
   with b as (select lower(btrim(sb.supplier)) as sup, bm.cost_cents
@@ -413,7 +434,7 @@ begin
     'top_supplier_share', (select round(max(s.cents) / nullif(sum(s.cents), 0), 4) from s),
     'lines_on_shelf', (select count(*) from ln),
     'lines', coalesce((select jsonb_agg(ln.line order by ln.line) from ln), '[]'::jsonb),
-    'week_without_delivery_cents', round(7 * v_eday)::bigint,
+    'week_without_delivery_cents', round(7 * v_edx)::bigint,
     -- F1 amber with one supplier (or none on record) or one over 80% of goods bought; F2 amber with one line on the shelf
     'status', jsonb_build_object(
       'supplier', case when not exists (select 1 from b) then null
@@ -476,7 +497,7 @@ begin
                         'empty_day_cents', v_eday::bigint),
      null::jsonb),
     ('R5', round(coalesce(v_r5.likelihood_pct / 100.0, 0.05), 4), case when v_r5.likelihood_pct is null then 'assumed' else 'owner' end,
-     round(7 * v_ed), round(coalesce(v_r5.likelihood_pct / 100.0, 0.05) * round(7 * v_ed)),
+     round(7 * coalesce(greatest(v_edx, 0), 0)), round(coalesce(v_r5.likelihood_pct / 100.0, 0.05) * round(7 * coalesce(greatest(v_edx, 0), 0))),
      jsonb_build_object('suppliers', (v_conc ->> 'suppliers')::int, 'lines_on_shelf', (v_conc ->> 'lines_on_shelf')::int,
                         'empty_day_cents', v_eday::bigint),
      case when v_r5.reviewed_at is not null then jsonb_build_object('at', v_r5.reviewed_at, 'likelihood_pct', v_r5.likelihood_pct,

@@ -930,6 +930,12 @@ th.num {
   text-decoration: none;
 }
 
+/* A link on a line of its own ("Before a payout, read Risk → Payout"): the line's look, a 44 px tap target. */
+.tap-link { display: inline-flex; align-items: center; min-height: var(--tap-dense); }
+/* "Restock → Next batch" in the Inventory reserve's line: a taller tap area (inline padding, less than the 8 px gap to
+   the quick amounts below) without changing the line height. */
+.set-aside__plan a { padding: 8px 0; }
+
 /* ---------- 9. Forms ---------- */
 .form { display: flex; flex-direction: column; gap: var(--space-5); }
 .form-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
@@ -2486,6 +2492,11 @@ a.segmented__option { text-decoration: none; }
 .chart__tip strong { color: var(--ink); font-weight: 600; }
 .chart__table { margin-top: var(--space-2); font-size: 14px; }
 .chart__table summary { cursor: pointer; color: var(--brand); font-weight: 600; min-height: var(--tap-dense); display: inline-flex; align-items: center; }
+/* On a phone a chart's table keeps its columns in the card (the Scorecard's daily shelf table has four): tighter cells. */
+@media (max-width: 480px) {
+  .chart__table .table th,
+  .chart__table .table td { padding: var(--space-2); }
+}
 .table-scroll { overflow-x: auto; max-height: 320px; }
 /* Ranked bars */
 .rank { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -2694,6 +2705,25 @@ a.segmented__option { text-decoration: none; }
 .fin-wf__in { fill: var(--mint-edge); }
 .fin-wf__out { fill: var(--alert); }
 .fin-wf__link { stroke: var(--ink-faint); stroke-dasharray: 3 3; }
+
+/* StepBridge (components/reports/StepBridge.tsx): the bridge on a phone, one row per step. The label and its signed
+   amount on one line; under them a bar on one scale for every row, from where the step starts to where it ends. The
+   totals are bold with a taller bar; a rule sets the end total apart. Nothing scrolls sideways. */
+.step-bridge { margin: 0; }
+.step-bridge__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.step-bridge__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); row-gap: 4px; }
+.step-bridge__label { min-width: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.step-bridge__value { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.step-bridge__row--total .step-bridge__label,
+.step-bridge__row--total .step-bridge__value { font-weight: 700; }
+.step-bridge__row--end { padding-top: 10px; border-top: 1px solid var(--line); }
+.step-bridge__track { grid-column: 1 / -1; position: relative; height: 10px; border-radius: 3px; background: var(--surface-sunken); }
+.step-bridge__row--total .step-bridge__track { height: 14px; }
+.step-bridge__bar { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 3px; }
+.step-bridge__bar--total { background: var(--chart-accent); }
+.step-bridge__bar--in { background: var(--mint-edge); }
+.step-bridge__bar--out { background: var(--alert); }
+.step-bridge__zero { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px solid var(--ink-muted); }
 
 /* Edit forms that open under their row */
 .edit-open { flex-shrink: 0; }

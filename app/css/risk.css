@@ -3,7 +3,7 @@
 
 /* The answer line: the top risk in one or two sentences, its status chip first. */
 .risk-lead { font-size: 17px; line-height: 26px; font-weight: 600; }
-.risk-lead__chip { margin-right: 8px; vertical-align: 2px; }
+.risk-lead__chip { margin-right: 4px; vertical-align: 2px; }
 
 /* Tiles: the meta line holds a figure and a status chip side by side, wrapping on a narrow phone. */
 .risk .kpi__meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); row-gap: 4px; }

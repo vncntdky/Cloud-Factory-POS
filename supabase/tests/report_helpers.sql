@@ -17,6 +17,22 @@ reset role;
 \set as_manager 'set role authenticated; set request.jwt.claim.sub = ''33333333-3333-3333-3333-333333333333'';'
 \set as_cashier 'set role authenticated; set request.jwt.claim.sub = ''22222222-2222-2222-2222-222222222222'';'
 
+-- True when p names any buyer in the shop's sales or reservations, in any case: as typed (trimmed) or by the app's buyer
+-- key (lower case, spaces collapsed), as a whole word, so "ana" in "Banana" is no hit. Call it as postgres (it reads
+-- every sale). The reports must return none.
+create function pg_temp.has_buyer(p text) returns boolean language sql stable as $$
+  select exists (
+    select 1
+      from (select lower(btrim(x.n)) as k from (select customer_name as n from public.sales
+                                                union select customer_name from public.reservations) x
+             where nullif(btrim(x.n), '') is not null
+            union
+            select lower(regexp_replace(btrim(x.n), '\s+', ' ', 'g')) from (select customer_name as n from public.sales
+                                                                           union select customer_name from public.reservations) x
+             where nullif(btrim(x.n), '') is not null) b
+     where lower(p) ~ ('(^|[^[:alnum:]_])' || regexp_replace(b.k, '([^[:alnum:] ])', '\\\1', 'g') || '($|[^[:alnum:]_])'))
+$$;
+
 create function pg_temp.clean_shop() returns void language plpgsql as $$
 begin
   truncate public.sale_items, public.sale_payments, public.sales, public.reservations, public.stock_movements,
@@ -157,12 +173,12 @@ insert into rh_out values
   ('opp_w1', public.opportunity_at(now(), 'week', 1)), ('period_q', public.period_report_at(now(), 'quarter', 0)),
   ('period_m', public.period_report_at(now(), 'month', 0)), ('shelf_q', public.shelf_report_at(now(), 'quarter', 0)),
   ('shelf_m', public.shelf_report_at(now(), 'month', 0));
-select pg_temp.check('reports on the full test shop: every report runs, and none has a buyer''s name (5 ways of typing 4 buyers) or a customer_name key',
+select pg_temp.check('reports on the full test shop: every report runs, and none has a buyer''s name (5 ways of typing 4 buyers, as typed or as the buyer key, any case) or a customer_name key',
   (select count(*) = 10 and bool_and(r is not null and jsonb_typeof(r) = 'object') from rh_out)
   and (select count(distinct btrim(customer_name)) >= 4 from public.sales where nullif(btrim(customer_name), '') is not null)
-  and not exists (select 1 from rh_out o, (select distinct btrim(customer_name) as n from public.sales
-                                             where nullif(btrim(customer_name), '') is not null) b
-                   where position(b.n in o.r::text) > 0 or position('customer_name' in o.r::text) > 0));
+  -- the helper itself: it finds the buyer key 'juan cruz' and 'JUAN' in any case, and not 'ana' inside 'Banana'
+  and pg_temp.has_buyer('{"k": "juan cruz"}') and pg_temp.has_buyer('{"k": "JUAN"}') and not pg_temp.has_buyer('{"k": "Banana"}')
+  and not exists (select 1 from rh_out o where pg_temp.has_buyer(o.r::text) or position('customer_name' in o.r::text) > 0));
 drop table rh_out;
 
 select pg_temp.clean_shop();

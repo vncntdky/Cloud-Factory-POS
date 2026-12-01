@@ -78,14 +78,14 @@ async function scrollTo(page, loc, offset = 90) {
   const dist = page.locator("#distributions");
   await scrollTo(page, dist, 70);
   await annotate(page, [
-    { loc: dist.locator("dl"), side: "top", dx: 110, dy: 6 },
+    { loc: dist.locator("dl"), side: "top", dx: 55, dy: 6 }, // between the heading and its Today chip
     { loc: dist.getByRole("button", { name: "Record distribution" }), side: "right" },
   ]);
   await shot("distribute");
   await scrollTo(page, page.locator("#restock-t"), 80);
   await annotate(page, [
     { loc: page.locator(".pick-chips"), side: "corner" },
-    { loc: page.locator("#sa-amount"), side: "top", dx: 120 },
+    { loc: page.locator("#sa-amount"), side: "corner" }, // clear of the quick-amount chips above
     { loc: page.getByRole("button", { name: "Keep this amount" }), side: "right" },
   ]);
   await shot("reserve-fund");

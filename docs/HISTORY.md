@@ -153,7 +153,7 @@ the bottom. Commits on `main` hold the code for each step.
       pick-up 4 times in 5; it splits pods by flavour and gives the order-by day. On 30 Nov at 18:45 (the golden test's
       shop, Batch 4 not ordered yet), as built now: order Batch 4 today, 24 pods + 6 devices = 30 pieces, ₱5,401.50
       (first built as 22 + 8 = ₱5,471.50; the range's D3 below changed it); one batch needs 62 + 23 = 85 pieces (was
-      84.4); its order-by, Sat 28 Nov 01:12, had passed (the card shows a deadline before 06:00 as the evening before:
+      84.4); its order-by, Sat 28 Nov 01:11, had passed (the card shows a deadline before 06:00 as the evening before:
       Fri 27 Nov). The consultant's earlier advice of 31 pieces / ₱5,639 came from the simulator. Order this pre-fills
       the order form from the plan. The old pace rule stays folded under "Pace-based plan (used after Batch 7 has sold
       out)", marked not used yet.
@@ -179,13 +179,14 @@ the bottom. Commits on `main` hold the code for each step.
         why (two bills close together, no devices on the shelf) and what each limit means. SOP 14, Help → Planning
         ("The range") and three new words say the same.
       - **D6 not built** (owner to decide): count the batch on the way's own sales in the next pick-up's money. Live on
-        1 Dec it would raise Batch 5's Suggested from ₱5,701 (32 pieces) to ₱9,054 (51 pieces). A setting for the
-        supplier's smallest order is not built either.
+        1 Dec (03:38) it would raise Batch 5's Suggested from ₱5,701 (32 pieces) to ₱9,054 (51 pieces). A setting for
+        the supplier's smallest order is not built either.
       - **Batch 4** was recorded on 1 Dec at 03:18: 30 pods + 10 devices, ₱7,214, on the way (due about Tue 8 Dec),
         nothing paid yet. It was below its Minimum at that moment (₱8,148), so Batch 5 must be ordered before Batch 4
-        arrives. Live on 1 Dec (05:29) the card plans Batch 5: order by Sat 5 Dec; Minimum ₱4,794.75 (24 + 3 = 27
+        arrives. Live on 1 Dec (05:28) the card plans Batch 5: order by Sat 5 Dec; Minimum ₱4,794.75 (24 + 3 = 27
         pieces), Suggested ₱5,701 (27 + 5 = 32), Maximum ₱12,978.25 (56 + 17 = 73); On track; two bills close
-        together; Batch 6 by Sun 13 Dec.
+        together; Batch 6 by Sun 13 Dec. At 07:02 (final SQL): Minimum ₱4,997 (24 + 4 = 28), Suggested ₱6,070.50
+        (28 + 6 = 34), Maximum ₱12,811 (55 + 17 = 72); Batch 6 by Mon 14 Dec.
       - **Decisions** (lead, 1 Dec): set the inventory reserve right after an order is recorded, to the next batch's
         Suggested and at least its Minimum (SOP 3 and 14, the Finance guide and Risk's R6 now all say so; R6 used to say
         after the pick-up). R2 and the money cap weigh whole pick-up days (for a ₱5,639 batch on 30 Nov: 23.6% short and
@@ -198,6 +199,15 @@ the bottom. Commits on `main` hold the code for each step.
         sales pace, or with no money cap.
     - **D7**: after "Put back on the way", Arrived on a new day, or a new arrival date, the batch page offers to move
       pick-up payments to the new day (Move to … / Keep the day), through the existing `update_batch_payment`.
+    - **Fixes after the range build** (1 Dec): Risk → Payout checks the inventory reserve against the range of the
+      batch Next batch plans (`payout.reserve_for`: Act now below its Minimum, Watch below its Suggested), no longer
+      against the bill of a batch on the way, and links to Finance → Inventory reserve, which now shows the plan's
+      figures under the amount ("Batch 5: Suggested ₱6,071, at least ₱4,997", 1 Dec 07:02). One deadline rule everywhere
+      (`deadlineDay`, `deadlineText`, `deadlineWhen` in `lib/time.ts`): Risk and the Scorecard say Fri 27 Nov for an
+      order-by of Sat 28 Nov 01:11, as Restock does, and Risk's Order by line counts whole days as the card does. The
+      Scorecard's profit bridge and cash walk are drawn for a phone (`components/reports/StepBridge.tsx`: one row per
+      step, each bar on one shared scale), so every step shows at 360 px; P&L keeps its chart. Opportunity cost's Month
+      view has its own fixture, and the test names were replaced with made-up ones.
     - **The five rule fixes carried from the scorecard** (none changed the 30 Nov numbers): (1) "paid ahead" only for
       a batch entered before it came; (2) only a batch's first restock (its arrival) ends an empty stretch with that
       batch; (3) profit a piece from completed sales only; (4) a batch's due time is empty only without a batch or a
@@ -282,9 +292,9 @@ the bottom. Commits on `main` hold the code for each step.
   the Finance guide replaces it. Recreate it in the owner's account if it is still wanted.
 - The SOP doc and Finance guide doc are copies: when lib/help.ts or docs/finance-guide.md changes, update the
   doc too (`node docs/sop-doc.js`).
-- **Switch to the pace-based plan** around 4 Jan 2027 (the first monthly review): check the switch rule on Restock →
-  Next batch (7 batches sold out, 5 deliveries measured, 4 order gaps, paces within 25%), then build the pace-based
-  order (decision F).
+- **Switch to the pace-based plan**: check the switch rule at the 4 Jan 2027 review (the first monthly review) on
+  Restock → Next batch (7 batches sold out, 5 deliveries measured, 4 order gaps, paces within 25%); at the usual rhythm
+  it is met about 29 Jan 2027 (1 Dec 07:02). Then build the pace-based order (decision F).
 - **The assumed risk likelihoods** (R3 tax 50%, R5 supplier can't supply 5%, R6 payout leaves the next order short
   10%) are guesses: the owner replaces them at the first Monday review, and with three months of records later.
 - **Supplier terms**: whether the supplier accepts payment on pick-up, sells single pieces (not only flavour sets),
@@ -294,16 +304,17 @@ the bottom. Commits on `main` hold the code for each step.
   out before the next one arrives 56% of the time, about ₱612 of empty shelf a batch; ordering 3.8 days earlier cuts
   that to 9.5% (₱53). An earlier order also means an earlier pick-up with less money in, so it needs its own analysis
   (before the 4 Jan review).
-- **D6** (owner to decide): count the batch on the way's own sales in the next pick-up's money. On 1 Dec it would
-  raise Batch 5's Suggested from ₱5,701 (32 pieces) to ₱9,054 (51 pieces), and move Batch 6's order-by from about
-  13 Dec to 17 Dec.
+- **D6** (owner to decide): count the batch on the way's own sales in the next pick-up's money. On 1 Dec (03:38) it
+  would raise Batch 5's Suggested from ₱5,701 (32 pieces) to ₱9,054 (51 pieces), and move Batch 6's order-by from
+  about 13 Dec to 17 Dec.
 - **"A week" in the Minimum** could become an owner setting: at 10 days the Minimum rises 13 pieces (₱2,279) and
   Batch 5 turns short (1 Dec).
-- **Speed with many open balances**: the money odds are exact over every open balance (16 on 1 Dec, when the first
-  `batch_plan` call took 0.19 s and `risk_report` 0.25 s live). Check the time again if many more buyers owe at once.
+- **Speed with many open balances**: the money odds are exact over every open balance (16 on 1 Dec; at 07:02 the
+  first `batch_plan` call took 0.17 s and `risk_report` 0.24 s live). Check the time again if many more buyers owe at
+  once.
 - **A backup supplier**: one supplier supplies everything (Risk: supplier and lines on Watch).
-- **Tax rate**: 0% until the accountant confirms (3% percentage tax for non-VAT sellers would be ₱872 on sales to
-  30 Nov, about ₱642 a month).
+- **Tax rate**: 0% until the accountant confirms (3% percentage tax for non-VAT sellers would be ₱913 on sales to
+  30 Nov (₱30,440), about ₱683 a month; 1 Dec 07:02).
 - **Late / Very late on Collectibles**: the thresholds show on Risk and the Scorecard (owner, manager); Collectibles
   (everyone) still lists balances without them.
 - **Whether staff see the stock-out line** (days of stock left, order-by): it shows no money, so it could be shown to

@@ -46,8 +46,8 @@ import {
   lateBatchLine,
   likelihoodPct,
   linesHint,
-  moment,
   moneyLead,
+  orderByDay,
   orderByHint,
   orderedNowHint,
   overdueCents,
@@ -59,6 +59,7 @@ import {
   peso0,
   pickupHint,
   pickupMeta,
+  RESERVE_HREF,
   reserveHint,
   reviewDueText,
   reviewedText,
@@ -162,7 +163,7 @@ function Row({ label, hint, value, rag }: { label: ReactNode; hint?: ReactNode; 
 }
 
 function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; reviewed: RiskId | null }) {
-  const lead = answer(r);
+  const lead = answer(r, isOwner);
   const due = reviewDueText(r);
   const saved = reviewed ? reviewedText(r, reviewed) : null;
   const nb = r.next_batch;
@@ -190,7 +191,11 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
 
       <div className="stack stack-2">
         <p className="risk-lead">
-          {lead.rag && lead.rag !== "green" ? <Status rag={lead.rag} className="risk-lead__chip" /> : null}
+          {lead.rag && lead.rag !== "green" ? (
+            <>
+              <Status rag={lead.rag} className="risk-lead__chip" />{" "}
+            </>
+          ) : null}
           {lead.text}
         </p>
         <p className="t-sm muted">
@@ -325,7 +330,7 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
       <Section id="stock" title="Stock">
         <dl className="cost-list risk-dl">
           <Row label="Days of stock left" hint={daysLeftHint(r)} value={s.days_left !== null ? days(s.days_left) : "–"} />
-          {s.order_by && <Row label="Order by" hint={orderByHint(r)} value={moment(s.order_by)} rag={s.order_by_status} />}
+          {s.order_by && <Row label="Order by" hint={orderByHint(r)} value={orderByDay(r)} rag={s.order_by_status} />}
           {s.if_ordered_now && (
             <Row label="If ordered today" hint={orderedNowHint(r)} value={<Money cents={s.if_ordered_now.cents} decimals={0} />} />
           )}
@@ -359,6 +364,11 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
           <Row label="Reserve against the next batch" hint={reserveHint(r)} value={<Money cents={p.reserve_cents} decimals={0} />} rag={p.status.reserve} />
         </dl>
         {release && <p className="t-sm muted">{release}</p>}
+        {/* Owners and managers both set the inventory reserve (Finance → Overview → Inventory reserve). */}
+        <Link className="btn btn--secondary btn--sm risk-action" href={RESERVE_HREF}>
+          Set the reserve on Finance
+          <LinkPending />
+        </Link>
       </Section>
 
       <Section id="supplier" title="Supplier, product lines and tax">
@@ -368,7 +378,7 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
           {k.week_without_delivery_cents !== null && (
             <Row
               label="A week without a delivery"
-              hint={r.empty_day_cents !== null ? `7 empty days × ${peso0(r.empty_day_cents)}` : "7 empty days"}
+              hint={r.empty_day_cents !== null ? `7 empty days at about ${peso0(r.empty_day_cents)}` : "7 empty days"}
               value={<Money cents={k.week_without_delivery_cents} decimals={0} />}
             />
           )}

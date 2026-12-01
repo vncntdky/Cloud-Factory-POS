@@ -1,0 +1,250 @@
+{
+    "tax": {
+        "status": "amber",
+        "rate_bp": 0,
+        "confirmed": false,
+        "at_3pct_month_cents": 64200,
+        "at_3pct_to_date_cents": 87240
+    },
+    "stock": {
+        "pace": 3.045,
+        "empty_at": "2026-12-04T17:14:48.168318+00:00",
+        "order_by": "2026-12-05T06:31:41.081495+00:00",
+        "days_left": 4.27,
+        "late_batches": [
+        ],
+        "pods_on_hand": 13,
+        "if_ordered_now": {
+            "cents": 0,
+            "empty_days": 0.00,
+            "spread_cents": 0,
+            "spread_empty_days": 0.00
+        },
+        "delay_day_cents": 0,
+        "order_by_status": "green"
+    },
+    "today": "2026-11-30",
+    "credit": {
+        "pd": {
+            "late": 0.0714,
+            "usual": 0.0143,
+            "very_late": 0.2500
+        },
+        "guess": false,
+        "status": {
+            "buckets": "red",
+            "bad_debt": "green",
+            "credit_share": "amber",
+            "concentration": "green",
+            "days_of_sales": "amber"
+        },
+        "late_after": 11,
+        "late_cents": 0,
+        "late_sales": 0,
+        "owed_cents": 995000,
+        "owed_sales": 17,
+        "paid_count": 34,
+        "top3_share": 0.2774,
+        "usual_days": 9,
+        "oldest_days": 20,
+        "owed_buyers": 17,
+        "usual_cents": 961000,
+        "days_of_sales": 13.95,
+        "credit_share_7d": 0.9307,
+        "top_buyer_share": 0.1387,
+        "very_late_after": 18,
+        "very_late_cents": 34000,
+        "very_late_sales": 1,
+        "credit_share_30d": 0.8266,
+        "buyers_equivalent": 14.20,
+        "credit_share_to_date": 0.7954,
+        "expected_bad_debt_cents": 22229
+    },
+    "payout": {
+        "status": {
+            "reserve": "red",
+            "suggested": "green"
+        },
+        "hold_cents": 244893,
+        "safe_cents": 0,
+        "reserve_for": {
+            "batch_no": 5,
+            "min_cents": 486475,
+            "suggested_cents": 630775
+        },
+        "last_release": {
+            "on": "2026-11-25",
+            "cents": 423200
+        },
+        "reserve_cents": 236100,
+        "suggested_cents": 0,
+        "next_batch_cents": 563900,
+        "running_costs_guess": false,
+        "running_costs_month_cents": 63429
+    },
+    "review": {
+        "due": true,
+        "last_at": null
+    },
+    "run_at": "2026-11-30T10:47:00+00:00",
+    "register": [
+        {
+            "id": "R1",
+            "rank": 1,
+            "facts": {
+                "days": 2.73,
+                "empty_at": "2026-12-04T17:14:48.168318+00:00",
+                "arrival_at": "2026-12-07T10:46:00+00:00",
+                "on_the_way": true,
+                "delay_day_cents": 0,
+                "empty_day_cents": 47762
+            },
+            "status": "red",
+            "reviewed": null,
+            "likelihood": 1.0000,
+            "impact_cents": 130390,
+            "expected_cents": 130390,
+            "likelihood_from": "records"
+        },
+        {
+            "id": "R3",
+            "rank": 2,
+            "facts": {
+                "rate_bp": 0,
+                "net_sales_cents": 2908000,
+                "at_3pct_month_cents": 64200
+            },
+            "status": "amber",
+            "reviewed": null,
+            "likelihood": 0.5000,
+            "impact_cents": 87240,
+            "expected_cents": 43620,
+            "likelihood_from": "assumed"
+        },
+        {
+            "id": "R6",
+            "rank": 3,
+            "facts": {
+                "last_release_on": "2026-11-25",
+                "uncovered_cents": 388900,
+                "last_release_cents": 423200,
+                "short_at_order_cents": 388900
+            },
+            "status": "amber",
+            "reviewed": null,
+            "likelihood": 0.1000,
+            "impact_cents": 388900,
+            "expected_cents": 38890,
+            "likelihood_from": "assumed"
+        },
+        {
+            "id": "R4",
+            "rank": 4,
+            "facts": {
+                "usual_days": 7.00,
+                "fastest_days": 5.00,
+                "slowest_days": 10.00,
+                "empty_day_cents": 47762,
+                "days_late_when_late": 1.00
+            },
+            "status": "amber",
+            "reviewed": null,
+            "likelihood": 0.6000,
+            "impact_cents": 47762,
+            "expected_cents": 28657,
+            "likelihood_from": "records"
+        },
+        {
+            "id": "R7",
+            "rank": 5,
+            "facts": {
+                "owed_cents": 995000,
+                "very_late_cents": 34000,
+                "expected_bad_debt_cents": 22229
+            },
+            "status": "amber",
+            "reviewed": null,
+            "likelihood": 0.0223,
+            "impact_cents": 995000,
+            "expected_cents": 22229,
+            "likelihood_from": "records"
+        },
+        {
+            "id": "R5",
+            "rank": 6,
+            "facts": {
+                "suppliers": 0,
+                "lines_on_shelf": 1,
+                "empty_day_cents": 47762
+            },
+            "status": "amber",
+            "reviewed": null,
+            "likelihood": 0.0500,
+            "impact_cents": 334335,
+            "expected_cents": 16717,
+            "likelihood_from": "assumed"
+        },
+        {
+            "id": "R2",
+            "rank": 7,
+            "facts": {
+                "p_short": 0.2361,
+                "wait_days": 0.31,
+                "cost_cents": 563900,
+                "empty_day_cents": 47762
+            },
+            "status": "amber",
+            "reviewed": null,
+            "likelihood": 0.2361,
+            "impact_cents": 63685,
+            "expected_cents": 15036,
+            "likelihood_from": "records"
+        }
+    ],
+    "next_batch": {
+        "terms": "unknown",
+        "pickup": {
+            "to": "2026-12-10",
+            "from": "2026-12-06",
+            "p_short": 0.2361,
+            "p5_cents": 447415,
+            "p20_cents": 557436,
+            "p50_cents": 696436,
+            "wait_days": 0.31,
+            "mean_cents": 725770,
+            "e_short_cents": 17389,
+            "wait_cost_cents": 15036
+        },
+        "source": "on_the_way",
+        "status": {
+            "wait": "amber",
+            "pickup": "amber",
+            "at_order": "amber"
+        },
+        "what_if": {
+            "fast_delivery_p_short": 0.9054,
+            "slow_collections_p_short": 0.9210
+        },
+        "batch_no": 4,
+        "cost_cents": 563900,
+        "fund_now_cents": 175000,
+        "wait_days_at_order": 6.97,
+        "short_at_order_cents": 388900,
+        "wait_cost_at_order_cents": 333035
+    },
+    "concentration": {
+        "lines": [
+            "BLXCK Signature 88000"
+        ],
+        "status": {
+            "lines": "amber",
+            "supplier": "amber"
+        },
+        "suppliers": 0,
+        "lines_on_shelf": 1,
+        "top_supplier_share": null,
+        "week_without_delivery_cents": 334335
+    },
+    "empty_day_cents": 47762,
+    "total_expected_cents": 295539
+}

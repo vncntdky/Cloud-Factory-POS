@@ -123,7 +123,11 @@ function Report({ r }: { r: OpportunityReport }) {
         <div className="notice notice--danger opp-now" role="status">
           <Icon name="alert" />
           <div>
-            <p className="notice__title">{now.title}</p>
+            <p className="notice__title">
+              {/* The status in words too, never by colour alone (Colours: "The shelf is empty now" is Act now). */}
+              <Status rag={r.status.empty_now ?? "red"} />{" "}
+              {now.title}
+            </p>
             {now.text && <p>{now.text}</p>}
           </div>
           <div className="notice__actions">
@@ -174,7 +178,7 @@ function Report({ r }: { r: OpportunityReport }) {
             Why the shelf was empty
           </h2>
           <p className="t-sm muted">
-            Each empty minute gets the first reason that fits. Days to scale; tap the bar to read each part.
+            Each empty minute gets the first reason that fits. The bar shows the empty days; tap a part to read it.
           </p>
           <PartsBars title="Empty days by reason" rows={bars.rows} legend={bars.legend} table={bars.table} />
           <CauseLines rows={causeRows(r)} />

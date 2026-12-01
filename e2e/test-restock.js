@@ -58,8 +58,9 @@ async function rangeCard(page) {
     text: squeeze(await card.innerText()),
   };
 }
-const HINT_MIN = "Minimum Less than this is expected to run out before a batch ordered a week later arrives. Even at this amount it does about 1 time in 2.";
-const HINT_MAX = "Maximum One batch plus its safety stock: it lasts until the next batch at the usual rhythm about 19 times in 20. More is stock for the batch after.";
+const HINT_MIN = "Minimum Order less and the shelf is expected to run out before a batch ordered a week later arrives. Even at the Minimum it runs out about 1 time in 2.";
+// The Maximum's hint names the usual gap between orders (12.5 days in state A, 11.3 with Batch 4 on the way).
+const hintMax = (gap) => `Maximum One batch plus a spare for a slow delivery or a busy week: it lasts until the next batch, ordered at the usual gap (about every ${gap} days), about 19 times in 20. More is stock for the batch after.`;
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
 
 // The fixture the mock serves keeps batch_plan()'s contract (RANGE.md sections 2 and 4), so a fixture rebuilt from the
@@ -167,15 +168,22 @@ async function context(browser, viewport) {
     check("on the way: three tiles, Minimum ₱4,865 (27 pcs), Suggested ₱6,308 (27 pods, 8 devices), Maximum ₱12,379 (69 pcs)",
       c.tiles.length === 3 && /^MINIMUM ₱4,865 27 pcs$/i.test(c.tiles[0]) && /^SUGGESTED ₱6,308 27 pods 8 devices$/i.test(c.tiles[1])
         && /^MAXIMUM ₱12,379 69 pcs$/i.test(c.tiles[2]) && /^Suggested$/i.test(c.pick), c.tiles.join(" | "));
-    check("on the way: about 3 of each flavour (27 pods, 10 flavours)", c.each === "Suggested: about 3 of each flavour, if the supplier sells in sets.", c.each);
-    check("on the way: status On track (words), the suggestion and the range in one line, no choices",
-      c.status === "On track Order ₱6,308 (35 pcs: 27 pods, 8 devices) for Batch 5: the most the fund pays on pick-up 4 times in 5. The range is ₱4,865 (27 pcs) to ₱12,379 (69 pcs)."
-        && /chip--success/.test(c.statusChipClass) && c.choices.length === 0 && c.choose === "", c.status);
-    check("on the way: two bills close together (Risk → Money, a link), then devices out since Mon 30 Nov 08:14",
-      c.reasons.length === 2 && c.reasons[0] === "Batch 4 is still on the way when Batch 5 is due: two bills close together (Risk → Money)."
+    check("on the way: about 3 of each flavour (27 pods over the 9 pod flavours to order)", c.each === "Suggested: about 3 of each flavour, if the supplier sells in sets.", c.each);
+    check("on the way: status On track (words), its chip says what it rates (in the range), the suggestion and the range in one line, no choices",
+      c.status === "On track: in the range Order ₱6,308 (35 pcs: 27 pods, 8 devices) for Batch 5: the most the fund pays on pick-up 4 times in 5. The range is ₱4,865 (27 pcs) to ₱12,379 (69 pcs)."
+        && c.statusChip === "On track: in the range" && /chip--success/.test(c.statusChipClass) && c.choices.length === 0 && c.choose === "", c.status);
+    check("on the way: two supplier bills close together when Batch 5 must be ordered (by Sat 5 Dec; Risk → Money, a link), then devices out since Mon 30 Nov 08:14",
+      c.reasons.length === 2 && c.reasons[0] === "Batch 4 is still on the way when Batch 5 must be ordered (by Sat 5 Dec): two supplier bills close together (Risk → Money)."
         && c.reasons[1] === "No devices on the shelf since Mon 30 Nov 08:14."
         && (await page.locator('#next-batch .plan-reasons a[href="/sales/risk#money"]').innerText()) === "Risk → Money", c.reasons.join(" | "));
-    check("on the way: the two hints, a week later", c.hints.length === 2 && c.hints[0] === HINT_MIN && c.hints[1] === HINT_MAX, c.hints.join(" | "));
+    check("on the way: the two hints, a week later, the usual gap 11.3 days", c.hints.length === 2 && c.hints[0] === HINT_MIN && c.hints[1] === hintMax("11.3"), c.hints.join(" | "));
+    // The Risk → Money link inside the sentence has a taller tap area than its line (inline padding).
+    const linkBox = await page.locator("#next-batch .plan-reasons a").evaluate((a) => ({
+      tap: Math.round(a.getBoundingClientRect().height),
+      line: Math.round(a.parentElement.getBoundingClientRect().height),
+    }));
+    check("on the way: the Risk → Money link's tap area is at least 44 px tall, its line unchanged (20 px a line)",
+      linkBox.tap >= 44 && linkBox.line % 20 === 0, JSON.stringify(linkBox));
     check("on the way: one order-this number: no Pieces, Cost with fees or Money on pick-up tiles, no capped line",
       !/Cost with fees|Money on pick.up|The fund can pay for|\bPIECES\b/i.test(c.text), c.text.slice(0, 160));
     const flav = await texts(page.locator('#next-batch [aria-label="Batch 5 by flavour"] li'));
@@ -231,25 +239,25 @@ async function context(browser, viewport) {
     const heads = await page.locator("main h2").allInnerTexts();
     check("phone: Next batch first, then Stock by product", heads[0] === "Next batch" && heads.indexOf("Stock by product") > 0, heads.join(" / "));
     const c = await rangeCard(page);
-    check("phone: order Batch 4 today; its order-by day (Sat 28 Nov 01:12) shows as the evening before, Fri 27 Nov",
+    check("phone: order Batch 4 today; its order-by day (Sat 28 Nov 01:11) shows as the evening before, Fri 27 Nov",
       c.lead === "Order Batch 4 today. Its order-by day was Fri 27 Nov.", c.lead);
     check("phone: the order-by day is Act now (words, not colour alone), passed 3 days ago; Batch 4 arrives about Mon 7 Dec",
       c.when === "Act now passed 3 days ago Arrives about Mon 7 Dec" && /chip--danger/.test(c.whenChipClass), c.when);
-    check("phone: three tiles, Minimum ₱6,810 (38 pcs), Suggested ₱5,402 (24 pods, 6 devices, below the minimum), Maximum ₱15,195 (85 pcs)",
-      c.tiles.length === 3 && /^MINIMUM ₱6,810 38 pcs$/i.test(c.tiles[0]) && /^SUGGESTED ₱5,402 24 pods 6 devices below the minimum$/i.test(c.tiles[1])
+    check("phone: three tiles, Minimum ₱6,810 (38 pcs), Suggested ₱5,402 (24 pods, 6 devices; the status chip says it is below the Minimum), Maximum ₱15,195 (85 pcs)",
+      c.tiles.length === 3 && /^MINIMUM ₱6,810 38 pcs$/i.test(c.tiles[0]) && /^SUGGESTED ₱5,402 24 pods 6 devices$/i.test(c.tiles[1])
         && /^MAXIMUM ₱15,195 85 pcs$/i.test(c.tiles[2]) && /^Suggested$/i.test(c.pick), c.tiles.join(" | "));
-    check("phone: about 2 of each flavour (24 pods, 10 flavours)", c.each === "Suggested: about 2 of each flavour, if the supplier sells in sets.", c.each);
-    check("phone: status Act now (words): the fund pays ₱5,402, below the minimum ₱6,810",
-      c.status === "Act now The fund pays ₱5,402 (30 pcs: 24 pods, 6 devices) on pick-up 4 times in 5. That is below the minimum, ₱6,810 (38 pcs)."
-        && /chip--danger/.test(c.statusChipClass), c.status);
-    check("phone: short: choose one of two: the suggestion and Batch 5 by Sat 5 Dec, or the minimum with owner money as odds",
+    check("phone: about 3 of each flavour (24 pods over the 9 pod flavours to order; Strawberry has enough)", c.each === "Suggested: about 3 of each flavour, if the supplier sells in sets.", c.each);
+    check("phone: status Act now (words), its chip says what it rates (below the Minimum): the fund pays ₱5,402, below the Minimum ₱6,810",
+      c.status === "Act now: below the Minimum The fund pays ₱5,402 (30 pcs: 24 pods, 6 devices) on pick-up 4 times in 5. That is below the Minimum, ₱6,810 (38 pcs)."
+        && c.statusChip === "Act now: below the Minimum" && /chip--danger/.test(c.statusChipClass), c.status);
+    check("phone: short: choose one of two: the suggestion and Batch 5 by Sat 5 Dec, or the Minimum with owner money as odds, each with its own verb",
       c.choose === "Choose one:" && c.choices.length === 2 && c.choices[0] === "Order ₱5,402 and order Batch 5 by Sat 5 Dec."
-        && c.choices[1] === "Or order the minimum with owner money ready on pick-up: ₱1,235 covers it 4 times in 5, ₱2,335 19 times in 20 (any is needed about 5 times in 10). Owner money counts as owner capital.",
+        && c.choices[1] === "Or order the Minimum with owner money ready on pick-up: ₱1,235 covers it 4 times in 5 and ₱2,335 covers it 19 times in 20. Some owner money is needed about 1 time in 2. Owner money counts as owner capital.",
       c.choices.join(" | "));
     check("phone: owner money is given as odds, never as up to", !/up to/i.test(c.text));
     check("phone: one reason line: devices out since Mon 30 Nov 08:14 (Batch 5 before arrival is in the choice when short)",
       c.reasons.length === 1 && c.reasons[0] === "No devices on the shelf since Mon 30 Nov 08:14.", c.reasons.join(" | "));
-    check("phone: the two hints, a week later", c.hints.length === 2 && c.hints[0] === HINT_MIN && c.hints[1] === HINT_MAX, c.hints.join(" | "));
+    check("phone: the two hints, a week later, the usual gap 12.5 days", c.hints.length === 2 && c.hints[0] === HINT_MIN && c.hints[1] === hintMax("12.5"), c.hints.join(" | "));
     check("phone: one order-this number: no Pieces, Cost with fees or Money on pick-up tiles, no capped line",
       !/Cost with fees|Money on pick.up|The fund can pay for|\bPIECES\b/i.test(c.text) && !/5,472|5,471/.test(c.text), c.text.slice(0, 160));
     const flav = await texts(page.locator('#next-batch [aria-label="Batch 4 by flavour"] li'));
@@ -271,7 +279,7 @@ async function context(browser, viewport) {
         && /Minimum: what sells in the 7 days after it arrives, plus the buyers waiting, less what's left: 29\.6 pods and 7\.6 devices\. Rounded up: 30 \+ 8 = 38 pcs, ₱6,809\.50\. Never under 12 pcs/.test(how)
         && /Maximum: .* 61\.9 pods and 22\.5 devices\. Rounded up: 62 \+ 23 = 85 pcs, ₱15,195\.25\. Never more than 30 days of sales\./.test(how)
         && /at least ₱5,574 on pick-up day \(Sun 6 Dec to Thu 10 Dec\)\./.test(how)
-        && /never above the maximum: 24 \+ 6 = 30 pcs, ₱5,401\.50 \(goods ₱5,160 \+ fees ₱241\.50\)\. At that cost the fund is short on pick-up 18% of the time\./.test(how)
+        && /never above the Maximum: 24 \+ 6 = 30 pcs, ₱5,401\.50 \(goods ₱5,160 \+ fees ₱241\.50\)\. At that cost the fund is short on pick-up 18% of the time\./.test(how)
         && /Order Batch 5 by about Sat 5 Dec\./.test(how)
         && /Plan one batch at a time until Batch 7 has sold out: 2 of 7 sold out, 1 of 5 deliveries measured, 0 of 4 order gaps\./.test(how), how.slice(0, 240));
     await page.screenshot({ path: `${DIR}/shots/r-phone-reorder.png`, fullPage: true });
@@ -327,7 +335,7 @@ async function context(browser, viewport) {
   await page.getByText("Started from the Next batch plan for Batch 4: 30 pieces, about ₱5,402 with fees.").waitFor();
   const note = squeeze(await page.locator(".notice--info").innerText());
   check("Order this: short, so the note says what to add to order the minimum instead, and what it couldn't fill",
-    note === "Started from the Next batch plan for Batch 4: 30 pieces, about ₱5,402 with fees. The minimum is 38 pieces, about ₱6,810: to order it, add 6 pods and 2 devices. Change any number before you save. 1 product of the plan isn't in the list: add it by hand.", note);
+    note === "Started from the Next batch plan for Batch 4: 30 pieces, about ₱5,402 with fees. The Minimum is 38 pieces, about ₱6,810: to order it, add 6 pods and 2 devices. Change any number before you save. 1 product of the plan isn't in the list: add it by hand.", note);
   check("Order this pre-fills the suggestion: Bubblegum's 5 on Mint, Mango 3, Banana 3, the 6 devices on Peach, 29 pcs (Melon by hand)",
     (await pieces(page, "XBLACK MAX Pods · Mint")) === "5" && (await pieces(page, "XBLACK MAX Pods · Mango")) === "3" && (await pieces(page, "XBLACK MAX Pods · Banana")) === "3"
       && (await pieces(page, "XBLACK MAX Pods · Peach")) === "6" && (await pieces(page, "XBLACK MAX Pods · Strawberry")) === ""

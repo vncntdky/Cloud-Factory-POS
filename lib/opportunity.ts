@@ -213,7 +213,8 @@ export function kpis(r: OpportunityReport): OppKpi[] {
       label: "Profit lost to empty shelves",
       cents: wholeCents(l.low_cents),
       about: (l.low_cents ?? 0) > 0,
-      meta: `${daysText(s.empty_days)} × ${peso(s.empty_day_cents)} an empty day`,
+      // "at about": both figures are rounded, so they don't multiply out exactly to the pesos above.
+      meta: `${daysText(s.empty_days)} at about ${peso(s.empty_day_cents)} an empty day`,
       rag: r.status.lost,
     },
     {
@@ -222,7 +223,7 @@ export function kpis(r: OpportunityReport): OppKpi[] {
       cents: wholeCents(l.saved_low_cents),
       meta:
         savedHigh > savedLow
-          ? `up to ${peso(savedHigh)} counting No order day`
+          ? `up to ${peso(savedHigh)} if the time with no order day was also ordered late`
           : savedLow > 0
             ? "the days it was ordered late"
             : "nothing was ordered late",
@@ -427,7 +428,7 @@ export function otherLines(r: OpportunityReport): OtherLine[] {
   return lines;
 }
 
-/** The muted hint line A7: "Up to ₱14,608 if thin shelves lose sales too." */
+/** The muted hint line A7: "Up to ₱14,609 if thin shelves lose sales too." */
 export function upToLine(r: OpportunityReport): string | null {
   const hi = r.lost.high_cents;
   if (hi === null || hi <= (r.lost.low_cents ?? 0)) return null;

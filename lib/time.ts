@@ -88,6 +88,39 @@ export function formatManilaDate(ts: TsInput | null | undefined, opts: { weekday
   return `${wd}${p.day} ${MONTHS[p.month]}${showYear ? ` ${p.year}` : ""}`;
 }
 
+// ───────── Deadlines (an order-by day) ─────────
+// One rule everywhere a deadline is printed (Restock → Next batch, Risk, Scorecard): a deadline before 06:00 Manila
+// counts as the evening before, and shows as that day only. An order-by of Sat 28 Nov 01:11 reads "Fri 27 Nov".
+
+/** A deadline before 06:00 counts as the evening before: the Manila day ("YYYY-MM-DD") to show for it. A bare day has
+ *  no time, so it stays that day. */
+export function deadlineDay(ts: TsInput) {
+  if (typeof ts === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ts)) return ts;
+  return manilaToday(toDate(ts).getTime() - 6 * 60 * 60 * 1000);
+}
+
+/** "Fri 27 Nov" for a deadline of Sat 28 Nov 01:11; "Sat 5 Dec" for Sat 5 Dec 18:53. */
+export function deadlineText(ts: TsInput) {
+  return formatManilaDate(deadlineDay(ts));
+}
+
+/**
+ * How far a deadline is from `today` (a Manila day), by its deadline day: "in 4 days", "tomorrow, by 18:53",
+ * "today, by 18:53", "tonight, by 01:12" (before 06:00: the night of the day before), "now: by 01:12" (after
+ * midnight, before it); once `passed`, "passed at 18:53" (its day is today) or "passed 3 days ago".
+ */
+export function deadlineWhen(ts: TsInput, today: string, passed: boolean) {
+  const n = Math.round((Date.parse(`${deadlineDay(ts)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY_MS);
+  const { time, hour } = manilaParts(ts);
+  const night = hour < 6;
+  const days = (k: number) => `${k} ${k === 1 ? "day" : "days"}`;
+  if (passed) return n >= 0 ? `passed at ${time}` : `passed ${days(-n)} ago`;
+  if (n >= 2) return `in ${days(n)}`;
+  if (n === 1) return `tomorrow${night ? " night" : ""}, by ${time}`;
+  if (n === 0) return `${night ? "tonight" : "today"}, by ${time}`;
+  return `now: by ${time}`;
+}
+
 /**
  * General formatter. Default: "17 Oct, 1:24 PM". Pass Intl options for anything else
  * (timeZone is forced to Asia/Manila).

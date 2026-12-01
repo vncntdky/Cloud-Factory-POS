@@ -11,6 +11,7 @@ import {
   GOLDEN_RULES,
   PICTURES,
   PLANNING,
+  PLANNING_INTRO,
   PROBLEMS,
   SCREENS,
   SOPS,
@@ -134,11 +135,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
 
           {tab === "planning" ? (
             <>
-              <p className="t-sm muted">
-                How the app plans the next batch, and how to read what empty shelves and risks cost: Restock → Next batch, and
-                Sales → Finance → Scorecard, Opportunity cost and Risk. Figures dated 30 Nov 2026 are examples; the pages show
-                today&apos;s.
-              </p>
+              <p className="t-sm muted">{PLANNING_INTRO}</p>
               <section className="stack stack-2" aria-labelledby="plan-t">
                 <h2 className="eyebrow" id="plan-t">
                   Planning and risk

@@ -2,7 +2,10 @@
 
 // Finance → Inventory reserve: decide how much the business keeps for the next restock. Owners and managers.
 // Orders and deliveries the company fund pays for, recorded after the decision, use it up; then this asks again.
-import { useState } from "react";
+// planLine: what to keep from the Next batch plan's range ("Batch 5: Suggested ₱6,071, at least ₱4,997 (Restock → Next
+// batch)."), shown whether the form is open or not; none without a range. planTarget: that amount (the Suggested, or
+// the Minimum when the fund pays less), where the amount starts and the first quick amount.
+import { useState, type ReactNode } from "react";
 import { setRestockSetAside, type RestockFormState } from "@/app/(staff)/restock/actions";
 import { Icon } from "@/components/Icon";
 import { Money } from "@/components/Money";
@@ -24,14 +27,25 @@ export type SetAside = {
   balance: number;
 };
 
-export function SetAsideForm({ s }: { s: SetAside }) {
+export function SetAsideForm({
+  s,
+  planLine,
+  planTarget,
+}: {
+  s: SetAside;
+  planLine?: ReactNode;
+  planTarget?: { label: string; cents: number } | null;
+}) {
   const [open, setOpen] = useState(s.needsDecision);
-  const [amount, setAmount] = useState(s.lastBatchCents ? centsToInput(s.lastBatchCents) : "");
+  const [amount, setAmount] = useState(
+    planTarget ? centsToInput(planTarget.cents) : s.lastBatchCents ? centsToInput(s.lastBatchCents) : "",
+  );
   const [state, onSubmit, pending] = useFormAction<RestockFormState>(setRestockSetAside, null);
   const cents = toCents(amount);
   const left = cents === null ? null : s.balance - cents;
 
   const picks = [
+    planTarget ?? null,
     s.lastBatchNo !== null && s.lastBatchCents ? { label: `Same as Batch ${s.lastBatchNo}`, cents: s.lastBatchCents } : null,
     s.balance > 0 ? { label: "All spare cash", cents: s.balance } : null,
     { label: "Nothing", cents: 0 },
@@ -71,6 +85,11 @@ export function SetAsideForm({ s }: { s: SetAside }) {
           </span>
         </p>
       )}
+      {planLine && (
+        <p className="t-sm set-aside__plan" id="sa-plan">
+          {planLine}
+        </p>
+      )}
       {!open ? (
         <div>
           <button type="button" className="btn btn--secondary btn--sm" onClick={() => setOpen(true)}>
@@ -82,7 +101,7 @@ export function SetAsideForm({ s }: { s: SetAside }) {
           <div className="pick-chips" role="group" aria-label="Quick amounts">
             {picks.map((p) => (
               <button
-                key={p.label}
+                key={`${p.label}:${p.cents}`}
                 type="button"
                 className="filter-chip"
                 aria-pressed={cents === p.cents}
@@ -110,7 +129,7 @@ export function SetAsideForm({ s }: { s: SetAside }) {
                   onChange={(e) => setAmount(e.target.value)}
                   required
                   aria-invalid={state?.field === "amount" || undefined}
-                  aria-describedby="sa-amount-h"
+                  aria-describedby={planLine ? "sa-amount-h sa-plan" : "sa-amount-h"}
                 />
               </div>
               <p className="field__hint" id="sa-amount-h">

@@ -155,7 +155,7 @@ select pg_temp.check('scorecard: the balance identity holds on this shop (cash +
 :as_owner
 select public.period_report('quarter', 0)::text || public.shelf_report('quarter', 0)::text as r_now \gset
 reset role;
-select pg_temp.check('scorecard: no buyer''s name in either report (the shop''s buyer is "Zed Buyer")',
+select pg_temp.check('scorecard: no buyer''s name in either report, as typed or as the buyer key (the shop''s buyer is "Zed Buyer")',
   exists (select 1 from public.sales where customer_name = 'Zed Buyer')
-  and position('Zed' in :'r_now') = 0 and position('customer_name' in :'r_now') = 0
-  and position('Zed' in :'p') = 0 and position('Zed' in :'s') = 0);
+  and not pg_temp.has_buyer(:'r_now') and position('customer_name' in :'r_now') = 0
+  and not pg_temp.has_buyer(:'p') and not pg_temp.has_buyer(:'s'));

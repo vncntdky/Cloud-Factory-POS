@@ -26,7 +26,7 @@ export function RiskRow({
   children?: ReactNode;
 }) {
   const title = riskTitle(row.id, report);
-  const action = riskAction(row, report);
+  const action = riskAction(row, report, isOwner);
   const headId = `risk-${row.id}-title`;
   return (
     <li className="risk-row" id={`risk-${row.id}`} data-risk={row.id} aria-labelledby={headId}>

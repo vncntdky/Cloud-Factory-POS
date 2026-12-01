@@ -3,7 +3,7 @@
 import type { Rag } from "./report-status";
 import type { PartsRow } from "@/components/report/PartsBars";
 import { pesos } from "./format";
-import { formatManilaDate, manilaParts } from "./time";
+import { deadlineText, deadlineWhen, formatManilaDate, manilaParts } from "./time";
 export type { Rag } from "./report-status";
 
 export type RiskId = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7";
@@ -34,6 +34,9 @@ export type RiskReport = {
     late_batches: { batch_no: number; due_at: string; days_past_due: number; status: Rag }[] };
   payout: { safe_cents: number; hold_cents: number; suggested_cents: number; running_costs_month_cents: number;
     running_costs_guess: boolean; reserve_cents: number; next_batch_cents: number | null;
+    // The batch Restock → Next batch plans (with a batch on the way, the one after it): its Suggested and Minimum.
+    // Null when the plan has no range. status.reserve: red below the Minimum, amber below the Suggested, else green.
+    reserve_for: { batch_no: number; suggested_cents: number; min_cents: number } | null;
     last_release: { cents: number; on: string } | null; status: { suggested: Rag; reserve: Rag } };
   concentration: { suppliers: number; top_supplier_share: number | null; lines_on_shelf: number; lines: string[];
     week_without_delivery_cents: number | null; status: { supplier: Rag; lines: Rag } };
@@ -157,7 +160,12 @@ export function riskTitle(id: RiskId, r: RiskReport): string {
 
 /** "60% × ₱478 = about ₱287". */
 export function riskMath(row: RiskRow): string {
-  return `${pct(row.likelihood)} × ${peso0(row.impact_cents)} = about ${peso0(row.expected_cents)}`;
+  // One more decimal on the likelihood when the rounded one wouldn't multiply out to the pesos shown (2.23% × ₱9,950 =
+  // about ₱222, where 2.2% would give ₱219).
+  const shown = (x: number) => Math.round(x * 1000) / 1000;
+  const off = Math.abs(Math.round((shown(row.likelihood) * row.impact_cents) / 100) - Math.round(row.expected_cents / 100)) >= 1;
+  const like = off && row.likelihood < 1 ? `${(Math.round(row.likelihood * 10000) / 100).toFixed(2)}%` : pct(row.likelihood);
+  return `${like} × ${peso0(row.impact_cents)} = about ${peso0(row.expected_cents)}`;
 }
 
 /** The plain sentence behind a row's likelihood and pesos. */
@@ -221,7 +229,7 @@ export function riskBasis(row: RiskRow, r: RiskReport): string {
       const c = r.concentration;
       const who = c.suppliers <= 0 ? "No supplier on record" : c.suppliers === 1 ? "One supplier" : `${c.suppliers} suppliers`;
       const lines = c.lines_on_shelf === 1 ? "one product line" : `${c.lines_on_shelf} product lines`;
-      return `${who} and ${lines} on the shelf. A week with no delivery: 7 empty days${perDay !== null ? ` × ${peso0(perDay)}` : ""} = ${peso0(row.impact_cents)}.`;
+      return `${who} and ${lines} on the shelf. A week with no delivery: 7 empty days${perDay !== null ? ` at about ${peso0(perDay)}` : ""} = about ${peso0(row.impact_cents)}.`;
     }
     case "R6": {
       const lr = r.payout.last_release;
@@ -241,8 +249,9 @@ export function riskBasis(row: RiskRow, r: RiskReport): string {
   }
 }
 
-/** What to do about a row this week (none while it is on track). */
-export function riskAction(row: RiskRow, r: RiskReport): string | null {
+/** What to do about a row this week (none while it is on track). A manager is told to ask the owner where only the
+ *  owner can act (the tax rate). */
+export function riskAction(row: RiskRow, r: RiskReport, isOwner = true): string | null {
   if (row.status !== "amber" && row.status !== "red") return null;
   const b = batchName(r);
   switch (row.id) {
@@ -250,11 +259,11 @@ export function riskAction(row: RiskRow, r: RiskReport): string | null {
       if (r.next_batch?.source === "on_the_way") return `Ask the supplier for ${b}'s pick-up day.`;
       if (orderOverdue(r))
         return `Record the ${b} order today.${emptyDay(r) !== null ? ` Each day's delay adds about ${peso0(emptyDay(r))}.` : ""}`;
-      return `Order ${b} by ${moment(r.stock.order_by)}.`;
+      return `Order ${b} by ${r.stock.order_by ? deadlineText(r.stock.order_by) : "its order-by day"}.`;
     case "R2":
       return `Ask to pay on pick-up, chase what buyers owe, and hold payouts until ${b} is paid.`;
     case "R3":
-      return "Ask the accountant, then set the tax rate in Finance settings.";
+      return isOwner ? "Ask the accountant, then set the tax rate in Finance settings." : "Ask the accountant, then ask the owner to set the tax rate.";
     case "R4":
       return "Ask for the pick-up day when you order, and record the order's day and time.";
     case "R5":
@@ -322,7 +331,7 @@ export function reviewedText(r: RiskReport, id: RiskId): { title: string; text: 
 // ───────── The answer line ─────────
 
 /** The first sentence on the page, from the top row of the register. */
-export function answer(r: RiskReport): { rag: Rag; text: string } {
+export function answer(r: RiskReport, isOwner = true): { rag: Rag; text: string } {
   const top = r.register[0];
   if (!top) return { rag: null, text: "Nothing to weigh up yet: risks are worked out once the shop has sold from a batch." };
   if (top.status === "green" || top.status === null || top.expected_cents <= 0)
@@ -341,12 +350,15 @@ export function answer(r: RiskReport): { rag: Rag; text: string } {
       return {
         rag: top.status,
         text:
-          `Top risk: ${b} isn't ordered${r.stock.order_by ? `, and its order-by day was ${dayOf(r.stock.order_by)}` : ""}.` +
+          `Top risk: ${b} isn't ordered${r.stock.order_by ? `, and its order-by day was ${deadlineText(r.stock.order_by)}` : ""}.` +
           ` Order today${delay !== null ? `: each day's delay costs about ${peso0(delay)}` : ""}.`,
       };
-    return { rag: top.status, text: `Top risk: the shelf may empty before ${b} arrives. Order it by ${dayOf(r.stock.order_by)}.` };
+    return {
+      rag: top.status,
+      text: `Top risk: the shelf may empty before ${b} arrives. Order it by ${r.stock.order_by ? deadlineText(r.stock.order_by) : "its order-by day"}.`,
+    };
   }
-  const action = riskAction(top, r);
+  const action = riskAction(top, r, isOwner);
   return {
     rag: top.status,
     text: `Top risk: ${lowerFirst(riskTitle(top.id, r))}, about ${peso0(top.expected_cents)} expected.${action ? ` ${action}` : ""}`,
@@ -421,7 +433,7 @@ export function atOrderHint(r: RiskReport): string {
   if (nb.short_at_order_cents <= 0) return `The fund (${peso0(nb.fund_now_cents)}) can pay it now.`;
   const wait =
     nb.wait_days_at_order !== null
-      ? ` Without a top-up the money is there in about ${days(nb.wait_days_at_order)}${nb.wait_cost_at_order_cents !== null ? `, about ${peso0(nb.wait_cost_at_order_cents)} of profit` : ""}.`
+      ? ` Without a top-up the money is there in about ${days(nb.wait_days_at_order)}${nb.wait_cost_at_order_cents !== null ? `, costing about ${peso0(nb.wait_cost_at_order_cents)} of profit` : ""}.`
       : "";
   return `The supplier's terms aren't recorded: ask to pay on pick-up.${wait}`;
 }
@@ -518,7 +530,7 @@ export function creditShareHint(r: RiskReport): string {
 
 export function concentrationHint(r: RiskReport): string {
   const c = r.credit;
-  const eq = c.buyers_equivalent !== null ? ` As spread out as ${Math.round(c.buyers_equivalent)} buyers owing the same.` : "";
+  const eq = c.buyers_equivalent !== null ? ` Like ${Math.round(c.buyers_equivalent)} buyers each owing the same.` : "";
   return `of what is owed (no names here). Top 3: ${pct(c.top3_share)}.${eq}`;
 }
 
@@ -548,20 +560,38 @@ export function daysLeftHint(r: RiskReport): string {
   return `${s.pods_on_hand} pods at about ${s.pace.toFixed(1)} a day: empty about ${moment(s.empty_at)}`;
 }
 
+/** The Order by line's value: the order-by day, by the deadline rule (before 06:00 it is the evening before), as on
+ *  Restock → Next batch. */
+export function orderByDay(r: RiskReport): string {
+  return r.stock.order_by ? deadlineText(r.stock.order_by) : "–";
+}
+
+/** The pods the order-by day protects: with a batch on the way, the ones it brings ("Batch 4's pods"). */
+function podsAhead(r: RiskReport): string | null {
+  return r.next_batch?.source === "on_the_way" ? `Batch ${r.next_batch.batch_no}'s pods` : null;
+}
+
+/** Under it, how far that day is, in Restock's words: "passed 3 days ago", "in 5 days", "today, by 18:53". */
 export function orderByHint(r: RiskReport): string {
   const s = r.stock;
   if (!s.order_by) return "";
-  const d = daysBetween(s.order_by, r.run_at);
-  const on = r.next_batch?.source === "on_the_way";
-  if (d >= 0) return `passed ${days(d)} ago${on ? "" : ", with nothing on the way"}`;
-  return `in ${days(-d)}: a usual delivery before the shelf is expected to empty`;
+  const passed = s.order_by_status === "red" || daysBetween(s.order_by, r.run_at) >= 0;
+  const when = deadlineWhen(s.order_by, r.today, passed);
+  if (passed) return `${when}${r.next_batch?.source === "on_the_way" ? "" : ", with nothing on the way"}`;
+  const ahead = podsAhead(r);
+  return ahead
+    ? `${when}: a usual delivery before ${ahead} are expected to run out`
+    : `${when}: a usual delivery before the shelf is expected to empty`;
 }
 
 export function orderedNowHint(r: RiskReport): string {
   const x = r.stock.if_ordered_now;
   if (!x) return "";
-  if (x.empty_days <= 0 && x.spread_empty_days <= 0) return "it should come before the shelf empties";
-  return `empty about ${days(x.empty_days)} (${peso0(x.spread_cents)} with delivery's spread, ${days(x.spread_empty_days)})`;
+  if (x.empty_days <= 0 && x.spread_empty_days <= 0) {
+    const ahead = podsAhead(r);
+    return ahead ? `it should come before ${ahead} run out` : "it should come before the shelf empties";
+  }
+  return `empty about ${days(x.empty_days)} at the usual delivery, about ${days(x.spread_empty_days)} (${peso0(x.spread_cents)}) counting slower ones`;
 }
 
 export function lateBatchLine(b: RiskReport["stock"]["late_batches"][number]): string {
@@ -583,13 +613,30 @@ export function suggestedHint(r: RiskReport): string {
   return "the most to pay out now without leaving the next order short";
 }
 
+/**
+ * The reserve against the batch Restock → Next batch plans (reserve_for; with a batch on the way, the one after it), by
+ * its status: On track "Batch 5's Suggested is ₱5,701"; Watch "below Batch 5's Suggested ₱5,701 (at least ₱4,795)";
+ * Act now "below Batch 5's Minimum ₱4,795: set it to ₱5,701". When the fund pays less than the Minimum (short), the
+ * Minimum is what to keep. Without a range: "kept for the next restock".
+ */
 export function reserveHint(r: RiskReport): string {
   const p = r.payout;
-  if (p.next_batch_cents === null) return "kept for the next restock";
-  if (p.reserve_cents < p.next_batch_cents)
-    return `below ${batchName(r)}'s ${peso0(p.next_batch_cents)}: set the next reserve`;
-  return `${batchName(r)} costs ${peso0(p.next_batch_cents)}`;
+  const f = p.reserve_for;
+  if (!f) return "kept for the next restock";
+  const b = `Batch ${f.batch_no}`;
+  const S = peso0(f.suggested_cents);
+  const M = peso0(f.min_cents);
+  const short = f.suggested_cents < f.min_cents;
+  // The chip rates the amount kept, not the cash: say how much of it the fund holds now when that is less.
+  const nb = r.next_batch;
+  const held = nb && nb.fund_now_cents < p.reserve_cents ? `; the fund holds ${peso0(Math.max(0, nb.fund_now_cents))} of it now` : "";
+  if (p.status.reserve === "red") return short ? `below ${b}'s Minimum: set it to ${M}${held}` : `below ${b}'s Minimum ${M}: set it to ${S}${held}`;
+  if (p.status.reserve === "amber") return `below ${b}'s Suggested ${S} (at least ${M})${held}`;
+  return short ? `${b}'s Minimum is ${M}${held}` : `${b}'s Suggested is ${S}${held}`;
 }
+
+/** Finance → Overview → Inventory reserve, where the owner or manager sets it. */
+export const RESERVE_HREF = "/sales/pnl#next-restock";
 
 export function lastReleaseLine(r: RiskReport): string | null {
   const lr = r.payout.last_release;
@@ -634,7 +681,7 @@ export function howLines(r: RiskReport): string[] {
     `${listing(["R1", "R2", "R4", "R7"])} are worked out from the records. ${listing(OWNER_SET)} can't be: the owner sets how likely they are each Monday, and until then the page uses a stated guess.`,
     `An empty day costs the profit the shelf earns in a day with stock: pieces sold a day × profit a piece${day}.`,
     `The money odds: each buyer's balance comes in by pick-up or not, by how fast past buyers paid; balances past Very late are left out. Till sales and running costs until pick-up count at their average. ${delivery}`,
-    "Late and Very late come from the shop's own credit sales paid in full: Late once 8 in 10 of them had been paid, Very late at least a week after that.",
+    "Late and Very late come from the shop's own credit sales paid in full: Late once 4 in 5 of them had been paid; Very late once 19 in 20 had been paid, and at least a week after Late (7 and 30 days until 10 are paid).",
     `Colours: Act now when a risk's expected loss is one empty day or more${day}; Watch from ₱100; On track below.`,
     "The suggested payout is advice. Finance still allows up to Safe to distribute.",
   ];

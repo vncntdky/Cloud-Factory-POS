@@ -6,21 +6,29 @@ const jwt = [b64url('{"alg":"HS256"}'), b64url(JSON.stringify({ sub: "aaaaaaaa-1
 const session = { access_token: jwt, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: exp, user: { id: "aaaaaaaa-1111-4111-8111-000000000001" } };
 const B = "http://127.0.0.1:3100";
 const OUT = process.argv[2];
+// Optional picture names after the folder (e.g. 09-next-batch): shoot only those report pictures, not 01-08.
+const ONLY = process.argv.slice(3);
 const MINT = "00000000-0000-4000-8000-000000000010";
 const B1 = "bbbbbbbb-0000-4000-8000-000000000001";
 
-// callouts: [{ loc, side }] numbered in order. side = where the badge sits: left|right|top|bottom.
-// lenient: a callout that isn't found or isn't on screen is left out (and logged) but keeps its number, so the
-// numbers still match the steps in lib/help.ts PICTURES.
+// callouts: [{ loc, side, open }] numbered in order. side = where the badge sits: left|right|top|bottom|corner.
+// lenient: a callout that isn't found or isn't fully on the phone's screen (under the top bar, above the tab bar) is
+// left out (and logged) but keeps its number, so the numbers still match the steps in lib/help.ts PICTURES.
+// open: a long section that runs on under the tab bar; its box has no bottom edge and stops at the tab bar.
 async function annotate(page, callouts, { lenient = false } = {}) {
   const boxes = [];
-  const vh = page.viewportSize().height;
+  const band = await page.evaluate(() => ({
+    top: document.querySelector("header.topbar")?.getBoundingClientRect().bottom ?? 0,
+    bottom: document.querySelector("nav.tabbar")?.getBoundingClientRect().top ?? innerHeight,
+  }));
   for (const c of callouts) {
     const n = boxes.length + 1;
-    const b = lenient ? await c.loc.first().boundingBox({ timeout: 3000 }).catch(() => null) : await c.loc.boundingBox();
+    let b = lenient ? await c.loc.first().boundingBox({ timeout: 3000 }).catch(() => null) : await c.loc.boundingBox();
     if (!b && !lenient) throw new Error("no box for callout " + n);
-    const keep = b && (!lenient || (b.y + b.height > 0 && b.y < vh));
-    if (!keep) console.log(`  callout ${n} left out: ${b ? "off screen" : "not found"}`);
+    const inBand = b && b.y >= band.top - 1 && (c.open ? b.y < band.bottom - 40 : b.y + b.height <= band.bottom + 1);
+    const keep = b && (!lenient || inBand);
+    if (!keep) console.log(`  callout ${n} left out: ${b ? `off screen (${Math.round(b.y)}-${Math.round(b.y + b.height)}, screen ${Math.round(band.top)}-${Math.round(band.bottom)})` : "not found"}`);
+    if (keep && c.open && b.y + b.height > band.bottom - 8) b = { ...b, height: band.bottom - 8 - b.y, open: true };
     boxes.push(keep ? { ...b, side: c.side || "left", dx: c.dx || 0, dy: c.dy || 0 } : null);
   }
   await page.evaluate((boxes) => {
@@ -33,8 +41,12 @@ async function annotate(page, callouts, { lenient = false } = {}) {
     boxes.forEach((b, i) => {
       if (!b) return;
       const x = b.x - P, y = b.y - P, w = b.width + 2 * P, h = b.height + 2 * P;
-      const rect = document.createElementNS(ns, "rect");
-      Object.entries({ x, y, width: w, height: h, rx: 10, fill: "none", stroke: RED, "stroke-width": 3 }).forEach(([k, v]) => rect.setAttribute(k, v));
+      // An open box (a section that runs on under the tab bar) has no bottom edge.
+      const rect = document.createElementNS(ns, b.open ? "path" : "rect");
+      const shape = b.open
+        ? { d: `M${x} ${y + h}V${y + 10}Q${x} ${y} ${x + 10} ${y}H${x + w - 10}Q${x + w} ${y} ${x + w} ${y + 10}V${y + h}` }
+        : { x, y, width: w, height: h, rx: 10 };
+      Object.entries({ ...shape, fill: "none", stroke: RED, "stroke-width": 3 }).forEach(([k, v]) => rect.setAttribute(k, v));
       svg.appendChild(rect);
       // badge position and the point on the box it points to
       let bx, by, tx, ty;
@@ -71,12 +83,91 @@ async function scrollTo(page, loc, offset = 90) {
   await page.waitForTimeout(300);
 }
 
+// 9-12. Planning and the owner's reports (lib/help.ts PICTURES next-batch, scorecard, opportunity, risk). The report
+// RPCs answer from e2e/fixtures/*.json (the golden shop on 30 Nov). Each page on its own, so one that fails still
+// leaves the others. Every callout must sit fully on one phone screen, between the top bar and the tab bar; a long
+// section is boxed with an open bottom.
+async function reports(page, shot) {
+  const want = (name) => !ONLY.length || ONLY.includes(name);
+  // Week · Month · Quarter and This · Last (components/reports/PeriodChips.tsx), not the Finance tabs above them.
+  const periodChips = () => page.getByRole("navigation", { name: "Period length" }).locator("..");
+  const report = async (name, route, ready, callouts) => {
+    if (!want(name)) return;
+    try {
+      await page.goto(`${B}${route}`);
+      await ready().waitFor({ timeout: 60000 });
+      if (callouts.skip && (await callouts.skip())) return console.log(`${name} skipped: ${callouts.skipWhy}`);
+      await callouts.scroll();
+      await annotate(page, callouts.list(), { lenient: true });
+      await shot(name);
+    } catch (e) {
+      console.log(`${name} skipped: ${e.message.split("\n")[0]}`);
+      await clear(page).catch(() => {});
+    }
+  };
+
+  // 9. Restock → Next batch (components/restock/NextBatchCard.tsx): the top of the card, on one phone screen. The
+  // numbers match PICTURES next-batch: 1 by when (with its chip and the arrival), 2 Minimum · Suggested · Maximum,
+  // 3 the status line in words, 4 what the two limits mean. The flavour list, Order this and Copy order list sit under
+  // them, off this screen. Shot with the mock's PLAN=otw (Batch 4 on the way, Batch 5's Suggested between its Minimum
+  // and Maximum: the usual card). Below the Minimum (the default fixture) the two choices make the card too tall for
+  // one screen, so that run leaves this picture out.
+  const card = () => page.locator("#next-batch");
+  await report("09-next-batch", "/restock", () => page.locator("#next-batch .plan-range"), {
+    skip: async () => (await card().locator(".plan-status__choose").count()) > 0,
+    skipWhy: "the plan is below its Minimum (too tall for one screen); restart the mock with SHOTS=1 PLAN=otw and run with 09-next-batch",
+    scroll: () => scrollTo(page, card(), 82), // the chips above it just hidden under the top bar
+    list: () => [
+      { loc: card().locator(".plan-when"), side: "top", dx: 130 },
+      { loc: card().locator(".plan-range"), side: "corner" },
+      { loc: card().locator(".plan-status"), side: "top", dx: 35, dy: 34 }, // on its top edge, clear of the line above
+      { loc: card().locator(".plan-hints"), side: "corner" },
+    ],
+  });
+
+  // 10. Sales → Finance → Scorecard: 1 the period chips, 2 Bottom line, 3 the Profit section (it runs on below).
+  await report("10-scorecard", "/sales/scorecard", () => page.getByText("Bottom line").first(), {
+    scroll: () => scrollTo(page, periodChips(), 66),
+    list: () => [
+      { loc: periodChips(), side: "corner" },
+      { loc: page.locator(".sc-bottomline"), side: "corner" },
+      { loc: page.locator("section.sc-section").filter({ has: page.getByRole("heading", { name: "Profit", exact: true }) }), side: "corner", open: true },
+    ],
+  });
+
+  // 11. Sales → Finance → Opportunity cost: 1 the period chips, 2 Profit lost to empty shelves, 3 Why the shelf was
+  // empty (it runs on below).
+  await report("11-opportunity", "/sales/opportunity", () => page.getByText("Profit lost to empty shelves").first(), {
+    scroll: () => scrollTo(page, periodChips(), 66),
+    list: () => [
+      { loc: periodChips(), side: "corner" },
+      { loc: page.locator(".opp-kpi--lost"), side: "corner" },
+      { loc: page.locator("section[aria-labelledby='opp-why']"), side: "corner", open: true },
+    ],
+  });
+
+  // 12. Sales → Finance → Risk: 1 the top risk (its status chip comes first), 2 the four figures, 3 Risks this week
+  // (it runs on below).
+  await report("12-risk", "/sales/risk", () => page.locator(".risk-lead").filter({ hasText: "Top risk" }), {
+    scroll: () => scrollTo(page, page.locator(".risk-lead"), 80),
+    list: () => [
+      { loc: page.locator(".risk-lead"), side: "top", dx: 130 },
+      { loc: page.locator(".kpi-grid").first(), side: "corner" },
+      { loc: page.locator("#register"), side: "corner", open: true },
+    ],
+  });
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: "light" });
   await ctx.addCookies([{ name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" }]);
   const page = await ctx.newPage();
   const shot = async (name) => { await page.screenshot({ path: `${OUT}/${name}.png` }); await clear(page); console.log("shot", name); };
+  if (ONLY.length) {
+    await reports(page, shot);
+    return browser.close();
+  }
 
   // 1. Sell
   await page.goto(`${B}/`);
@@ -196,67 +287,6 @@ async function scrollTo(page, loc, offset = 90) {
   ]);
   await shot("08-collect");
 
-  // 9-12. Planning and the owner's reports (lib/help.ts PICTURES next-batch, scorecard, opportunity, risk). The report
-  // RPCs answer from e2e/fixtures/*.json (Batch 4 not ordered yet, the shop on 30 Nov). Each page on its own, so one
-  // that fails still leaves the others.
-  const periodChips = () => page.locator(":has(> .filter-row + .filter-row)").or(page.locator(".filter-row")).first();
-  const report = async (name, route, ready, callouts) => {
-    try {
-      await page.goto(`${B}${route}`);
-      await ready().waitFor({ timeout: 60000 });
-      await callouts.scroll();
-      await annotate(page, callouts.list(), { lenient: true });
-      await shot(name);
-    } catch (e) {
-      console.log(`${name} skipped: ${e.message.split("\n")[0]}`);
-      await clear(page).catch(() => {});
-    }
-  };
-
-  // 9. Restock → Next batch (components/restock/NextBatchCard.tsx): the top of the card, on one phone screen. The
-  // numbers match PICTURES next-batch: 1 by when (with its chip and the arrival), 2 Minimum · Suggested · Maximum,
-  // 3 the status line in words (two choices below the Minimum), 4 what the two limits mean. The flavour list, Order this
-  // and Copy order list sit under them, off this screen.
-  const card = () => page.locator("#next-batch");
-  await report("09-next-batch", "/restock", () => page.locator("#next-batch .plan-range"), {
-    scroll: () => scrollTo(page, card(), 70),
-    list: () => [
-      { loc: card().locator(".plan-when"), side: "top", dx: 130 },
-      { loc: card().locator(".plan-range"), side: "corner" },
-      { loc: card().locator(".plan-status"), side: "top", dx: 130 },
-      { loc: card().locator(".plan-hints"), side: "corner" },
-    ],
-  });
-
-  // 10. Sales → Finance → Scorecard
-  await report("10-scorecard", "/sales/scorecard", () => page.getByText("Bottom line").first(), {
-    scroll: () => scrollTo(page, periodChips(), 70),
-    list: () => [
-      { loc: periodChips(), side: "bottom", dx: 130 },
-      { loc: page.locator("section, .card").filter({ hasText: "Bottom line" }).last(), side: "top", dx: 130 },
-      { loc: page.locator("section, .card").filter({ has: page.getByRole("heading", { name: /^Profit/ }) }).locator(".kpi-grid"), side: "top", dx: 130 },
-    ],
-  });
-
-  // 11. Sales → Finance → Opportunity cost
-  await report("11-opportunity", "/sales/opportunity", () => page.getByText("Profit lost to empty shelves").first(), {
-    scroll: () => scrollTo(page, periodChips(), 70),
-    list: () => [
-      { loc: periodChips(), side: "bottom", dx: 130 },
-      { loc: page.locator(".kpi", { hasText: "Profit lost to empty shelves" }), side: "bottom", dx: 120 },
-      { loc: page.locator("section, .card").filter({ has: page.getByRole("heading", { name: /Why the shelf was empty/ }) }).last(), side: "top", dx: 130 },
-    ],
-  });
-
-  // 12. Sales → Finance → Risk
-  await report("12-risk", "/sales/risk", () => page.getByText(/^Top risk/).first(), {
-    scroll: () => scrollTo(page, page.getByText(/^Top risk/).first(), 90),
-    list: () => [
-      { loc: page.getByText(/^Top risk/), side: "bottom", dx: 120 },
-      { loc: page.locator(".kpi-grid"), side: "right", dx: -30 },
-      { loc: page.locator("#register").or(page.locator("section, .card").filter({ hasText: "Risks this week" })), side: "top", dx: 130 },
-    ],
-  });
-
+  await reports(page, shot);
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

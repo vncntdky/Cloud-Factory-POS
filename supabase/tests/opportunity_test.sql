@@ -689,8 +689,36 @@ select pg_temp.opp_check('opportunity D5-b: the same, replayed at noon yesterday
 :as_owner
 select public.opportunity_report('month', 0) as r_now \gset
 reset role;
-select pg_temp.check('opportunity: no buyer''s name in any output (the shop''s buyer is "Zed Buyer")',
+select pg_temp.check('opportunity: no buyer''s name in any output, as typed or as the buyer key (the shop''s buyer is "Zed Buyer")',
   exists (select 1 from public.sales where customer_name = 'Zed Buyer')
-  and position('Zed' in :'r_now') = 0 and position('customer_name' in :'r_now') = 0
-  and position('Zed' in :'r') = 0 and position('Zed' in public.opportunity_at(now(), 'quarter', 0)::text) = 0
-  and position('Zed' in public.opportunity_at(now(), 'week', 1)::text) = 0);
+  and not pg_temp.has_buyer(:'r_now') and position('customer_name' in :'r_now') = 0
+  and not pg_temp.has_buyer(:'r') and not pg_temp.has_buyer(public.opportunity_at(now(), 'quarter', 0)::text)
+  and not pg_temp.has_buyer(public.opportunity_at(now(), 'week', 1)::text));
+
+-- ───────── The usual delivery is at least 1 day, as the plan's (review R1-8) ─────────
+-- Every measured delivery came the day it was ordered: the 7-day guess counted as one more order gives 7 ÷ (n + 1) days,
+-- under 1 from 7 deliveries. Opportunity cost (the shelf's and each stretch's usual delivery) and the plan's L both floor
+-- it at 1 day, so "Supplier slower than usual" and the sell-out yardstick use the same usual delivery as Restock and
+-- Risk. Eight older same-day batches (each 1 piece in and out at once, 100 days ago), in a transaction rolled back.
+begin;
+set local session_replication_role = replica;
+update public.stock_batches set ordered_on = received_on where received_on is not null and ordered_on is not null;
+insert into public.stock_batches (id, batch_no, ordered_on, received_on, created_at)
+select md5('zero-day ' || g)::uuid, 9000 + g, public.manila_today() - 100 - g, public.manila_today() - 100 - g,
+       ((public.manila_today() - 100 - g) + time '12:00') at time zone 'Asia/Manila'
+  from generate_series(1, 8) g;
+insert into public.stock_movements (product_id, kind, delta, on_hand_after, unit_cost_cents, batch_id, created_at)
+select p.id, k.kind, k.delta, 0, 1000, md5('zero-day ' || g)::uuid,
+       ((public.manila_today() - 100 - g) + time '12:00') at time zone 'Asia/Manila' + k.sec * interval '1 second'
+  from generate_series(1, 8) g, (select id from public.products order by name limit 1) p,
+       (values ('restock', 1, 0), ('waste', -1, 1)) k(kind, delta, sec);
+select (select count(*) from public.stock_batches where received_on is not null) as z_meas,
+       public.shelf_rates_at(now(), public.manila_today()) ->> 'lead_days' as z_shelf,
+       public.opportunity_at(now(), 'quarter', 0) as z_opp, public.batch_plan_at(now()) -> 'delivery' ->> 'lead_days' as z_plan \gset
+rollback;
+select pg_temp.check('opportunity: every delivery the same day (7 ÷ (n + 1) under 1): the usual delivery is 1 day on the shelf, on every stretch and in the plan',
+  :z_meas >= 9 and :'z_shelf'::numeric = 1 and (:'z_opp'::jsonb -> 'shelf' ->> 'lead_days')::numeric = 1
+  and :'z_plan'::numeric = 1 and jsonb_array_length(:'z_opp'::jsonb -> 'stretches') > 0
+  and (select bool_and((x ->> 'lead_days')::numeric = 1 or (x ->> 'lead_guess')::boolean)
+         from jsonb_array_elements(:'z_opp'::jsonb -> 'stretches') x)
+  and (select bool_or((x ->> 'lead_days')::numeric = 1) from jsonb_array_elements(:'z_opp'::jsonb -> 'stretches') x));

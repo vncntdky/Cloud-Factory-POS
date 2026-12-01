@@ -12,12 +12,12 @@ import { NotAllowed } from "@/components/NotAllowed";
 import { Topbar } from "@/components/Topbar";
 import { ColumnChart } from "@/components/charts/ColumnChart";
 import { RankBars } from "@/components/charts/RankBars";
-import { CashBridge } from "@/components/finance/CashBridge";
 import { FinanceNav } from "@/components/finance/FinanceNav";
 import { Line } from "@/components/finance/Line";
 import { PartsBars } from "@/components/report/PartsBars";
 import { PeriodChips } from "@/components/reports/PeriodChips";
 import { Status } from "@/components/reports/Status";
+import { StepBridge } from "@/components/reports/StepBridge";
 import { SalesNav } from "@/components/sales/SalesNav";
 import { BottomLine } from "@/components/scorecard/BottomLine";
 import { GoLine } from "@/components/scorecard/GoLine";
@@ -181,7 +181,7 @@ function Report({ sc }: { sc: Scorecard }) {
         {"steps" in bridge && (
           <>
             <h3 className="sc-h3">What moved net profit</h3>
-            <CashBridge steps={bridge.steps} label={bridge.label} />
+            <StepBridge steps={bridge.steps} label={bridge.label} />
             <p className="t-sm muted">
               The period before is scaled to this period&apos;s days. Pieces: more or fewer pieces at the earlier profit a
               piece. Price: the change in price a piece. Cost: the change in landed cost a piece.
@@ -235,7 +235,7 @@ function Report({ sc }: { sc: Scorecard }) {
 
       {/* 5. Cash and payouts */}
       <Section id="cash" title="Cash and payouts" lead={cashLead(p)}>
-        <CashBridge steps={cash.steps} label={cash.label} />
+        <StepBridge steps={cash.steps} label={cash.label} />
         <p className="t-sm muted">
           Collected: cash sales and payments from buyers. Owners in: money the owners put in. Stock: payments to suppliers
           from the company fund. Expenses: running costs and tax paid from it. Payouts: owner distributions.

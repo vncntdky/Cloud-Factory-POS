@@ -1,4 +1,7 @@
 // End-to-end: Sales → Finance (overview, P&L, cash flow, balance, batches). ROLE=owner|manager.
+// The Inventory reserve card shows what to keep from the Next batch plan's range (batch_plan, asked for with the
+// Overview's other calls): the mock's state A plan is short, so it says to keep Batch 4's Minimum (₱6,809.50);
+// PLAN=otw (mock and suite) plans Batch 5 (Suggested ₱6,307.75, Minimum ₱4,864.75).
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -7,12 +10,13 @@ const session = { access_token: jwt, refresh_token: "r", token_type: "bearer", e
 const B = "http://127.0.0.1:3100";
 const DIR = __dirname;
 const ROLE = process.env.ROLE || "owner";
+const OTW = process.env.PLAN === "otw";
 const log = async () => (await (await fetch("http://127.0.0.1:54321/__log")).json()).log;
 const txt = (s) => s.replace(/\s+/g, " ");
 (async () => {
   const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const r = [];
-  const check = (n, ok, x = "") => r.push(`${ok ? "ok  " : "FAIL"} ${ROLE}: ${n}${x ? ` (${x})` : ""}`);
+  const check = (n, ok, x = "") => r.push(`${ok ? "ok  " : "FAIL"} ${ROLE}${OTW ? " PLAN=otw" : ""}: ${n}${x ? ` (${x})` : ""}`);
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: "light" });
   await ctx.addCookies([{ name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" }]);
@@ -38,11 +42,44 @@ const txt = (s) => s.replace(/\s+/g, " ");
       && /Higher by a starting float/.test(reg) && /Lower by cash taken out of the drawer/.test(reg) && /Lower by cash from the drawer paid to a supplier but not recorded yet/.test(reg)
       && /Lower by owner capital put in by GCash or bank/.test(reg), reg.slice(0, 520));
   check("overview: cash bridge has 8 bars", (await page.locator(".fin-wf rect").count()) === 8);
-  check("overview: receivables by age name who owes", /RODS ₱960/.test(await page.locator("#ar-t").locator("xpath=../..").innerText()));
+  check("overview: receivables by age name who owes", /BUYER A ₱960/.test(await page.locator("#ar-t").locator("xpath=../..").innerText()));
   check("overview: no sideways scroll", await noScroll());
   await page.screenshot({ path: `${DIR}/shots/fin-${ROLE}-overview.png`, fullPage: false });
   const dist = txt(await page.locator("#distributions").innerText());
   check("distributions card shows the reserves", /Tax reserve.*\(₱288\)/.test(dist) && /Spare cash ₱1,898/.test(dist), dist.slice(0, 220));
+  // The Inventory reserve: one line from the Next batch plan, owner and manager (both see costs and set the reserve).
+  const planLine = page.locator("#next-restock .set-aside__plan");
+  // textContent: innerText puts a space before the link's pending bar (an absolute box); the page shows none.
+  const planText = (await planLine.count()) === 1 ? txt((await planLine.textContent()) ?? "").trim() : "";
+  check(OTW ? "inventory reserve: Batch 5's Suggested ₱6,308, at least its Minimum ₱4,865, from Restock → Next batch"
+            : "inventory reserve: the plan is short, so keep at least Batch 4's Minimum ₱6,810, from Restock → Next batch",
+    planText === (OTW ? "Batch 5: Suggested ₱6,308, at least ₱4,865 (Restock → Next batch)." : "Batch 4: at least its Minimum, ₱6,810 (Restock → Next batch)."),
+    planText);
+  check("…its link opens Restock's Next batch card", (await planLine.getByRole("link", { name: "Restock → Next batch" }).getAttribute("href")) === "/restock#next-batch");
+  // The form starts at the plan's amount (the Minimum when the fund pays less, else the Suggested), its first quick
+  // amount, not at the last batch's cost; Same as Batch 2, All spare cash and Nothing follow.
+  const chips = (await page.locator('#next-restock [aria-label="Quick amounts"] .filter-chip').allInnerTexts()).map(txt);
+  const startsAt = await page.locator("#sa-amount").inputValue();
+  check(OTW ? "inventory reserve: the amount starts at Batch 5's Suggested (6307.75), the first quick amount, picked"
+            : "inventory reserve: the amount starts at Batch 4's Minimum (6809.50), the first quick amount, picked; not the last batch's ₱4,950",
+    startsAt === (OTW ? "6307.75" : "6809.50")
+      && chips[0] === (OTW ? "Batch 5 Suggested · ₱6,308" : "Batch 4 Minimum · ₱6,810") && /^Same as Batch 2 · ₱4,950$/.test(chips[1] ?? "")
+      && (await page.locator('#next-restock [aria-label="Quick amounts"] .filter-chip').first().getAttribute("aria-pressed")) === "true",
+    `${startsAt} | ${chips.join(" | ")}`);
+  check("…the line under it says how much more than the spare cash it is (₱1,898 spare)",
+    txt(await page.locator("#sa-amount-h").innerText()) === `That's ${OTW ? "₱4,409.75" : "₱4,911.50"} more than the spare cash now. Nothing can be distributed until sales cover it.`,
+    await page.locator("#sa-amount-h").innerText());
+  // Tap areas: "Before a payout, read Risk → Payout" on a line of its own is 44 px tall; "Restock → Next batch" in the
+  // reserve's sentence is taller than its line, and its tap area stops short of the quick amounts under it.
+  const tapH = Math.round((await page.getByRole("link", { name: "Before a payout, read Risk → Payout" }).boundingBox()).height);
+  const inLine = await planLine.getByRole("link", { name: "Restock → Next batch" }).evaluate((a) => {
+    const r = a.getBoundingClientRect();
+    const next = document.querySelector('#next-restock [aria-label="Quick amounts"], #next-restock .btn');
+    return { h: Math.round(r.height), gap: next ? Math.round(next.getBoundingClientRect().top - r.bottom) : null };
+  });
+  check("tap areas: the payout link 44 px; the plan line's link at least 32 px, clear of the quick amounts",
+    tapH >= 44 && inLine.h >= 32 && inLine.gap !== null && inLine.gap >= 0, `${tapH} ${JSON.stringify(inLine)}`);
+  check("…the plan is asked for once with the Overview", (await log()).filter((l) => l.rpc === "batch_plan").length === 1);
   if (ROLE === "owner") {
     await page.locator("#next-restock").scrollIntoViewIfNeeded();
     check("inventory reserve asks for a decision", (await page.getByText("How much should the business keep for the next restock?").count()) === 1);

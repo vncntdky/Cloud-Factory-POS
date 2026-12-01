@@ -68,7 +68,8 @@ $$;
 -- ───────── The usual pace and profit a piece (ops: rg, rate, gpp, lt) ─────────
 -- Over the 90 days to p_end (rs to re), unrounded: a full shelf (the most flavours out at once), pieces a day while
 -- anything was on the shelf and while it was full, the price a piece, Finance's landed gross profit a piece, and the
--- usual delivery (the last 10 measured order-to-arrival days with the 7-day guess counted as one more order).
+-- usual delivery (the last 10 measured order-to-arrival days with the 7-day guess counted as one more order, at least
+-- 1 day, as the plan's L in batch_plan_at).
 create function public.shelf_rates_core(p_at timestamptz, p_end date)
 returns table (first_day date, rs timestamptz, re timestamptz, full_shelf int, open_rate numeric, full_rate numeric,
                price_cents numeric, gp_per_pc_cents numeric, lead_days numeric, lead_guess boolean, measured_deliveries int)
@@ -99,7 +100,7 @@ begin
            from public.stock_movements m where m.created_at <= p_at),
   ch as (select lv.at, (lv.level > 0)::int - coalesce(lag((lv.level > 0)::int) over (partition by lv.product_id order by lv.at, lv.id), 0) as d from lv),
   st as (select x.at as s, coalesce(lead(x.at) over (order by x.at), p_at) as e_, sum(x.d) over (order by x.at) as n
-           from (select ch.at, sum(ch.d) as d from ch group by ch.at) x),
+           from (select ch.at, sum(ch.d) as d from ch group by ch.at having sum(ch.d) <> 0) x),
   rg as (select greatest(1, coalesce(max(st.n), 0)) as range_ from st, w where st.s < w.re and st.e_ > w.rs),
   tm as (select st.n, st.n * 10 >= rg.range_ * 7 as full_,
                 greatest(0, extract(epoch from least(st.e_, w.re) - greatest(st.s, w.rs))) / 86400 as recent_d
@@ -118,7 +119,7 @@ begin
                  / nullif((select sum(i.quantity) from public.sales s join public.sale_items i on i.sale_id = s.id
                             where s.status = 'completed'
                               and s.business_date between v_a and p_end), 0) as gp_per_pc),
-  lt as (select (coalesce(sum(b.received_on - b.ordered_on), 0) + 7)::numeric / (count(*) + 1) as days, count(*) = 0 as guess,
+  lt as (select greatest(1, (coalesce(sum(b.received_on - b.ordered_on), 0) + 7)::numeric / (count(*) + 1)) as days, count(*) = 0 as guess,
                 count(*)::int as n
            from (select sb.received_on, sb.ordered_on from public.stock_batches sb
                   where sb.ordered_on is not null and sb.received_on is not null and sb.received_on >= sb.ordered_on and sb.received_on <= v_today
@@ -185,7 +186,7 @@ begin
   ch as (select lv.at, (lv.level > 0)::int - coalesce(lag((lv.level > 0)::int) over (partition by lv.product_id order by lv.at, lv.id), 0) as d from lv),
   -- the shelf by the clock: how many flavours were on it from each change to the next (the last stretch runs to p_at)
   st as (select x.at as s, coalesce(lead(x.at) over (order by x.at), p_at) as e_, sum(x.d) over (order by x.at) as n
-           from (select ch.at, sum(ch.d) as d from ch group by ch.at) x),
+           from (select ch.at, sum(ch.d) as d from ch group by ch.at having sum(ch.d) <> 0) x),
   -- a full shelf: the most flavours the shop has had out at once in the 90 days to the period's last day
   rg as (select r.full_shelf as range_),
   -- the days of each stretch in this period and in the period before
@@ -362,10 +363,10 @@ begin
                                  order by x.o_at, x.batch_no limit 1)) as batch_id
             from gr0 g),
   -- the usual delivery for each group: the order-to-arrival days of the last 10 orders that came by the day it began
-  -- (not its own batch), with the 7-day starting guess counted as one more order
+  -- (not its own batch), with the 7-day starting guess counted as one more order, at least 1 day (as the plan's L)
   gr as (select g.*, ld.lead_d, ld.lead_guess, make_interval(secs => ld.lead_d * 86400) as lead_iv
            from gr1 g cross join lateral (
-             select (coalesce(sum(z.d), 0) + 7)::float8 / (count(z.d) + 1) as lead_d, count(z.d) = 0 as lead_guess
+             select greatest(1, (coalesce(sum(z.d), 0) + 7)::float8 / (count(z.d) + 1)) as lead_d, count(z.d) = 0 as lead_guess
                from (select b.received_on - b.ordered_on as d from public.stock_batches b
                       where b.ordered_on is not null and b.received_on is not null and b.received_on >= b.ordered_on
                         and b.id is distinct from g.batch_id and b.received_on <= (g.g_s at time zone 'Asia/Manila')::date and exists (select 1 from arrival a where a.batch_id = b.id)

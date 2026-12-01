@@ -25,6 +25,7 @@ import {
   planOrderText,
   planWhen,
   podsDevices,
+  rangeChipText,
   rangeHints,
   rangeReasonLines,
   rangeTiles,
@@ -135,7 +136,7 @@ function RangeTop({ plan, range }: { plan: BatchPlan; range: BatchRange }) {
   const when = planWhen(plan);
   const words = rangeWords(plan, range);
   const each = eachFlavourLine(plan, range);
-  const hints = rangeHints(range);
+  const hints = rangeHints(plan, range);
   const reasons = rangeReasonLines(plan, range);
   return (
     <>
@@ -173,7 +174,11 @@ function RangeTop({ plan, range }: { plan: BatchPlan; range: BatchRange }) {
 
       <div className={`plan-status plan-status--${range.rag ?? "none"}`}>
         <p className="plan-status__head">
-          <Status rag={range.rag} className="plan-status__chip" /> {words.head}
+          {/* What this chip rates (the Suggested against the range); the order-by chip above rates the timing. */}
+          <Status rag={range.rag} className="plan-status__chip">
+            {rangeChipText(range)}
+          </Status>{" "}
+          {words.head}
         </p>
         {words.choices && (
           <>

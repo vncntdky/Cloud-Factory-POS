@@ -1,9 +1,11 @@
 // Owner: package P8 (types from the build design, section 2, and RANGE.md section 2; the database's batch_plan()
 // returns this). Keep the types exactly as the contract; the card's figures and sentences go below them as pure functions.
 import { pesos } from "./format";
-import type { Rag } from "./report-status";
-import { formatManilaDate, manilaParts, manilaToday } from "./time";
+import { ragLabel, type Rag } from "./report-status";
+import { deadlineDay, deadlineText, deadlineWhen, formatManilaDate, manilaParts, manilaToday } from "./time";
 export type { Rag } from "./report-status";
+// The deadline rule lives in lib/time.ts (Risk and the Scorecard print order-by days with it too).
+export { deadlineDay, deadlineText } from "./time";
 
 /** One box of the range: whole pieces, whole centavos, and when the batch after it is due (RANGE.md section 2). */
 export type RangeBox = { pods: number; devices: number; pieces: number;          // whole pieces
@@ -55,7 +57,6 @@ export type BatchPlan = {
 export type PlanItem = BatchPlan["items"][number];
 
 const DAY_MS = 86_400_000;
-const HOUR_MS = 3_600_000;
 
 function plural(n: number, one: string, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;
@@ -90,16 +91,6 @@ function batchList(nos: number[]) {
 /** "Mon 30 Nov 08:14" (Manila, 24-hour). */
 export function moment(iso: string) {
   return `${formatManilaDate(iso)} ${manilaParts(iso).time}`;
-}
-
-/** A deadline before 06:00 counts as the evening before: the Manila day ("YYYY-MM-DD") to show for it. */
-export function deadlineDay(iso: string) {
-  return manilaToday(Date.parse(iso) - 6 * HOUR_MS);
-}
-
-/** "Fri 27 Nov" for an order-by of Sat 28 Nov 01:12; "Sat 5 Dec" for Sat 5 Dec 18:53. */
-export function deadlineText(iso: string) {
-  return formatManilaDate(deadlineDay(iso));
 }
 
 /** Whole Manila days from the plan's day to the day of `iso` (negative = before). */
@@ -139,19 +130,13 @@ export function onTheWayLine(p: BatchPlan) {
 
 /**
  * How far the order-by day is, from the plan's day: "in 4 days", "tomorrow, by 18:53", "today, by 18:53",
- * "tonight, by 01:12" (a deadline before 06:00 belongs to the evening before), "passed 3 days ago".
+ * "tonight, by 01:12" (a deadline before 06:00 belongs to the evening before), "passed 3 days ago" (lib/time.ts
+ * deadlineWhen, the same words as Risk's Order by line).
  */
 export function orderByWhen(p: BatchPlan): string {
   const ob = p.target.order_by;
   if (!ob) return "";
-  const n = daysFromPlanDay(p, deadlineDay(ob));
-  const { time, hour } = manilaParts(ob);
-  const night = hour < 6;
-  if (!orderByAhead(p)) return n >= 0 ? `passed at ${time}` : `passed ${plural(-n, "day")} ago`;
-  if (n >= 2) return `in ${plural(n, "day")}`;
-  if (n === 1) return `tomorrow${night ? " night" : ""}, by ${time}`;
-  if (n === 0) return `${night ? "tonight" : "today"}, by ${time}`;
-  return `now: by ${time}`; // after midnight, before a deadline under 06:00
+  return deadlineWhen(ob, p.today, !orderByAhead(p));
 }
 
 /** The answer line at the top of the card when the plan has no range (works as before the range). */
@@ -244,19 +229,29 @@ export function planWhen(p: BatchPlan): { text: string; when: string; arrives: s
 }
 
 /**
- * "about 5 times in 10": k = round(p × 10); under 0.15 "about 1 time in 10", under 0.075 "about 1 time in 20", and
- * at the top end the mirror of that, 0.95 or more "about 19 times in 20" (never "10 times in 10").
+ * "about 4 times in 10": k = round(p × 10); under 0.15 "about 1 time in 10", under 0.075 "about 1 time in 20", from
+ * 0.45 to under 0.55 "about 1 time in 2" (the Minimum's hint says it so), and at the top end the mirror of the bottom,
+ * 0.95 or more "about 19 times in 20" (never "10 times in 10").
  */
 export function timesIn10(p: number) {
   if (p < 0.075) return "about 1 time in 20";
   if (p < 0.15) return "about 1 time in 10";
   if (p >= 0.95) return "about 19 times in 20";
+  if (p >= 0.45 && p < 0.55) return "about 1 time in 2";
   return `about ${Math.round(p * 10)} times in 10`;
 }
 
-/** Owner money ready on pick-up for the minimum, as odds (never "up to"): "₱1,235 covers it 4 times in 5, ₱2,335 19 times in 20". */
+/**
+ * Owner money ready on pick-up for the Minimum, as odds (never "up to"): "₱1,235 covers it 4 times in 5 and ₱2,335
+ * covers it 19 times in 20".
+ */
 export function ownerMoneyOdds(r: BatchRange) {
-  return `${aboutPesos(r.top_up.cover_80_cents)} covers it 4 times in 5, ${aboutPesos(r.top_up.cover_95_cents)} 19 times in 20`;
+  return `${aboutPesos(r.top_up.cover_80_cents)} covers it 4 times in 5 and ${aboutPesos(r.top_up.cover_95_cents)} covers it 19 times in 20`;
+}
+
+/** "Some owner money is needed about 1 time in 2." (how often the fund falls short of the Minimum on pick-up). */
+export function ownerMoneyNeeded(r: BatchRange) {
+  return `Some owner money is needed ${timesIn10(r.top_up.p_needed)}.`;
 }
 
 export type RangeWords = {
@@ -286,30 +281,46 @@ export function rangeWords(p: BatchPlan, r: BatchRange): RangeWords {
     );
   if (r.status === "at_min")
     return one(
-      `Order ${X} (${boxKit(mn)}) for Batch ${n}: the minimum, and all the fund pays on pick-up 4 times in 5. Collect what's owed before the next order.`,
+      `Order ${X} (${boxKit(mn)}) for Batch ${n}: the Minimum, and all the fund pays on pick-up 4 times in 5. Collect what's owed before the next order.`,
     );
   const odds = ownerMoneyOdds(r);
+  const needed = ownerMoneyNeeded(r);
   const capital = "Owner money counts as owner capital.";
   if (sg.pieces > 0) {
-    const head = `The fund pays ${S} (${boxKit(sg)}) on pick-up 4 times in 5. That is below the minimum, ${X} (${pcs(mn.pieces)}).`;
+    const head = `The fund pays ${S} (${boxKit(sg)}) on pick-up 4 times in 5. That is below the Minimum, ${X} (${pcs(mn.pieces)}).`;
     const by = sg.next_order_by ? `by ${deadlineText(sg.next_order_by)}` : "soon after";
     const a = `order ${S} and order Batch ${n + 1} ${by}`;
-    const b = `order the minimum with owner money ready on pick-up: ${odds} (any is needed ${timesIn10(r.top_up.p_needed)})`;
+    const b = `order the Minimum with owner money ready on pick-up: ${odds}`;
     return {
       status: r.status,
       rag: r.rag,
       head,
-      choices: [`${a.charAt(0).toUpperCase()}${a.slice(1)}.`, `Or ${b}. ${capital}`],
-      text: `${head} Choose one: ${a}; or ${b}. ${capital}`,
+      choices: [`${a.charAt(0).toUpperCase()}${a.slice(1)}.`, `Or ${b}. ${needed} ${capital}`],
+      text: `${head} Choose one: ${a}; or ${b}. ${needed} ${capital}`,
     };
   }
   return {
     status: r.status,
     rag: r.rag,
-    head: `The fund can't pay for Batch ${n} on pick-up 4 times in 5. The minimum is ${X} (${boxKit(mn)}).`,
+    head: `The fund can't pay for Batch ${n} on pick-up 4 times in 5. The Minimum is ${X} (${boxKit(mn)}).`,
     choices: [`Order it only with owner money ready on pick-up: ${odds}. ${capital}`, "Or collect what's owed first."],
-    text: `The fund can't pay for Batch ${n} on pick-up 4 times in 5. The minimum is ${X} (${boxKit(mn)}): order it only with owner money ready on pick-up (${odds}), or collect what's owed first.`,
+    text: `The fund can't pay for Batch ${n} on pick-up 4 times in 5. The Minimum is ${X} (${boxKit(mn)}): order it only with owner money ready on pick-up (${odds}), or collect what's owed first.`,
   };
+}
+
+/**
+ * The status box's chip: the status and what it rates, the Suggested against the range ("Act now: below the
+ * Minimum", "Watch: the Minimum", "On track: in the range", "On track: a whole batch"). The chip by the order-by day
+ * rates the timing, so the two can differ.
+ */
+export function rangeChipText(r: BatchRange): string {
+  const what = { short: "below the Minimum", at_min: "the Minimum", between: "in the range", at_max: "a whole batch" }[r.status];
+  const word = ragLabel(r.rag);
+  return word ? `${word}: ${what}` : capFirst(what);
+}
+
+function capFirst(t: string) {
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 export type RangeTile = { key: "min" | "suggested" | "max"; label: string; cents: number; meta: string[] };
@@ -324,15 +335,18 @@ export function rangeTiles(r: BatchRange): RangeTile[] {
       key: "suggested",
       label: "Suggested",
       cents: sg.cost_cents,
-      meta: [...(kinds.length ? kinds : ["nothing yet"]), ...(r.status === "short" ? ["below the minimum"] : [])],
+      meta: kinds.length ? kinds : ["nothing yet"],
     },
     { key: "max", label: "Maximum", cents: r.max.cost_cents, meta: [pcs(r.max.pieces)] },
   ];
 }
 
-/** "about 3 of each flavour": the suggestion's pods over the pod flavours in the plan's list. Null when it says nothing. */
+/**
+ * "about 3 of each flavour": the suggestion's pods over the pod flavours in the list to order (those with pieces to
+ * order; a flavour with enough on the shelf isn't counted). Null when it says nothing.
+ */
 export function aboutEachFlavour(p: BatchPlan, r: BatchRange): string | null {
-  const flavours = p.items.filter((i) => i.kind === "pod").length;
+  const flavours = p.items.filter((i) => i.kind === "pod" && i.qty > 0).length;
   if (flavours < 2 || r.suggested.pods <= 0) return null;
   const k = Math.round(r.suggested.pods / flavours);
   return k >= 1 ? `about ${k} of each flavour` : null;
@@ -345,13 +359,50 @@ export function eachFlavourLine(p: BatchPlan, r: BatchRange): string | null {
 }
 
 /** The two hint lines, for the Minimum and the Maximum. "N days later" when the gap is longer than a week. */
-export function rangeHints(r: BatchRange): { min: string; max: string } {
+export function rangeHints(p: BatchPlan, r: BatchRange): { min: string; max: string } {
   const later = r.gap_days > 7 ? `${Math.round(r.gap_days)} days later` : "a week later";
   return {
-    min: `Less than this is expected to run out before a batch ordered ${later} arrives. Even at this amount it does about 1 time in 2.`,
-    max: "One batch plus its safety stock: it lasts until the next batch at the usual rhythm about 19 times in 20. More is stock for the batch after.",
+    min: `Order less and the shelf is expected to run out before a batch ordered ${later} arrives. Even at the Minimum it runs out about 1 time in 2.`,
+    max: `One batch plus a spare for a slow delivery or a busy week: it lasts until the next batch, ordered at the usual gap (about every ${daysText(p.delivery.rhythm_days)} days), about 19 times in 20. More is stock for the batch after.`,
   };
 }
+
+// ───────── The inventory reserve for the batch the plan is for (Finance → Inventory reserve) ─────────
+
+/** What to keep for the next batch: the batch the card plans, its Suggested and its Minimum (risk_report's reserve_for). */
+export type ReserveFor = { batch_no: number; suggested_cents: number; min_cents: number };
+
+/** The plan's reserve target, from its range. Null without a range (the card then gives no amounts to keep). */
+export function reserveFor(p: BatchPlan): ReserveFor | null {
+  const r = p.range;
+  return r ? { batch_no: p.target.batch_no, suggested_cents: r.suggested.cost_cents, min_cents: r.min.cost_cents } : null;
+}
+
+/**
+ * The line under Finance's Inventory reserve: keep the Suggested, at least the Minimum. "Batch 5: Suggested ₱5,701, at
+ * least ₱4,795"; when the fund pays less than the Minimum (short), the Minimum alone: "Batch 4: at least its Minimum,
+ * ₱6,810"; at the Minimum: "Batch 5: ₱4,795, its Minimum and Suggested".
+ */
+export function reserveForText(f: ReserveFor): string {
+  const S = aboutPesos(f.suggested_cents);
+  const M = aboutPesos(f.min_cents);
+  if (f.suggested_cents > f.min_cents) return `Batch ${f.batch_no}: Suggested ${S}, at least ${M}`;
+  if (f.suggested_cents === f.min_cents) return `Batch ${f.batch_no}: ${M}, its Minimum and Suggested`;
+  return `Batch ${f.batch_no}: at least its Minimum, ${M}`;
+}
+
+/**
+ * What Finance → Inventory reserve starts at, and its first quick amount: the Suggested, or the Minimum when the fund
+ * pays less than that ("Batch 4 Minimum", ₱6,810; "Batch 5 Suggested", ₱6,308).
+ */
+export function reserveTarget(f: ReserveFor): { label: string; cents: number } {
+  return f.suggested_cents >= f.min_cents
+    ? { label: `Batch ${f.batch_no} Suggested`, cents: f.suggested_cents }
+    : { label: `Batch ${f.batch_no} Minimum`, cents: f.min_cents };
+}
+
+/** Restock → Next batch (the card is first on Reorder). */
+export const NEXT_BATCH_HREF = "/restock#next-batch";
 
 /** Sales → Finance → Risk, its Money section: the fund on pick-up. */
 export const RISK_MONEY_HREF = "/sales/risk#money";
@@ -370,9 +421,11 @@ export function rangeReasonLines(p: BatchPlan, r: BatchRange): RangeLine[] {
     const due = p.on_the_way.filter((b) => !b.due_at || Math.max(now, Date.parse(b.due_at)) > at).map((b) => b.batch_no);
     const nos = due.length > 0 ? due : [n - 1];
     const link = "Risk → Money";
+    // "due" on this card is a batch's arrival day, so this says "must be ordered" for the order-by day.
+    const by = orderByAhead(p) && p.target.order_by ? ` (by ${deadlineText(p.target.order_by)})` : " (today)";
     lines.push({
       key: "two_on_the_way",
-      text: `${batchList(nos)} ${nos.length === 1 ? "is" : "are"} still on the way when Batch ${n} is due: ${nos.length === 1 ? "two" : nos.length + 1} bills close together (${link}).`,
+      text: `${batchList(nos)} ${nos.length === 1 ? "is" : "are"} still on the way when Batch ${n} must be ordered${by}: ${nos.length === 1 ? "two" : nos.length + 1} supplier bills close together (${link}).`,
       link: { text: link, href: RISK_MONEY_HREF },
     });
   }
@@ -388,7 +441,7 @@ export function rangeReasonLines(p: BatchPlan, r: BatchRange): RangeLine[] {
       text: r.devices_out_since ? `No devices on the shelf since ${moment(r.devices_out_since)}.` : "No devices on the shelf.",
       link: null,
     });
-  if (has("max_30_days")) lines.push({ key: "max_30_days", text: "The maximum is cut to 30 days of sales.", link: null });
+  if (has("max_30_days")) lines.push({ key: "max_30_days", text: "The Maximum is cut to 30 days of sales.", link: null });
   if (has("floor_over_need"))
     lines.push({
       key: "floor_over_need",
@@ -396,6 +449,17 @@ export function rangeReasonLines(p: BatchPlan, r: BatchRange): RangeLine[] {
       link: null,
     });
   return lines;
+}
+
+/**
+ * A figure that is then rounded up, to one decimal, or to two when one decimal would show a whole number that
+ * isn't ("3.01 devices", rounded up to 4), or "just over 3" when two decimals would too.
+ */
+function upText(x: number) {
+  const one = Math.round(x * 10) / 10;
+  if (!Number.isInteger(one) || x <= one) return daysText(x);
+  const two = x.toFixed(2);
+  return Number(two) > one ? two : `just over ${one}`;
 }
 
 /** "How it's worked out" for the range: what is left at arrival, the minimum, the maximum, and the suggestion. */
@@ -411,9 +475,9 @@ function rangeHow(p: BatchPlan, r: BatchRange): { arrival: string; min: string; 
   const fees = `fees included (${pesos(p.order.fee_fixed_cents)} a batch + ${pesos(p.order.fee_per_piece_cents)} a piece)`;
   return {
     arrival: `When Batch ${p.target.batch_no} arrives (about ${formatManilaDate(r.arrives_about)}): ${daysText(e.left_pods)} pods and ${daysText(e.left_devices)} devices left, and ${waiting}.`,
-    min: `Minimum: what sells in the ${gap} after it arrives, plus the buyers waiting, less what's left: ${daysText(e.bridge_pods)} pods and ${daysText(e.bridge_devices)} devices. Rounded up: ${mn.pods} + ${mn.devices} = ${pcs(mn.pieces)}, ${pesos(mn.cost_cents)}.${floor}`,
-    max: `Maximum: what sells until the batch after it arrives, at the usual rhythm of an order every ${daysText(p.delivery.rhythm_days)} days, plus the buyers waiting and spare stock for a slow delivery or a busy week, less what's left: ${daysText(e.need_pods)} pods and ${daysText(e.need_devices)} devices. Rounded up: ${mx.pods} + ${mx.devices} = ${pcs(mx.pieces)}, ${pesos(mx.cost_cents)}. Never more than 30 days of sales.`,
-    suggested: `Suggested: the most that money pays, ${fees}, never above the maximum: ${sg.pods} + ${sg.devices} = ${pcs(sg.pieces)}, ${pesos(sg.cost_cents)} (goods ${pesos(sg.goods_cents)} + fees ${pesos(sg.fees_cents)}).`,
+    min: `Minimum: what sells in the ${gap} after it arrives, plus the buyers waiting, less what's left: ${upText(e.bridge_pods)} pods and ${upText(e.bridge_devices)} devices. Rounded up: ${mn.pods} + ${mn.devices} = ${pcs(mn.pieces)}, ${pesos(mn.cost_cents)}.${floor}`,
+    max: `Maximum: what sells until the batch after it arrives, at the usual rhythm of an order every ${daysText(p.delivery.rhythm_days)} days, plus the buyers waiting and spare stock for a slow delivery or a busy week, less what's left: ${upText(e.need_pods)} pods and ${upText(e.need_devices)} devices. Rounded up: ${mx.pods} + ${mx.devices} = ${pcs(mx.pieces)}, ${pesos(mx.cost_cents)}. Never more than 30 days of sales.`,
+    suggested: `Suggested: the most that money pays, ${fees}, never above the Maximum: ${sg.pods} + ${sg.devices} = ${pcs(sg.pieces)}, ${pesos(sg.cost_cents)} (goods ${pesos(sg.goods_cents)} + fees ${pesos(sg.fees_cents)}).`,
   };
 }
 
@@ -462,7 +526,7 @@ export function planPrefill(p: BatchPlan): Map<string, number> {
   return new Map(p.items.filter((i) => i.qty > 0).map((i) => [i.product_id, i.qty]));
 }
 
-/** Order stock ?plan=1: the line above the form. Below the minimum it says what to add to order the minimum instead. */
+/** Order stock ?plan=1: the line above the form. Below the Minimum it says what to add to order the Minimum instead. */
 export function prefillNote(p: BatchPlan, matched: number) {
   const missing = itemsToOrder(p).length - matched;
   const parts = [
@@ -472,7 +536,7 @@ export function prefillNote(p: BatchPlan, matched: number) {
   if (r && r.min.pieces > p.order.pieces) {
     const add = { pods: Math.max(0, r.min.pods - p.order.pods), devices: Math.max(0, r.min.devices - p.order.devices) };
     parts.push(
-      `The minimum is ${plural(r.min.pieces, "piece")}, about ${aboutPesos(r.min.cost_cents)}: to order it, add ${podsDevices(add, " and ")}.`,
+      `The Minimum is ${plural(r.min.pieces, "piece")}, about ${aboutPesos(r.min.cost_cents)}: to order it, add ${podsDevices(add, " and ")}.`,
     );
   }
   parts.push("Change any number before you save.");

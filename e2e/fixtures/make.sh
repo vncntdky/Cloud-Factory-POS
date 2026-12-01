@@ -9,13 +9,17 @@
 # made-up "Buyer 01".."Buyer 40"), then each report's internal *_at function at a fixed moment (the public RPC is a
 # thin wrapper over it at now()):
 #   batch_plan.json                    batch_plan_at(30 Nov 18:45)            state A: Batch 4 not ordered yet
-#   opportunity_report.json            opportunity_at(30 Nov 18:45, Quarter, This)
+#   opportunity_report.json            opportunity_at(30 Nov 18:45, Quarter, This)   (the mock: any period but Month)
+#   opportunity_report.month.json      opportunity_at(30 Nov 18:45, Month, This)     (the mock: p_period "month")
 #   opportunity_report.empty-now.json  opportunity_at(27 Nov 18:45, Month, This)   the shelf empty since 26 Nov 11:16
 #   risk_report.json                   risk_at(30 Nov 18:45)                  state A
 #   period_report.json, shelf_report.json                  *_at(30 Nov 18:45, Month, This): October before it
 #   period_report.quarter.json, shelf_report.quarter.json  *_at(30 Nov 18:45, Quarter, This): no quarter before it
 #   batch_plan.on-the-way.json         batch_plan_at(30 Nov 18:47)            state B: Batch 4 recorded at 18:46 as
 #                                      golden_test.sql does (23 pods + 8 devices, ₱5,639, nothing paid, on the way)
+#   risk_report.on-the-way.json        risk_at(30 Nov 18:47)                  state B (the reserve left is for Batch 5)
+# Each is written to a work folder next to them and moved into place when all are done, so a mock that is running
+# (it reads the fixtures on every call) never reads a half-written file.
 # Two kinds of values are swapped after the database answers, nothing else:
 #   - batch_plan's product ids become the mock's (e2e/mock-restock.js), so Order this can pre-fill the mock's rows:
 #     Bubblegum → Mint (…10), Mango → Mango (…11), Grapes → Grape (…12), Black → Lychee (…13), Watermelon → Watermelon
@@ -27,8 +31,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=e2e/fixtures
 db="e2e_fixtures_$$"
+work=$(mktemp -d "$out/.make.XXXXXX")
 psql -q -d postgres -c "create database $db"
-trap 'psql -q -d postgres -c "drop database if exists $db" >/dev/null' EXIT
+trap 'rm -rf "$work"; psql -q -d postgres -c "drop database if exists $db" >/dev/null' EXIT
 psql -q -d postgres -c "do \$\$ begin create role anon nologin; create role authenticated nologin; create role service_role nologin; exception when duplicate_object then null; end \$\$"
 psql -q -d "$db" -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql
 for f in supabase/migrations/*.sql; do psql -q -d "$db" -v ON_ERROR_STOP=1 -f "$f" >/dev/null; done
@@ -39,7 +44,7 @@ set client_min_messages = warning;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'owner@x', '{"full_name": "Olive Owner"}');
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('22222222-2222-2222-2222-222222222222', 'cash@x', '{"full_name": "Cara Cashier"}'),
+  ('22222222-2222-2222-2222-222222222222', 'cash@x', '{"full_name": "Cashier B"}'),
   ('33333333-3333-3333-3333-333333333333', 'mgr@x', '{"full_name": "Max Manager"}');
 truncate public.sale_items, public.sale_payments, public.sales, public.reservations, public.stock_movements,
          public.batch_order_lines, public.batch_payments, public.stock_batches, public.expenses,
@@ -54,13 +59,14 @@ update public.profiles set role = 'cashier', active = true where id = '22222222-
 SQL
 
 # One fixture: the jsonb the function returns, pretty-printed (key order, numbers and nulls exactly the database's).
-fixture() { psql -d "$db" -v ON_ERROR_STOP=1 -Atc "select jsonb_pretty($2)" > "$out/$1.json"; }
+fixture() { psql -d "$db" -v ON_ERROR_STOP=1 -Atc "select jsonb_pretty($2)" > "$work/$1.json"; }
 
 # State A, 30 Nov 18:45: everything that reads the shop before Batch 4 is recorded (Finance counts the whole business
 # day, so these must come first).
 at="'2026-11-30 18:45:00+08'::timestamptz"
 fixture batch_plan "public.batch_plan_at($at)"
 fixture opportunity_report "public.opportunity_at($at, 'quarter', 0)"
+fixture opportunity_report.month "public.opportunity_at($at, 'month', 0)"
 fixture opportunity_report.empty-now "public.opportunity_at('2026-11-27 18:45:00+08'::timestamptz, 'month', 0)"
 fixture risk_report "public.risk_at($at)"
 fixture period_report "public.period_report_at($at, 'month', 0)"
@@ -85,9 +91,10 @@ SQL
 psql -q -d "$db" -v ON_ERROR_STOP=1 -c "update public.stock_batches set ordered_on = date '2026-11-30', created_at = timestamptz '2026-11-30 18:46:00+08' where id = '$b4'" \
   -c "update public.batch_order_lines set created_at = timestamptz '2026-11-30 18:46:00+08' where batch_id = '$b4'"
 fixture batch_plan.on-the-way "public.batch_plan_at('2026-11-30 18:47:00+08'::timestamptz)"
+fixture risk_report.on-the-way "public.risk_at('2026-11-30 18:47:00+08'::timestamptz)"
 
 # The mock's product ids for the plan's flavours, and Batch 4's fixed id.
-for f in batch_plan batch_plan.on-the-way; do
+for f in batch_plan batch_plan.on-the-way risk_report.on-the-way; do
   sed -i -e 's/04a2b3c7-0000-4000-8000-000000000013/00000000-0000-4000-8000-000000000010/' \
          -e 's/c77fdb3e-0000-4000-8000-000000000015/00000000-0000-4000-8000-000000000011/' \
          -e 's/038946f7-0000-4000-8000-000000000014/00000000-0000-4000-8000-000000000012/' \
@@ -99,9 +106,10 @@ for f in batch_plan batch_plan.on-the-way; do
          -e 's/da86a284-0000-4000-8000-000000000021/00000000-0000-4000-8000-000000000018/' \
          -e 's/a98e9345-0000-4000-8000-000000000011/00000000-0000-4000-8000-000000000019/' \
          -e 's/1c8ad5e7-0000-4000-8000-000000000016/00000000-0000-4000-8000-0000000000f0/' \
-         -e "s/$b4/ba7c0000-0000-4000-8000-000000000004/" "$out/$f.json"
+         -e "s/$b4/ba7c0000-0000-4000-8000-000000000004/" "$work/$f.json"
 done
 
-# No buyer's name or name key in any fixture.
-if grep -l -i -E 'Buyer [0-9]|customer_name' "$out"/*.json; then echo "a fixture has a buyer's name" >&2; exit 1; fi
+# No buyer's name or name key in any fixture, then each into place (a rename in the same folder).
+if grep -l -i -E 'Buyer [0-9]|customer_name' "$work"/*.json; then echo "a fixture has a buyer's name" >&2; exit 1; fi
+for f in "$work"/*.json; do mv -f "$f" "$out/$(basename "$f")"; done
 ls -l "$out"/*.json

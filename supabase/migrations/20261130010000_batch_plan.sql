@@ -763,7 +763,8 @@ begin
     v_money := public.fund_odds(v_basis, jsonb_build_object(
       'cost_cents', 0, 'due_first_cents', v_due_first, 'lead_lo', v_lo, 'lead', v_L, 'lead_hi', v_hi,
       'start', v_t_order, 'lines', v_lines, 'wait', false, 'mixture', true));
-    v_cap := greatest(0, (v_money ->> 'p20_cents')::numeric);
+    -- (null while P20 can't be worked out: greatest() would turn that into 0 and hide why there is no range)
+    v_cap := case when v_money ->> 'p20_cents' is not null then greatest(0, (v_money ->> 'p20_cents')::numeric) end;
 
     -- ── 4. The range: what one batch needs (the box), its Minimum and Maximum, and the suggestion ──
     v_in := jsonb_build_object(

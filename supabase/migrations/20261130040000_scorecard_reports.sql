@@ -149,7 +149,7 @@ begin
            from public.stock_movements m where m.created_at <= p_at),
   ch as (select lv.at, (lv.level > 0)::int - coalesce(lag((lv.level > 0)::int) over (partition by lv.product_id order by lv.at, lv.id), 0) as d from lv),
   st as (select x.at as s, coalesce(lead(x.at) over (order by x.at), p_at) as e_, sum(x.d) over (order by x.at) as n
-           from (select ch.at, sum(ch.d) as d from ch group by ch.at) x),
+           from (select ch.at, sum(ch.d) as d from ch group by ch.at having sum(ch.d) <> 0) x),
   -- (daily) every day of the period from the shop's first day, timed as ops times the shelf: from the first stock
   -- movement at the earliest and up to p_at at most
   dd as (select g::date as day,

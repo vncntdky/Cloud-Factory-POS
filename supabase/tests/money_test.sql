@@ -104,8 +104,9 @@ select pg_temp.check('money: collection_stats_at returns exactly the credit obje
   and (select string_agg(k, ',' order by k) from jsonb_object_keys(:'m_s'::jsonb -> 'pd') k) = 'late,usual,very_late'
   and (select string_agg(k, ',' order by k) from jsonb_object_keys(:'m_s'::jsonb -> 'status') k)
     = 'bad_debt,buckets,concentration,credit_share,days_of_sales');
-select pg_temp.check('money: what is owed names no buyer',
-  position('Zed' in :'m_s') = 0 and position('customer_name' in :'m_s') = 0 and position('buyer 0' in lower(:'m_s')) = 0);
+select pg_temp.check('money: what is owed names no buyer (as typed or as the buyer key, any case)',
+  exists (select 1 from public.sales where nullif(btrim(customer_name), '') is not null)
+  and not pg_temp.has_buyer(:'m_s') and position('customer_name' in :'m_s') = 0);
 begin;
 select pg_temp.p1_credit(1, 10000, '  zed   BUYER ') as m_x \gset
 select (public.collection_stats_at(now()) ->> 'owed_buyers')::int = 3
@@ -198,6 +199,54 @@ select pg_temp.check('money: a balance past Very late (13 days > 12) is left out
 delete from public.sales where balance_cents > 0;
 select pg_temp.check('money: nothing owed: ₱0 for sure',
   (select count(*) = 1 and bool_and(o.cents = 0 and o.p = 1) from public.collection_odds_at(now(), 5) o));
+
+-- A large credit book (review R1-2): 167 open balances of ₱320 to ₱1,280, ₱133,840 owed in all (about 14 times today's
+-- shop). In ₱10 steps one mix would be 167 × 13,384 cells; the step grows to ₱90 (⌈167 × 13,384 ÷ 250,000⌉ = 9) and the
+-- balances, oldest first, carry their remainder to the next one. The odds by the end of day 5 stay within a few steps of
+-- the exact ₱10 ones (worked out here with the ₱10 steps), and a pick-up with its wait is worked out in under 1.5 s.
+begin;
+select pg_temp.p1_credit(g % 6, 32000 + ((g * 37) % 97) * 1000, 'Buyer ' || lpad(g::text, 3, '0')) from generate_series(1, 167) g;
+select b.step_cents as m_unit, array_length(b.open_steps, 1) as m_n, (select sum(x) from unnest(b.open_steps) x) as m_tot,
+       (select sum(c.balance_cents) from public.credit_sales_at(now()) c where c.balance_cents > 0) as m_owed,
+       (select sum(ceil(c.balance_cents / 1000.0)) from public.credit_sales_at(now()) c where c.balance_cents > 0) as m_tot10,
+       (select bool_and(abs(s.st * b.step_cents - s.bal) <= b.step_cents)
+          from unnest(b.open_steps, array(select c.balance_cents from public.credit_sales_at(now()) c
+                                           where c.balance_cents > 0 order by c.sold_on, c.sale_id)) s(st, bal)) as m_each_ok
+  from public.collection_basis_at(now()) b \gset
+with b as (select * from public.collection_basis_at(now())),
+     ex as (select u.s * 1000.0 as v, u.c as w
+              from b, public.collection_mix(array(select ceil(c.balance_cents / 1000.0)::int from public.credit_sales_at(now()) c
+                                                   where c.balance_cents > 0 order by c.sold_on, c.sale_id),
+                                             public.collection_chances(b.open_ages, b.paid_days, b.very_late_after, 5)) m,
+                   unnest(m.steps, m.chances) u(s, c)),
+     bd as (select o.cents::numeric as v, o.p as w from public.collection_odds_at(now(), 5) o),
+     q as (select 'ex' as k, v, w, sum(w) over (order by v) as cw from ex union all select 'bd', v, w, sum(w) over (order by v) from bd)
+select (select abs(sum(v * w) filter (where k = 'ex') - sum(v * w) filter (where k = 'bd')) from q) as m_dmean,
+       (select abs(min(v) filter (where k = 'ex' and cw >= 0.2 - 1e-12) - min(v) filter (where k = 'bd' and cw >= 0.2 - 1e-12)) from q) as m_dp20,
+       (select abs(min(v) filter (where k = 'ex' and cw >= 0.5 - 1e-12) - min(v) filter (where k = 'bd' and cw >= 0.5 - 1e-12)) from q) as m_dp50
+  \gset
+select clock_timestamp() as m_t0 \gset
+select public.fund_on_pickup_at(now(), '{"cost_cents": 5000000, "lead_lo": 5, "lead": 7, "lead_hi": 10}') as m_big \gset
+select extract(epoch from clock_timestamp() - :'m_t0'::timestamptz) as m_secs \gset
+rollback;
+select pg_temp.check('money: a large credit book (167 balances, ₱133,840): the step grows to ₱90, one mix stays under about 250,000 cells, each balance within a step and the total within half a step',
+  :m_n = 167 and :m_owed = 13384000 and :m_tot10 = 13384 and :m_unit = 9000
+  and :m_n * :m_tot <= 250000 + :m_n and abs(:m_tot * :m_unit - :m_owed) <= :m_unit / 2 and :'m_each_ok'::boolean);
+select pg_temp.check('money: a large credit book: by the end of day 5 the mean, P20 and P50 are within 2 steps (₱180) of the exact ₱10 odds',
+  :m_dmean <= 2 * :m_unit and :m_dp20 <= 2 * :m_unit and :m_dp50 <= 2 * :m_unit);
+select pg_temp.check('money: a large credit book: the fund on pick-up with its wait is worked out in under 1.5 s',
+  :m_secs < 1.5 and (:'m_big'::jsonb ->> 'p20_cents') is not null and (:'m_big'::jsonb ->> 'wait_days')::numeric >= 0);
+
+-- Centavos are rounded half away from zero, as everywhere else (review R1-7): a fund of ₱1,000.005 on a day-0 pick-up has
+-- mean, P5, P20 and P50 ₱1,000.01 (round(float8) would give ₱1,000.00), and is short of ₱1,000.01 by ₱0.01 on average
+select public.fund_odds(jsonb_build_object('at', now(), 'today', public.manila_today(), 'frac', 0, 'fund0', 100000.5,
+                                           'run_day', 0, 'credit_share', 0, 'pool', '[]'::jsonb, 'very_late_after', 30,
+                                           'ages', '[]'::jsonb, 'steps', '[]'::jsonb),
+                        '{"cost_cents": 100001, "lead": 0, "wait": false}') as m_half \gset
+select pg_temp.check('money: the odds'' centavos round half away from zero (₱1,000.005 → ₱1,000.01; short ₱0.005 → ₱0.01)',
+  (:'m_half'::jsonb ->> 'mean_cents')::bigint = 100001 and (:'m_half'::jsonb ->> 'p5_cents')::bigint = 100001
+  and (:'m_half'::jsonb ->> 'p20_cents')::bigint = 100001 and (:'m_half'::jsonb ->> 'p50_cents')::bigint = 100001
+  and (:'m_half'::jsonb ->> 'e_short_cents')::bigint = 1 and (:'m_half'::jsonb ->> 'p_short')::numeric = 1);
 
 -- ───────── The fund now = cash − tax still owed − what arrived batches still owe ─────────
 update public.settings set tax_rate_bp = 300;
