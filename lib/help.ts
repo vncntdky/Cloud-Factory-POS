@@ -928,7 +928,7 @@ export const PICTURES: { id: string; title: string; sop: number; img: string; al
     managers: true,
     steps: [
       "Pick Week, Month or Quarter, then This or Last.",
-      "Profit lost to empty shelves (about). Under it, what ordering on time would have saved.",
+      "Profit lost to empty shelves (about). Under it, what ordering on time would have saved, and the empty days.",
       "Why the shelf was empty: each reason with its days, pesos, status and what to do.",
     ],
   },
@@ -1067,12 +1067,12 @@ export const WORDS: { word: string; meaning: string; managers?: boolean }[] = [
   },
   {
     word: "Minimum (order range)",
-    meaning: "The least to order for the next batch: less than this is expected to run out before a batch ordered a week later arrives. Even at the Minimum it does about 1 time in 2.",
+    meaning: "The least to order for the next batch. Order less and the shelf is expected to run out before a batch ordered a week later arrives. Even at the Minimum it runs out about 1 time in 2.",
     managers: true,
   },
   {
     word: "Maximum (order range)",
-    meaning: "One batch plus its safety stock, never more than 30 days of sales. More is stock for the batch after. It is not the money you have.",
+    meaning: "One batch plus a spare for a slow delivery or a busy week: it lasts until the next batch, ordered at the usual gap, about 19 times in 20. Never more than 30 days of sales. More is stock for the batch after. It is not the money you have.",
     managers: true,
   },
   {
@@ -1087,7 +1087,7 @@ export const WORDS: { word: string; meaning: string; managers?: boolean }[] = [
   },
   {
     word: "Order-by day",
-    meaning: "The latest time to order so the next batch arrives before the shelf is empty: when the pods run out at the usual pace, minus the usual delivery days. On Next batch, Risk and the Scorecard alike, a deadline before 6 in the morning shows as the evening before. On track more than 3 days away, Watch within 3 days, Act now once passed with nothing on the way.",
+    meaning: "The latest time to order so the next batch arrives before the shelf is empty: when the pods run out at the usual pace, minus the usual delivery days. On Next batch, Risk and the Scorecard alike, a deadline before 6 in the morning shows as the evening before. On track more than 3 days away, Watch within 3 days, Act now once it has passed (with a batch on the way, the order-by is the next batch's).",
     managers: true,
   },
   {

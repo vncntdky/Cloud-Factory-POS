@@ -77,6 +77,11 @@ export function aboutPesos(cents: number) {
   return pesos(cents, 0);
 }
 
+/** Up to the whole peso: an amount to keep that is never below the figure it stands for (₱6,809.50 → 6,810 pesos). */
+export function wholePesosUp(cents: number) {
+  return Math.ceil(cents / 100) * 100;
+}
+
 /** "38 pcs" (one: "1 pc"). */
 export function pcs(n: number) {
   return `${n} ${n === 1 ? "pc" : "pcs"}`;
@@ -384,8 +389,9 @@ export function reserveFor(p: BatchPlan): ReserveFor | null {
  * ₱6,810"; at the Minimum: "Batch 5: ₱4,795, its Minimum and Suggested".
  */
 export function reserveForText(f: ReserveFor): string {
-  const S = aboutPesos(f.suggested_cents);
-  const M = aboutPesos(f.min_cents);
+  // Up to the whole peso: keeping the figure shown is never below the Minimum (or the Suggested).
+  const S = aboutPesos(wholePesosUp(f.suggested_cents));
+  const M = aboutPesos(wholePesosUp(f.min_cents));
   if (f.suggested_cents > f.min_cents) return `Batch ${f.batch_no}: Suggested ${S}, at least ${M}`;
   if (f.suggested_cents === f.min_cents) return `Batch ${f.batch_no}: ${M}, its Minimum and Suggested`;
   return `Batch ${f.batch_no}: at least its Minimum, ${M}`;
@@ -393,12 +399,14 @@ export function reserveForText(f: ReserveFor): string {
 
 /**
  * What Finance → Inventory reserve starts at, and its first quick amount: the Suggested, or the Minimum when the fund
- * pays less than that ("Batch 4 Minimum", ₱6,810; "Batch 5 Suggested", ₱6,308).
+ * pays less than that, up to the whole peso, as the line above it says ("Batch 4 Minimum", ₱6,810 for ₱6,809.50;
+ * "Batch 5 Suggested", ₱6,308 for ₱6,307.75). Up, so the amount kept is never below the figure: Risk would call that
+ * below the Minimum.
  */
 export function reserveTarget(f: ReserveFor): { label: string; cents: number } {
   return f.suggested_cents >= f.min_cents
-    ? { label: `Batch ${f.batch_no} Suggested`, cents: f.suggested_cents }
-    : { label: `Batch ${f.batch_no} Minimum`, cents: f.min_cents };
+    ? { label: `Batch ${f.batch_no} Suggested`, cents: wholePesosUp(f.suggested_cents) }
+    : { label: `Batch ${f.batch_no} Minimum`, cents: wholePesosUp(f.min_cents) };
 }
 
 /** Restock → Next batch (the card is first on Reorder). */

@@ -9,6 +9,8 @@
 # made-up "Buyer 01".."Buyer 40"), then each report's internal *_at function at a fixed moment (the public RPC is a
 # thin wrapper over it at now()):
 #   batch_plan.json                    batch_plan_at(30 Nov 18:45)            state A: Batch 4 not ordered yet
+#   batch_plan.no-money.json           batch_plan_at(30 Nov 18:45) with a stand-in fund_odds that gives no money figures
+#                                      (rolled back): no range, no money cap, the reason (the mock: PLAN=nomoney)
 #   opportunity_report.json            opportunity_at(30 Nov 18:45, Quarter, This)   (the mock: any period but Month)
 #   opportunity_report.month.json      opportunity_at(30 Nov 18:45, Month, This)     (the mock: p_period "month")
 #   opportunity_report.empty-now.json  opportunity_at(27 Nov 18:45, Month, This)   the shelf empty since 26 Nov 11:16
@@ -73,6 +75,16 @@ fixture period_report "public.period_report_at($at, 'month', 0)"
 fixture shelf_report "public.shelf_report_at($at, 'month', 0)"
 fixture period_report.quarter "public.period_report_at($at, 'quarter', 0)"
 fixture shelf_report.quarter "public.shelf_report_at($at, 'quarter', 0)"
+# The money on pick-up can't be worked out (plan_test.sql's stand-in fund_odds with no money figures, rolled back):
+# no range, no money cap, nothing to order, and the plan's reason.
+psql -q -d "$db" -v ON_ERROR_STOP=1 -At > "$work/batch_plan.no-money.json" <<SQL
+begin;
+create or replace function public.fund_odds(p_basis jsonb, p jsonb) returns jsonb language sql stable set search_path = '' as \$\$
+  select '{"mean_cents": null, "p5_cents": null, "p20_cents": null, "p50_cents": null, "p_short": null, "e_short_cents": null,
+           "pickup_from": null, "pickup_to": null, "mix_v": [], "mix_w": []}'::jsonb \$\$;
+select jsonb_pretty(public.batch_plan_at($at));
+rollback;
+SQL
 
 # State B: Batch 4 ordered as advised, entered 30 Nov 18:46 (golden_test.sql), read at 18:47.
 b4=$(psql -q -d "$db" -v ON_ERROR_STOP=1 -At <<'SQL'
@@ -94,7 +106,7 @@ fixture batch_plan.on-the-way "public.batch_plan_at('2026-11-30 18:47:00+08'::ti
 fixture risk_report.on-the-way "public.risk_at('2026-11-30 18:47:00+08'::timestamptz)"
 
 # The mock's product ids for the plan's flavours, and Batch 4's fixed id.
-for f in batch_plan batch_plan.on-the-way risk_report.on-the-way; do
+for f in batch_plan batch_plan.no-money batch_plan.on-the-way risk_report.on-the-way; do
   sed -i -e 's/04a2b3c7-0000-4000-8000-000000000013/00000000-0000-4000-8000-000000000010/' \
          -e 's/c77fdb3e-0000-4000-8000-000000000015/00000000-0000-4000-8000-000000000011/' \
          -e 's/038946f7-0000-4000-8000-000000000014/00000000-0000-4000-8000-000000000012/' \

@@ -209,6 +209,7 @@ http
         // follows the period asked for: Month (p_period "month", the database's default) gets the Month fixture, any
         // other period the Quarter's. The other reports answer the same whatever period is asked for. OPP=empty: the shelf
         // is empty now (opportunity_report, every period). PLAN=otw: a batch is on the way (batch_plan and risk_report).
+        // PLAN=nomoney: the money on pick-up can't be worked out (batch_plan: no range, no money cap, its reason).
         // SC=quarter: the scorecard's period_report and shelf_report for the Quarter (no quarter before it), instead of
         // the Month (October before it).
         const REPORTS = { opportunity_report: "manager", shelf_report: "manager", period_report: "manager",
@@ -220,6 +221,7 @@ http
           const variant = fn === "opportunity_report"
             ? (process.env.OPP === "empty" ? ".empty-now" : (body.p_period ?? "month") === "month" ? ".month" : "")
             : process.env.PLAN === "otw" && (fn === "batch_plan" || fn === "risk_report") ? ".on-the-way"
+            : process.env.PLAN === "nomoney" && fn === "batch_plan" ? ".no-money"
             : process.env.SC === "quarter" && (fn === "period_report" || fn === "shelf_report") ? ".quarter" : "";
           try {
             return send(res, 200, JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", fn + variant + ".json"), "utf8")));
@@ -228,7 +230,7 @@ http
           }
         }
         if (fn === "collectibles")
-          return send(res, 200, process.env.SHOTS ? [{ id: "66666666-0000-4000-8000-000000000001", sale_number: 4, business_date: new Date(Date.now() - 2 * day).toISOString().slice(0, 10), created_at: ago(2), customer_name: "Ana Reyes", total_cents: 68000, balance_cents: 68000, items: [{ name: "XBLACK MAX Pods · Mint", quantity: 2 }] }] : []);
+          return send(res, 200, process.env.SHOTS ? [{ id: "66666666-0000-4000-8000-000000000001", sale_number: 4, business_date: new Date(Date.now() - 2 * day).toISOString().slice(0, 10), created_at: ago(2), customer_name: "Buyer A", total_cents: 68000, balance_cents: 68000, items: [{ name: "XBLACK MAX Pods · Mint", quantity: 2 }] }] : []);
         if (fn === "sales_pace")
           return send(res, 200, products.map((x, i) => ({ product_id: x.id, sold: stats[i][0], days: 11, last_sold_at: stats[i][0] ? ago(1) : null })));
         if (fn === "batch_sales") return send(res, 200, batchRows);

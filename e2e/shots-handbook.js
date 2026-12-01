@@ -15,6 +15,7 @@ const B1 = "bbbbbbbb-0000-4000-8000-000000000001";
 // lenient: a callout that isn't found or isn't fully on the phone's screen (under the top bar, above the tab bar) is
 // left out (and logged) but keeps its number, so the numbers still match the steps in lib/help.ts PICTURES.
 // open: a long section that runs on under the tab bar; its box has no bottom edge and stops at the tab bar.
+// also: a second element the same box takes in (two tiles a step names together).
 async function annotate(page, callouts, { lenient = false } = {}) {
   const boxes = [];
   const band = await page.evaluate(() => ({
@@ -25,6 +26,11 @@ async function annotate(page, callouts, { lenient = false } = {}) {
     const n = boxes.length + 1;
     let b = lenient ? await c.loc.first().boundingBox({ timeout: 3000 }).catch(() => null) : await c.loc.boundingBox();
     if (!b && !lenient) throw new Error("no box for callout " + n);
+    const b2 = b && c.also ? await c.also.first().boundingBox({ timeout: 3000 }).catch(() => null) : null;
+    if (b2) {
+      const x = Math.min(b.x, b2.x), y = Math.min(b.y, b2.y);
+      b = { x, y, width: Math.max(b.x + b.width, b2.x + b2.width) - x, height: Math.max(b.y + b.height, b2.y + b2.height) - y };
+    }
     const inBand = b && b.y >= band.top - 1 && (c.open ? b.y < band.bottom - 40 : b.y + b.height <= band.bottom + 1);
     const keep = b && (!lenient || inBand);
     if (!keep) console.log(`  callout ${n} left out: ${b ? `off screen (${Math.round(b.y)}-${Math.round(b.y + b.height)}, screen ${Math.round(band.top)}-${Math.round(band.bottom)})` : "not found"}`);
@@ -135,13 +141,13 @@ async function reports(page, shot) {
     ],
   });
 
-  // 11. Sales → Finance → Opportunity cost: 1 the period chips, 2 Profit lost to empty shelves, 3 Why the shelf was
-  // empty (it runs on below).
+  // 11. Sales → Finance → Opportunity cost: 1 the period chips, 2 Profit lost to empty shelves and what ordering on time
+  // would have saved, 3 Why the shelf was empty (it runs on below).
   await report("11-opportunity", "/sales/opportunity", () => page.getByText("Profit lost to empty shelves").first(), {
     scroll: () => scrollTo(page, periodChips(), 66),
     list: () => [
       { loc: periodChips(), side: "corner" },
-      { loc: page.locator(".opp-kpi--lost"), side: "corner" },
+      { loc: page.locator(".opp-kpi--lost"), also: page.locator(".opp-kpi--saved"), side: "corner" },
       { loc: page.locator("section[aria-labelledby='opp-why']"), side: "corner", open: true },
     ],
   });
@@ -282,7 +288,8 @@ async function reports(page, shot) {
   const collect = page.getByRole("button", { name: "Collect" }).first();
   await collect.waitFor();
   await annotate(page, [
-    { loc: page.locator("li, .card", { hasText: "Ana Reyes" }).first(), side: "top", dx: 130 },
+    // 1 the buyer (a made-up name) with what they owe, and their sale under it.
+    { loc: page.locator("li, .card", { hasText: "Buyer A" }).first(), also: page.getByText("Buyer A", { exact: true }).first(), side: "top", dx: 130 },
     { loc: collect, side: "left", dy: 40 },
   ]);
   await shot("08-collect");

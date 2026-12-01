@@ -63,7 +63,7 @@ under Help & SOPs).
   order rhythm, a spare, capped by the fund on pick-up 4 times in 5 (`fund_on_pickup_at`), split by flavour, with the
   order-by day. It replaced the pace-based "Suggested order" (kept folded as "Pace-based plan", not used yet); the switch
   rule (7 sold out, 5 deliveries, 4 order gaps, paces within 25%) is checked in SQL, the pace-based order is built when
-  it is near (about Jan 2027). A product is a device when its category name contains "device" (`product_kind`).
+  it is near (about end of Jan 2027). A product is a device when its category name contains "device" (`product_kind`).
   **Range** (`batch_range_at`): Minimum = bridge to a batch ordered max(7 d, delivery) later; Maximum = `need` (≤ 30 d);
   Suggested = `order` = what the fund pays 4 times in 5, ≤ Maximum; below the Minimum = `short`, owner money as odds.
 - **Opportunity cost and Risk** (Sales → Finance → Scorecard, Opportunity cost, Risk; owner and manager,
@@ -75,7 +75,7 @@ under Help & SOPs).
     them with `review_risk(p_id, p_likelihood_pct, p_note)` (owner only, history in `risk_reviews`). Money odds are exact
     (`collection_odds_at`: Poisson-binomial over open balances, no Monte Carlo). Credit "v3" (`collection_stats_at`):
     Late / Very late learned from credit sales paid in full (p80, max(p95, p80 + 7); 7 / 30 under 10 paid).
-    **Suggested payout ≤ Safe to distribute**; Hold = cost − (P20 − fund now) + a month of running costs.
+    **Suggested payout ≤ Safe to distribute**; Hold = max(0, cost − (P20 − fund now)) + a month of running costs.
   - `period_report`, `shelf_report` feed the Scorecard (Week / Month / Quarter × This / Last, `?period=&back=`).
   - Every report is a thin `security definer` wrapper (`is_manager()`) over an internal `*_at(p_at, …)` (revoked from
     `authenticated`). **No report returns a buyer's name** (they group by name inside the database; none calls

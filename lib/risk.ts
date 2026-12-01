@@ -624,8 +624,9 @@ export function reserveHint(r: RiskReport): string {
   const f = p.reserve_for;
   if (!f) return "kept for the next restock";
   const b = `Batch ${f.batch_no}`;
-  const S = peso0(f.suggested_cents);
-  const M = peso0(f.min_cents);
+  // Up to the whole peso, as Finance → Inventory reserve shows them: keeping the figure shown is never below it.
+  const S = peso0(Math.ceil(f.suggested_cents / 100) * 100);
+  const M = peso0(Math.ceil(f.min_cents / 100) * 100);
   const short = f.suggested_cents < f.min_cents;
   // The chip rates the amount kept, not the cash: say how much of it the fund holds now when that is less.
   const nb = r.next_batch;

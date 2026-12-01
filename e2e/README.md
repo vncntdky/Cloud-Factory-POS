@@ -12,7 +12,7 @@ NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=sb
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 npx next start -p 3100 -H 127.0.0.1 &
 
 # 2. For each suite: start a FRESH mock (suites change its state), then run the suite
-node e2e/mock-restock.js &   # ROLE=owner|manager|cashier, NOBATCH=1, SHOTS=1, OPP=empty, PLAN=otw, SC=quarter as the suite needs
+node e2e/mock-restock.js &   # ROLE=owner|manager|cashier, NOBATCH=1, SHOTS=1, OPP=empty, PLAN=otw|nomoney, SC=quarter as the suite needs
 node e2e/test-finance.js     # ROLE=owner|manager
 kill %2
 ```
@@ -36,6 +36,7 @@ PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash e2e/fixtures/make.sh
 | Fixture | Moment | What it shows |
 |---|---|---|
 | `batch_plan.json`, `risk_report.json` | 30 Nov 18:45 | state A: Batch 4 not ordered, its order-by day passed; the range is short. The ₱8,000 reserve is for Batch 4 (Minimum ₱6,809.50): On track |
+| `batch_plan.no-money.json` (`PLAN=nomoney`) | 30 Nov 18:45 | state A when the money on pick-up can't be worked out (a stand-in `fund_odds` with no money figures, rolled back): no range, no money cap, nothing to order, the plan's reason |
 | `opportunity_report.month.json` (`p_period` `month`) | 30 Nov 18:45, Month | November: two empty stretches, other costs; shelf filled 41% (72% in October), credit share 83% |
 | `opportunity_report.json` (Week, Quarter) | 30 Nov 18:45, Quarter | the same stretches and costs; shelf filled 46%, no quarter before it, credit share 80% |
 | `period_report.json`, `shelf_report.json` | 30 Nov 18:45, Month | November, with October before it: the profit bridge and the changes a day |
@@ -51,7 +52,7 @@ JSON shape changes, run `make.sh` again and update the figures the suites expect
 | Suite | Mock | Env |
 |---|---|---|
 | test-new.js (reservations, stock fixes, distributions) | mock-restock.js | |
-| test-restock.js (Restock → Next batch: the per-batch plan, Order this pre-filled from it, the pace-based plan folded away as not used yet; ordering then Arrived, batches) | mock-restock.js; PLAN=otw for a batch on the way (plans the batch after it) | ROLE=owner / manager / cashier |
+| test-restock.js (Restock → Next batch: the per-batch plan, Order this pre-filled from it, the pace-based plan folded away as not used yet; ordering then Arrived, batches) | mock-restock.js; PLAN=otw for a batch on the way (plans the batch after it); PLAN=nomoney for a plan with no money figures (no range, the reason) | ROLE=owner / manager / cashier |
 | test-expenses.js, test-batchpnl.js, test-receive-cat.js | mock-restock.js | ROLE for batchpnl; FIN=batches (mock and suite) makes Profit & loss follow the batch rows, to check the batches tie out to it; SOLDOUT=1 (mock and suite) sells out the stock from before batches, to check a sold-out batch |
 | test-batchfix.js (batch-tagged stock, fix, add to batch) | mock-restock.js | NOBATCH=1 for the no-batch case |
 | test-makebatch.js | mock-restock.js with NOBATCH=1 | |
@@ -88,7 +89,7 @@ by their names without the number (09-next-batch → next-batch, 10-scorecard �
 opportunity, 12-risk → risk). Each is referenced by an entry in `PICTURES` in `lib/help.ts`. `next start` serves only
 the `public/` files that were there at build time: rebuild before checking new pictures in the app.
 
-Playwright and Chromium come preinstalled in the Claude Code cloud container (`/opt/pw-browsers/chromium`).
+Playwright and Chromium come preinstalled in the cloud test container (`/opt/pw-browsers/chromium`).
 Elsewhere, install Playwright (`npm i -D playwright && npx playwright install chromium`), and on
 another machine, change `executablePath` or remove it.
 

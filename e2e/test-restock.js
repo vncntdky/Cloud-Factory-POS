@@ -12,6 +12,8 @@
 // at 18:46 (23 pods + 8 devices, ₱5,639, nothing paid, on the way, due Mon 7 Dec 18:46), planning Batch 5: ₱4,865
 // (27 pcs) to ₱12,379 (69 pcs), suggested ₱6,308 (27 pods, 8 devices), "between"; its Melon 2 has no mock row, so Order
 // this fills 33 of the 35 pieces and says so.
+// PLAN=nomoney (mock and test): batch_plan.no-money.json, state A when the money on pick-up can't be worked out: no
+// range, no money cap, nothing to order, and the plan's reason on the card.
 // ROLE=cashier (mock and test; or ONLY=cashier): no Restock tab, the page says it's for owners and managers.
 const fs = require("fs");
 const path = require("path");
@@ -23,6 +25,7 @@ const DIR = __dirname;
 const ROLE = process.env.ROLE || "owner"; // the mock's role (the test signs in as its one user)
 const STAFF = process.env.ONLY === "cashier" || ROLE === "cashier"; // the staff check
 const OTW = process.env.PLAN === "otw"; // the mock answers batch_plan with the on-the-way fixture
+const NOMONEY = process.env.PLAN === "nomoney"; // the mock answers batch_plan with no money figures (no range)
 
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -217,6 +220,42 @@ async function context(browser, viewport) {
         && (await pieces(page, "XBLACK MAX Pods · Blueberry")) === "3" && (await pieces(page, "XBLACK MAX Pods · Peach")) === "8"
         && (await pieces(page, "XBLACK MAX Pods · Strawberry")) === ""
         && /^33 pcs/.test(await page.locator(".actionbar__total").innerText()), await page.locator(".actionbar__total").innerText());
+    check("no page errors", errors.length === 0, errors.join("; "));
+    await browser.close();
+    console.log(results.join("\n"));
+    return;
+  }
+
+  if (NOMONEY) {
+    // The money on pick-up can't be worked out (batch_plan.no-money.json: the database's answer with no money figures):
+    // no range, so no Minimum, Suggested or Maximum; the plan's reason instead, and nothing to order.
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "batch_plan.no-money.json"), "utf8"));
+    check("no money: fixture: no range, no money cap, nothing to order, the reason",
+      fx.range === null && fx.money.cap_cents === null && fx.money.p20_cents === null && fx.order.pieces === 0
+        && fx.items.every((i) => i.qty === 0) && fx.rule.reason === "The money on pick-up can't be worked out yet." && fx.current_batch !== null);
+    const ctx = await context(browser, { width: 390, height: 844 });
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${BASE}/restock`);
+    const card = page.locator("#next-batch");
+    await card.waitFor();
+    const text = squeeze(await card.innerText());
+    check("no money: the card says Batch 4 isn't ordered, its order-by day passed, and why there is no order: the money can't be worked out yet",
+      squeeze(await card.locator(".plan-lead").innerText()) === "No order for Batch 4 yet. Its order-by day was Fri 27 Nov."
+        && text.includes("The money on pick-up can't be worked out yet."), text.slice(0, 200));
+    check("no money: no Minimum, Suggested or Maximum, no status box, no list, no Order this",
+      (await card.locator(".plan-range, .plan-status, .plan-hints, .plan-list").count()) === 0
+        && !/Minimum|Suggested|Maximum/.test(text) && (await card.getByRole("link", { name: "Order this" }).count()) === 0, text.slice(0, 200));
+    const tiles = await texts(card.locator(".plan-kpis .kpi"));
+    check("no money: the four tiles: order-by Fri 27 Nov (Act now, passed 3 days ago), 0 pieces, ₱0, money on pick-up – not worked out yet",
+      tiles.length === 4 && /^ORDER BY Fri 27 Nov Act now passed 3 days ago$/i.test(tiles[0]) && /^PIECES 0 nothing to order yet$/i.test(tiles[1])
+        && /^COST WITH FEES ₱0(\.00)? goods ₱0 \+ fees ₱0$/i.test(tiles[2]) && /^MONEY ON PICK.UP – not worked out yet$/i.test(tiles[3]), tiles.join(" | "));
+    await card.locator(".plan-how > summary").click();
+    const how = squeeze(await card.locator(".plan-how").innerText());
+    check("no money: how it's worked out has pace, delivery and the batch's need, and no money line",
+      how.includes("Pace: pods 3.0 a day") && how.includes("One batch needs 85 pieces") && !/fund|pick-up day|short on pick-up/i.test(how), how.slice(0, 200));
+    check("no money: no sideways scroll at 390 px", !(await sideways(page)));
+    await page.screenshot({ path: `${DIR}/shots/r-phone-plan-nomoney.png`, fullPage: true });
     check("no page errors", errors.length === 0, errors.join("; "));
     await browser.close();
     console.log(results.join("\n"));

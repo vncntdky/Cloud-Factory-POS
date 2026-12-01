@@ -1,0 +1,190 @@
+{
+    "need": {
+        "pods": 62,
+        "pieces": 85,
+        "devices": 23,
+        "cost_cents": 1519525
+    },
+    "next": {
+        "order_by": null,
+        "both_paid_p": null,
+        "both_paid_by": null
+    },
+    "pace": {
+        "pods": 3.045,
+        "guess": false,
+        "devices": 1.088,
+        "pods_history": 2.220,
+        "waiting_buyers": 5.13,
+        "new_buyers_a_day": 0.661
+    },
+    "rule": {
+        "kind": "per_batch",
+        "reason": "The money on pick-up can't be worked out yet.",
+        "switch": {
+            "met": false,
+            "about": "2027-02-01",
+            "need_gaps": 4,
+            "order_gaps": 0,
+            "spread_pct": 146.1,
+            "need_sold_out": 7,
+            "need_deliveries": 5,
+            "need_spread_pct": 25,
+            "sold_out_batches": 2,
+            "measured_deliveries": 1
+        }
+    },
+    "items": [
+        {
+            "qty": 0,
+            "kind": "pod",
+            "line": "BLXCK Signature 88000",
+            "on_hand": 1,
+            "product": "Banana",
+            "product_id": "00000000-0000-4000-8000-000000000019",
+            "unit_cost_cents": 16500
+        },
+        {
+            "qty": 0,
+            "kind": "pod",
+            "line": "BLXCK Signature 88000",
+            "on_hand": 1,
+            "product": "Black",
+            "product_id": "00000000-0000-4000-8000-000000000013",
+            "unit_cost_cents": 16500
+        },
+        {
+            "qty": 0,
+            "kind": "pod",
+            "line": "BLXCK Signature 88000",
+            "on_hand": 0,
+            "product": "Bubblegum",
+            "product_id": "00000000-0000-4000-8000-000000000010",
+            "unit_cost_cents": 16500
+        },
+        {
+            "qty": 0,
+            "kind": "pod",
+            "line": "BLXCK Signature 88000",
+            "on_hand": 1,
+            "product": "Grapes",
+            "product_id": "00000000-0000-4000-8000-000000000012",
+            "unit_cost_cents": 16500
+        },
+        {
+            "qty": 0,
+            "kind": "pod",
+            "line": "BLXCK Signature 88000",
+            "on_hand": 1,
+            "product": "Mango",
+            "product_id": "00000000-0000-4000-8000-000000000011",
+            "unit_cost_cents": 16500
+        },
+        {
+            "qty": 0,
+            "kind": "pod",
+            "line": "BLXCK Signature 88000",
+            "on_hand": 2,
+            "product": "Melon",
+            "product_id": "00000000-0000-4000-8000-0000000000f0",
+            "unit_cost_cents": 16500
+        },
+        {
+            "qty": 0,
+            "kind": "pod",
+            "line": "BLXCK Signature 88000",
+            "on_hand": 2,
+            "product": "Mix Berries",
+            "product_id": "00000000-0000-4000-8000-000000000017",
+            "unit_cost_cents": 16500
+        },
+        {
+            "qty": 0,
+            "kind": "pod",
+            "line": "BLXCK Signature 88000",
+            "on_hand": 3,
+            "product": "Strawberry",
+            "product_id": "00000000-0000-4000-8000-000000000016",
+            "unit_cost_cents": 16500
+        },
+        {
+            "qty": 0,
+            "kind": "pod",
+            "line": "BLXCK Signature 88000",
+            "on_hand": 1,
+            "product": "Watermelon",
+            "product_id": "00000000-0000-4000-8000-000000000014",
+            "unit_cost_cents": 16500
+        },
+        {
+            "qty": 0,
+            "kind": "pod",
+            "line": "BLXCK Signature 88000",
+            "on_hand": 1,
+            "product": "Yakult",
+            "product_id": "00000000-0000-4000-8000-000000000015",
+            "unit_cost_cents": 16500
+        },
+        {
+            "qty": 0,
+            "kind": "device",
+            "line": "Device",
+            "on_hand": 0,
+            "product": "Transparent Device · V5",
+            "product_id": "00000000-0000-4000-8000-000000000018",
+            "unit_cost_cents": 20000
+        }
+    ],
+    "money": {
+        "p_short": 0,
+        "p5_cents": null,
+        "cap_cents": null,
+        "p20_cents": null,
+        "pickup_to": null,
+        "mean_cents": null,
+        "pickup_from": null,
+        "due_first_cents": 0
+    },
+    "order": {
+        "pods": 0,
+        "capped": false,
+        "pieces": 0,
+        "devices": 0,
+        "cost_cents": 0,
+        "fees_cents": 0,
+        "goods_cents": 0,
+        "fee_fixed_cents": 17400,
+        "fee_per_piece_cents": 225
+    },
+    "range": null,
+    "today": "2026-11-30",
+    "run_at": "2026-11-30T10:45:00+00:00",
+    "target": {
+        "batch_no": 4,
+        "order_by": "2026-11-27T17:11:51.250444+00:00",
+        "arrives_about": "2026-12-07T10:45:00+00:00",
+        "order_by_status": "red"
+    },
+    "on_hand": {
+        "pods": 13,
+        "devices": 0
+    },
+    "delivery": {
+        "guess": false,
+        "hi_days": 10.00,
+        "lead_sd": 1.75,
+        "lo_days": 5.00,
+        "measured": 1,
+        "lead_days": 7.00,
+        "rhythm_days": 12.50
+    },
+    "empty_at": "2026-12-04T17:11:51.250444+00:00",
+    "on_the_way": [
+    ],
+    "current_batch": {
+        "batch_id": "ba7c0000-0000-4000-8000-000000000003",
+        "batch_no": 3,
+        "arrived_at": "2026-11-28T10:45:34.928+00:00",
+        "days_on_shelf": 2.00
+    }
+}

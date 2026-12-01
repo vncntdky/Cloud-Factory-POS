@@ -56,18 +56,19 @@ const txt = (s) => s.replace(/\s+/g, " ");
     planText === (OTW ? "Batch 5: Suggested ₱6,308, at least ₱4,865 (Restock → Next batch)." : "Batch 4: at least its Minimum, ₱6,810 (Restock → Next batch)."),
     planText);
   check("…its link opens Restock's Next batch card", (await planLine.getByRole("link", { name: "Restock → Next batch" }).getAttribute("href")) === "/restock#next-batch");
-  // The form starts at the plan's amount (the Minimum when the fund pays less, else the Suggested), its first quick
-  // amount, not at the last batch's cost; Same as Batch 2, All spare cash and Nothing follow.
+  // The form starts at the plan's amount (the Minimum when the fund pays less, else the Suggested), up to the whole peso
+  // as the line above says (never below the figure), its first quick amount, not at the last batch's cost; Same as
+  // Batch 2, All spare cash and Nothing follow.
   const chips = (await page.locator('#next-restock [aria-label="Quick amounts"] .filter-chip').allInnerTexts()).map(txt);
   const startsAt = await page.locator("#sa-amount").inputValue();
-  check(OTW ? "inventory reserve: the amount starts at Batch 5's Suggested (6307.75), the first quick amount, picked"
-            : "inventory reserve: the amount starts at Batch 4's Minimum (6809.50), the first quick amount, picked; not the last batch's ₱4,950",
-    startsAt === (OTW ? "6307.75" : "6809.50")
+  check(OTW ? "inventory reserve: the amount starts at Batch 5's Suggested up to the whole peso (₱6,307.75 → 6308), the first quick amount, picked"
+            : "inventory reserve: the amount starts at Batch 4's Minimum up to the whole peso (₱6,809.50 → 6810), the first quick amount, picked; not the last batch's ₱4,950",
+    startsAt === (OTW ? "6308" : "6810")
       && chips[0] === (OTW ? "Batch 5 Suggested · ₱6,308" : "Batch 4 Minimum · ₱6,810") && /^Same as Batch 2 · ₱4,950$/.test(chips[1] ?? "")
       && (await page.locator('#next-restock [aria-label="Quick amounts"] .filter-chip').first().getAttribute("aria-pressed")) === "true",
     `${startsAt} | ${chips.join(" | ")}`);
   check("…the line under it says how much more than the spare cash it is (₱1,898 spare)",
-    txt(await page.locator("#sa-amount-h").innerText()) === `That's ${OTW ? "₱4,409.75" : "₱4,911.50"} more than the spare cash now. Nothing can be distributed until sales cover it.`,
+    txt(await page.locator("#sa-amount-h").innerText()) === `That's ${OTW ? "₱4,410" : "₱4,912"} more than the spare cash now. Nothing can be distributed until sales cover it.`,
     await page.locator("#sa-amount-h").innerText());
   // Tap areas: "Before a payout, read Risk → Payout" on a line of its own is 44 px tall; "Restock → Next batch" in the
   // reserve's sentence is taller than its line, and its tap area stops short of the quick amounts under it.
