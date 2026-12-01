@@ -19,7 +19,7 @@ function isCurrent(pathname: string, href: string) {
 export type ShellUser = {
   name: string;
   role: string;
-  /** Owner: settings and staff. */
+  /** Owner: settings and staff, and the Activity log (side nav only; on a phone it is under Settings & staff). */
   owner: boolean;
   /** Owner or manager: Restock. */
   manager: boolean;
@@ -41,6 +41,8 @@ type NavItem = {
   count?: number | null;
   /** Screen-reader text after the count: ", 3 low on stock". */
   countText?: string;
+  /** Side nav only, not the phone tab bar. */
+  sideOnly?: boolean;
 };
 
 function navItems(counts: ShellCounts, user: ShellUser): NavItem[] {
@@ -51,6 +53,7 @@ function navItems(counts: ShellCounts, user: ShellUser): NavItem[] {
     ...(user.manager ? [{ href: "/restock", label: "Restock", icon: "truck" as const }] : []),
     { href: "/collectibles", label: "Collectibles", short: "Owed", icon: "wallet", count: counts.owed, countText: "owe money" },
     { href: "/settings", label: user.owner ? "Settings & staff" : "Settings", short: "Settings", icon: "settings" },
+    ...(user.owner ? [{ href: "/activity", label: "Activity log", icon: "clock" as const, sideOnly: true }] : []),
   ];
 }
 
@@ -140,7 +143,7 @@ export function PhoneNav({ user, counts }: { user: ShellUser; counts: ShellCount
   const pathname = usePathname() ?? "/";
   return (
     <nav className="tabbar" aria-label="Main">
-      {navItems(counts, user).map((item) => {
+      {navItems(counts, user).filter((item) => !item.sideOnly).map((item) => {
         const count = item.count ?? 0;
         return (
           <Link

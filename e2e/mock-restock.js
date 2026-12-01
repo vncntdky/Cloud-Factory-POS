@@ -154,6 +154,14 @@ if (process.env.ORDER === "1") {
   );
   payments.push({ id: crypto.randomUUID(), batch_id: B_ORDER, amount_cents: 100000, paid_on: batches.at(-1).ordered_on, source: "owner", note: null, created_at: ago(3) });
 }
+// Sales page: money collected today on earlier Not paid yet sales (sale_payments, with its sale; made-up buyers), newest
+// first, and sales_summary's totals of them by method (nothing sold today): ₱800 cash, ₱200 GCash.
+const salePays = [
+  { amount_cents: 20000, payment_method: "gcash", business_date: today8(), created_at: ago(0.01), sale_id: "66666666-0000-4000-8000-000000000002", sales: { sale_number: 2, customer_name: "Buyer B", business_date: new Date(Date.now() + 8 * 3600000 - 3 * day).toISOString().slice(0, 10) } },
+  { amount_cents: 68000, payment_method: "cash", business_date: today8(), created_at: ago(0.02), sale_id: "66666666-0000-4000-8000-000000000001", sales: { sale_number: 4, customer_name: "Buyer A", business_date: new Date(Date.now() + 8 * 3600000 - 2 * day).toISOString().slice(0, 10) } },
+  { amount_cents: 12000, payment_method: "cash", business_date: today8(), created_at: ago(0.03), sale_id: "66666666-0000-4000-8000-000000000003", sales: { sale_number: 1, customer_name: "Buyer B", business_date: new Date(Date.now() + 8 * 3600000 - 6 * day).toISOString().slice(0, 10) } },
+];
+const inRange = (d, from, to) => d >= from && d <= to;
 // batch_statements: each batch's running figures, worked out from the rows above the way the
 // database does (landed cost = unit cost + fees / pieces received). Batch 1 has one discounted sale.
 function batchStatements() {
@@ -232,6 +240,18 @@ http
           } catch (e) {
             return send(res, 500, { code: "XX000", message: `mock: no fixture e2e/fixtures/${fn}${variant}.json (${e.message})` });
           }
+        }
+        if (fn === "audit_feed") {
+          // The Activity log (owner only): e2e/fixtures/audit_feed.json (make.sh), filtered by kind and person as the database does.
+          if (role !== "owner") return send(res, 403, { code: "42501", message: "Only the owner can see the activity log" });
+          const f = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "audit_feed.json"), "utf8"));
+          return send(res, 200, { ...f, rows: f.rows.filter((r) => (!body.p_tbl || r.tbl === body.p_tbl) && (!body.p_actor || r.actor === body.p_actor)) });
+        }
+        if (fn === "sales_summary") {
+          const collected = {};
+          for (const x of salePays.filter((x) => inRange(x.business_date, body.p_from, body.p_to)))
+            collected[x.payment_method] = { count: (collected[x.payment_method]?.count ?? 0) + 1, cents: (collected[x.payment_method]?.cents ?? 0) + x.amount_cents };
+          return send(res, 200, { sales: 0, voided: 0, gross_cents: 0, discount_cents: 0, net_cents: 0, pieces: 0, by_method: {}, collected, cogs_cents: 0, uncosted_lines: 0, top: [] });
         }
         if (fn === "collectibles")
           return send(res, 200, process.env.SHOTS ? [{ id: "66666666-0000-4000-8000-000000000001", sale_number: 4, business_date: new Date(Date.now() - 2 * day).toISOString().slice(0, 10), created_at: ago(2), customer_name: "Buyer A", total_cents: 68000, balance_cents: 68000, items: [{ name: "XBLACK MAX Pods · Mint", quantity: 2 }] }] : []);
@@ -547,6 +567,11 @@ http
         if (table === "categories") return rows([...baseCategories, ...extraCategories]);
         if (table === "settings") return rows([{ ...settings, ...split, tax_rate_bp: taxBp }]);
         if (table === "expenses") return rows(expenses);
+        if (table === "sale_payments") {
+          const [from, to] = ["gte", "lte"].map((op) => url.searchParams.getAll("business_date").find((v) => v.startsWith(op + "."))?.slice(op.length + 1));
+          // Like the database: staff read only today's sales, so not the payments on earlier days' sales.
+          return rows(salePays.filter((x) => inRange(x.business_date, from ?? "", to ?? "9999") && (role !== "cashier" || x.sales.business_date === today8())));
+        }
         if (table === "fund_releases") return rows(releases);
         if (table === "capital_contributions") return rows(capital);
         if (table === "reservations") {

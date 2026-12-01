@@ -700,7 +700,7 @@ export const SCREENS: { screen: string; who: string; what: string; href: string;
     screen: "Sales",
     who: "Everyone; past days for owner and manager",
     href: "/sales",
-    what: "Today's sales, money in by method (with what was collected on earlier Not paid yet sales) and top sellers. Open a sale to print the receipt or collect what's owed. Owner and manager: other days, CSV export and Void sale. Owner: Delete sale.",
+    what: "Today's sales, money in by method (with each payment collected on an earlier Not paid yet sale: who paid, how and for which sale) and top sellers. Open a sale to print the receipt or collect what's owed. Owner and manager: other days, CSV export and Void sale. Owner: Delete sale.",
   },
   {
     screen: "Sales → Dashboard",
@@ -749,6 +749,13 @@ export const SCREENS: { screen: string; who: string; what: string; href: string;
     href: "/restock",
     managers: true,
     what: "Reorder: Next batch: by when to order, its Minimum, Suggested and Maximum with a status in words, the list by flavour, Order this and Copy order list. Below it, each product's stock (Order now, Within a week, Enough stock), orders on the way, how many days orders took to arrive, Update low-stock alerts, and the pace-based plan for later (not used yet). Order stock, and Receive batch for stock already here. Batches: orders on the way, each delivery's sales, what customers still owe, what is still to pay suppliers, and its net profit so far with the owner and manager shares; an order's page has Arrived and its payments; a batch's page has its payments, profit and loss, restock costs, expenses, and Fix for each product line. Expenses.",
+  },
+  {
+    screen: "Activity log",
+    who: "Owner",
+    href: "/activity",
+    managers: true,
+    what: "Every action in the app, newest first, with who did it: sales, payments collected, stock changes, batches, supplier payments, expenses, payouts, reserve, capital, products, costs, reservations, settings, staff and risk reviews. An edit shows what changed (old → new). Pick the days, the kind and the person. In the side menu on a computer; on a phone, under Settings & staff. Records from before the log started show as Recorded before the log started.",
   },
   {
     screen: "Collectibles (Owed on a phone)",

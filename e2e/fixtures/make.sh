@@ -25,6 +25,10 @@
 #   batch_plan.on-the-way.json         batch_plan_at(30 Nov 18:47)            state B: Batch 4 recorded at 18:46 as
 #                                      golden_test.sql does (23 pods + 8 devices, ₱5,639, nothing paid, on the way)
 #   risk_report.on-the-way.json        risk_at(30 Nov 18:47)                  state B (the reserve left is for Batch 5)
+#   audit_feed.json                    audit_feed(24 Nov, 1 Dec) as the owner: the Activity log after the backfill (kept
+#                                      for the expenses only: 24 Nov's) and a few actions through the app's own functions
+#                                      by the owner, the manager and the cashier, at fixed moments from 1 Dec 09:00 (a
+#                                      made-up buyer, "Buyer A"; ids of new rows are random)
 # Each is written to a work folder next to them and moved into place when all are done, so a mock that is running
 # (it reads the fixtures on every call) never reads a half-written file.
 # Two kinds of values are swapped after the database answers, nothing else:
@@ -114,6 +118,40 @@ psql -q -d "$db" -v ON_ERROR_STOP=1 -c "update public.stock_batches set ordered_
 fixture batch_plan.on-the-way "public.batch_plan_at('2026-11-30 18:47:00+08'::timestamptz)"
 fixture risk_report.on-the-way "public.risk_at('2026-11-30 18:47:00+08'::timestamptz)"
 
+# The Activity log (owner): 'before' rows for the expenses, then a delivery (manager), a cash sale and a Not paid yet sale
+# collected (cashier), a void (manager), a price and low-stock level change, an expense added, one added and removed,
+# the tax rate, a staff role and a risk review (owner). Each action's row is then moved to a fixed moment, 9 minutes
+# apart from 1 Dec 09:00.
+psql -q -d "$db" -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
+set client_min_messages = warning;
+delete from public.audit_log;
+select public.audit_backfill();
+delete from public.audit_log where tbl <> 'expenses';
+set role authenticated;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select public.receive_batch('{"supplier": "Cloud Supply", "items": [{"product_id": "04a2b3c7-0000-4000-8000-000000000013", "qty": 10, "unit_cost_cents": 16500}]}');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select public.complete_sale('{"client_ref": "a0d17000-0000-4000-8000-000000000001", "payment_method": "cash", "age_verified": true, "items": [{"product_id": "04a2b3c7-0000-4000-8000-000000000013", "quantity": 2}]}');
+select public.complete_sale('{"client_ref": "a0d17000-0000-4000-8000-000000000002", "payment_method": "unpaid", "customer_name": "Buyer A", "age_verified": true, "items": [{"product_id": "04a2b3c7-0000-4000-8000-000000000013", "quantity": 1}]}');
+select public.record_payment((select id from public.sales where client_ref = 'a0d17000-0000-4000-8000-000000000002'), 20000, 'gcash', 'GC-1');
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select public.void_sale((select id from public.sales where client_ref = 'a0d17000-0000-4000-8000-000000000001'), 'Rang up twice');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select public.save_product('04a2b3c7-0000-4000-8000-000000000013', '{"category_id": "ca7e0000-0000-4000-8000-000000000004", "brand": "BLXCK Signature", "name": "Bubblegum", "price_cents": 35000, "reorder_at": 25}');
+select public.add_expense('{"category": "rent", "amount_cents": 500000, "note": "December"}');
+select public.delete_expense(public.add_expense('{"category": "supplies", "amount_cents": 15000, "note": "Receipt paper"}'));
+select public.set_tax_rate(300);
+update public.profiles set role = 'manager' where id = '22222222-2222-2222-2222-222222222222';
+select public.review_risk('R5', 20, 'Supplier said two weeks');
+reset role;
+update public.audit_log set at = timestamptz '2026-12-01 09:00+08' + (id - (select min(id) from public.audit_log where op <> 'before')) * interval '9 minutes'
+ where op <> 'before';
+SQL
+psql -q -d "$db" -v ON_ERROR_STOP=1 -At > "$work/audit_feed.json" <<'SQL'
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select jsonb_pretty(public.audit_feed('2026-11-24', '2026-12-01'));
+SQL
+
 # The mock's product ids for the plan's flavours, and Batch 4's fixed id.
 for f in batch_plan batch_plan.no-money batch_plan.on-the-way risk_report.on-the-way; do
   sed -i -e 's/04a2b3c7-0000-4000-8000-000000000013/00000000-0000-4000-8000-000000000010/' \
@@ -130,7 +168,10 @@ for f in batch_plan batch_plan.no-money batch_plan.on-the-way risk_report.on-the
          -e "s/$b4/ba7c0000-0000-4000-8000-000000000004/" "$work/$f.json"
 done
 
-# No buyer's name or name key in any fixture, then each into place (a rename in the same folder).
-if grep -l -i -E 'Buyer [0-9]|customer_name' "$work"/*.json; then echo "a fixture has a buyer's name" >&2; exit 1; fi
+# No buyer's name in any fixture and no name key in a report's (the Activity log is the owner's, with made-up "Buyer A"),
+# then each into place (a rename in the same folder).
+if grep -l -i -E 'Buyer [0-9]' "$work"/*.json || grep -l -i customer_name $(ls "$work"/*.json | grep -v /audit_feed.json); then
+  echo "a fixture has a buyer's name" >&2; exit 1
+fi
 for f in "$work"/*.json; do mv -f "$f" "$out/$(basename "$f")"; done
 ls -l "$out"/*.json

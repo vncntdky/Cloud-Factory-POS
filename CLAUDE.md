@@ -84,6 +84,8 @@ under Help & SOPs).
   - Migrations M1–M5: `20261130000000_collections_and_odds.sql`, `20261130010000_batch_plan.sql`,
     `20261130020000_opportunity_report.sql`, `20261130030000_risk_report.sql`, `20261130040000_scorecard_reports.sql`.
     Analysis and oracle: `analysis/risk-and-opportunity.md` / `.py`.
+- **Activity log** (`20261201050000_activity_log.sql`, owner only, `/activity`): trigger `audit_row` on every table people act
+  on → `audit_log`; read only through `audit_feed`. A new table where people act gets the same trigger.
 - Owner can edit every money record (expenses, capital, distributions, batch details, tax rate, split);
   managers can edit expenses and batches; staff sell, reserve and collect.
 
@@ -98,7 +100,7 @@ under Help & SOPs).
    `supabase/tests/fixtures/`; they wipe the test shop, so nothing runs after them).
 2. **Database tests** on a throwaway local Postgres 16 (needs the `postgresql` package; any data dir):
    `PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash supabase/tests/run.sh` → prints `failures | checks`
-   (606 checks, 0 failures at hand-off).
+   (622 checks, 0 failures at hand-off).
 3. **Apply live** with the Supabase connector's `apply_migration` (same SQL). Changes that delete or update
    data may ask the owner to confirm.
 4. **Live data checks** as the owner, read-only, in a transaction:

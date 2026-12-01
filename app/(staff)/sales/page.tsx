@@ -45,6 +45,15 @@ type SaleRow = {
   sale_items: { quantity: number; name: string }[];
 };
 
+/** Money received for an earlier unpaid sale (sale_payments), with that sale. */
+type Collection = {
+  amount_cents: number;
+  payment_method: string;
+  created_at: string;
+  sale_id: string;
+  sales: { sale_number: number; customer_name: string | null; business_date: string };
+};
+
 type SP = { date?: string | string[]; from?: string | string[]; to?: string | string[]; deleted?: string };
 
 function rangeLabel(from: string, to: string, today: string) {
@@ -60,7 +69,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const { from, to, single } = history ? parseSalesRange(sp) : { from: today, to: today, single: true };
 
-  const [summaryRes, salesRes] = await Promise.all([
+  const [summaryRes, salesRes, paysRes] = await Promise.all([
     supabase.rpc("sales_summary", { p_from: from, p_to: to }),
     fetchAll<SaleRow>((a, b) =>
       supabase
@@ -72,6 +81,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         .order("sale_number", { ascending: false })
         .range(a, b),
     ),
+    supabase
+      .from("sale_payments")
+      .select("amount_cents, payment_method, created_at, sale_id, sales!inner(sale_number, customer_name, business_date)")
+      .gte("business_date", from)
+      .lte("business_date", to)
+      .order("created_at", { ascending: false }),
   ]);
   const loadError = summaryRes.error ?? salesRes.error;
   const s = summaryRes.data as Summary | null;
@@ -81,6 +96,10 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const unpaid = s?.by_method?.unpaid;
   const collected = PAYMENT_METHODS.filter((m) => s?.collected?.[m]);
   const collectedTotal = collected.reduce((n, m) => n + s!.collected![m].cents, 0);
+  // One line per collection, with who paid. Staff can't read earlier days' sales, so when some collections are hidden
+  // from them the lines stay by method.
+  const pays = (paysRes.data ?? []) as unknown as Collection[];
+  const byBuyer = pays.reduce((n, p) => n + p.amount_cents, 0) === collectedTotal;
   const cashIn = (s?.by_method?.cash?.cents ?? 0) + (s?.collected?.cash?.cents ?? 0);
   const exportHref = `/sales/export?from=${from}&to=${to}`;
   const methodLine = (m: PaymentMethod, v: { count: number; cents: number }) => (
@@ -259,7 +278,22 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                         <div className="stack stack-2">
                           <h3 className="eyebrow">Collected on earlier unpaid sales</h3>
                           <dl className="dl">
-                            {collected.map((m) => methodLine(m, s!.collected![m]))}
+                            {byBuyer
+                              ? pays.map((p) => (
+                                  <div key={`${p.sale_id}${p.created_at}`} style={{ display: "contents" }}>
+                                    <dt>
+                                      {p.sales.customer_name || "No name"} · {paymentMethodLabel(p.payment_method)}
+                                      <span className="fin-hint">
+                                        <Link href={`/sales/${p.sale_id}`}>Sale {saleNo(p.sales.sale_number)}</Link> ·{" "}
+                                        {formatManilaDate(p.sales.business_date, { weekday: false })}
+                                      </span>
+                                    </dt>
+                                    <dd>
+                                      <Money cents={p.amount_cents} decimals={2} />
+                                    </dd>
+                                  </div>
+                                ))
+                              : collected.map((m) => methodLine(m, s!.collected![m]))}
                             <dt className="dl__total">Collected</dt>
                             <dd className="dl__total">
                               <Money cents={collectedTotal} decimals={2} />

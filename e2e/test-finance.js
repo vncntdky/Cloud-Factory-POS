@@ -26,6 +26,18 @@ const txt = (s) => s.replace(/\s+/g, " ");
   const noScroll = async () => !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1));
 
   await page.goto(`${B}/sales`);
+  // Sales → Money in by method: each payment collected today on an earlier Not paid yet sale (the mock's made-up buyers),
+  // newest first, with how, the sale and its day; the Collected total and the cash drawer line as before.
+  const col = page.locator(".stack-2").filter({ has: page.getByRole("heading", { name: "Collected on earlier unpaid sales" }) });
+  const colDt = (await col.locator("dt").allTextContents()).map(txt);
+  const colDd = (await col.locator("dd").allTextContents()).map(txt);
+  check("sales: each collection shows who paid, how, the sale and its day",
+    colDt.length === 4 && /^Buyer B · GCashSale #2 · \d+ [A-Z][a-z]{2}$/.test(colDt[0]) && /^Buyer A · CashSale #4 · /.test(colDt[1]) && /^Buyer B · CashSale #1 · /.test(colDt[2])
+      && colDd.slice(0, 3).join("|") === "₱200.00|₱680.00|₱120.00", colDt.concat(colDd).join(" | "));
+  check("sales: the Collected total and the cash drawer line are unchanged",
+    colDt[3] === "Collected" && colDd[3] === "₱1,000.00" && (await page.getByText("The cash drawer should have ₱800.00 more than the opening float.").count()) === 1);
+  check("sales: a collection links to its sale", (await col.getByRole("link", { name: "Sale #4" }).getAttribute("href")) === "/sales/66666666-0000-4000-8000-000000000001");
+  check("sales: no sideways scroll", await noScroll());
   await page.getByRole("link", { name: "Finance", exact: true }).click();
   await page.waitForURL(/\/sales\/pnl$/, { waitUntil: "commit" });
   await page.locator(".fin-wf").first().waitFor();

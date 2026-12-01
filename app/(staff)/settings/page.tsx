@@ -106,6 +106,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <span className="inset-row__label">Help &amp; SOPs</span>
                 </Link>
               </li>
+              {owner && (
+                <li>
+                  <Link className="inset-row" href="/activity">
+                    <Icon name="clock" size={20} />
+                    <span className="inset-row__label">Activity log</span>
+                  </Link>
+                </li>
+              )}
               <li>
                 <div className="inset-row settings__theme">
                   <span className="inset-row__label">Theme</span>

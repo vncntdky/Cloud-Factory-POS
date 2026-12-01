@@ -243,6 +243,18 @@ the bottom. Commits on `main` hold the code for each step.
       ₱22,760. Speed (second call): batch_plan 0.14 s, risk_report 0.26 s, opportunity ≤ 0.05 s, period ≤ 0.03 s,
       shelf < 0.01 s. At 12:33 the owner, in the app, set the reserve to ₱10,500 and deleted the Batch 4 order.
 
+31. **Who paid each collection, and the Activity log** (1–2 Dec, owner's ask, shipped straight to `main`):
+    - Sales → Money in by method lists each collection on an earlier unpaid sale with the buyer, method, amount and the
+      sale it paid (owner and manager; a cashier only reads today's sales, so for them the card keeps the per-method
+      lines and the totals always agree).
+    - **Activity log** (owner only; side menu, and Settings & staff on the phone): `20261201050000_activity_log.sql`.
+      One trigger (`audit_row`) on 16 tables writes every insert, edit (changed fields only; no-op edits write nothing)
+      and delete with `auth.uid()` and the time into `audit_log` (RLS on, no access for anon or signed-in users). Not
+      logged: sale and order lines, a sale's or void's own stock changes, running counts (on_hand, on_hand_after,
+      balance_cents, updated_at). Existing rows were copied in as 'before' (194 live on 1 Dec). `audit_feed(from, to,
+      kind, person)` (owner only, newest 500) feeds `app/(staff)/activity/page.tsx`. About 0.2 ms more per checkout in
+      the database; the feed answers in 30 ms live, under 60 ms at 100,000 rows. Database 0 | 622.
+
 ## Decisions the owner made
 
 - Funds show gross sales, net sales and "floating" (unpaid and non-cash money).

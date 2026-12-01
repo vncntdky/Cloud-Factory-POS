@@ -1244,7 +1244,9 @@ select public.delete_batch_order(:'rv_ln');
 reset role;
 reset role;
 -- ───────── Reports: money odds, per-batch plan, opportunity cost, scorecard, risk ─────────
--- These wipe the test shop (pg_temp.clean_shop), so they run last, just before the results.
+-- These wipe the test shop (pg_temp.clean_shop), so they run last, just before the results; the activity log's checks
+-- use the shop as the tests above leave it, so they come first.
+\ir audit_test.sql
 \ir report_helpers.sql
 \ir money_test.sql
 \ir plan_test.sql
