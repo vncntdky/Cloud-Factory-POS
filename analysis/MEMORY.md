@@ -1,7 +1,7 @@
 # Memory: Cloud Factory engagement
 
-Last updated: 1 Dec 2026, 03:38 Manila (each per-batch restock's minimum and maximum, revised after an independent
-check; Batch 4 recorded). Keep this file short. No personal data: buyers and staff are never named here.
+Last updated: 3 Dec 2026, 11:43 Manila (the next profit from Batches 3 + 4; earlier: 1 Dec, each per-batch
+restock's minimum and maximum). Keep this file short. No personal data: buyers and staff are never named here.
 
 ## Company profile
 
@@ -96,6 +96,12 @@ and 1.09 devices a day. Devices sold out on 30 Nov 08:14; 9 pods on the shelf.
 - **Batch 5 (live 1 Dec 03:38):** order by Sat 5 Dec; range ₱4,795 (24 + 3) to ₱12,978 (56 + 17); suggested ₱5,701
   (27 + 5). The fund pays ₱5,816 4 times in 5 after Batch 4's bill; with Batch 4's own sales counted, ₱9,116 →
   ₱9,054 (41 + 10). Two batches will be on the way.
+
+**Next profit (3 Dec 11:37, `next-profit-batch3-4.*`):** Batch 4 re-recorded 2 Dec: 50 XBLACK MAX (5 each) at P145 +
+10 devices at P190 + P364 fees = P9,514, P300 paid, owed P9,214. Still to come (Batch 3's last 4 pods + all of Batch 4,
+list = average received, no expenses, 0% tax): P10,660 (owner P7,106 : manager P3,553). Batch 3 full P6,486, Batch 4
+P9,986, together P16,472. Sold out and Batches 2-4 collected: cash P26,106 after paying Batch 4; Safe to distribute
+P20,635 holding Batch 5's Suggested (P21,067 if nothing held). Sell-out about 24 Dec. Pick-up short 51%.
 
 ## Open questions
 
