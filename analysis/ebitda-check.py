@@ -296,3 +296,5 @@ if __name__ == "__main__":
           f"spread over 36 months = {peso(equip_36m)} a month.")
     print(f"Each P1,000 a month of unrecorded rent or pay = {float(per_1000_share_nov):.1%} of Nov's operating profit.")
     print(f"Days open to date: {days_open}; EBITDA a day {peso(td['ebitda'] // days_open)}.")
+    print(f"To date: gross margin {td['gross_profit'] / td['net_sales']:.1%}, operating and net margin "
+          f"{td['operating'] / td['net_sales']:.1%}; EBITDA - cash from running the shop = {peso(td['ebitda'] - td['cfo'])}.")

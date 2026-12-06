@@ -47,6 +47,12 @@ and 1.09 devices a day. Devices sold out on 30 Nov 08:14; 9 pods on the shelf.
    approved the scorecard on 30 Nov.
 6. **The money odds are exact in SQL** (Poisson-binomial over open balances; no Monte Carlo). Batch 3's real delivery
    was 7 days (21 to 28 Nov).
+7. **EBITDA not needed** (6 Dec, `ebitda-check.*`, checked twice): no loan, interest, income tax or asset, so
+   EBITDA = Net profit (= operating profit only while the tax rate is 0%; the percentage tax is a tax on sales, never
+   added back) = P14,807.80 since opening (Nov P10,148.60); cash from running the shop P10,372. Advice: no line; a
+   glossary / guide line. Build a loan record before money that must be paid back comes in, or a "lasts over a year"
+   expense tick, when that first happens. Bigger open items: income-tax route (accountant, before the first return
+   about 25 Jan 2027; the app can't model the 8% option's P250k deduction) and whether the manager is a co-owner.
 
 ## Key decisions and why
 
