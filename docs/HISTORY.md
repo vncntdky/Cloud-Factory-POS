@@ -292,6 +292,14 @@ the bottom. Commits on `main` hold the code for each step.
       - Not in this build: Bottom line items, a subtotal on Finance → Cash flow, a "% of profit turned into cash" figure
         (it swung from −111% to 292% in a week), and rating This week / This month "after what is owed to the supplier
         now" (Risk covers the pick-up).
+33. **Batch 4's pick-up payment corrected** (8 Dec, data only). Batch 4's ₱9,214 was first recorded as paid from the
+    company fund on 7 Dec, which took Finance's cash to −₱1,244: the fund held ₱6,140 at the end of 6 Dec, and ₱1,830 came
+    in on 7 Dec (₱340 + ₱500 from buyers paying what they owed, and a ₱990 cash sale). The owner then recorded ₱2,000
+    of it as his own money (cash ₱756). With the register at ₱0 after the pick-up (the ₱990 went into the payment too),
+    the payment is now ₱7,970 from the company fund and ₱1,244 from the owner (owner capital ₱6,283 = Batch 1's
+    ₱5,039 + ₱1,244), so Finance's cash is ₱0, the same as the register. GCash: ₱690 has come in by GCash since opening;
+    the app keeps one fund, so this assumes no company money is left in GCash (if some is, the owner's part is that
+    much more).
 
 ## Decisions the owner made
 
