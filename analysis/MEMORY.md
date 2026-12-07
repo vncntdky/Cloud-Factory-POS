@@ -91,6 +91,12 @@ and 1.09 devices a day. Devices sold out on 30 Nov 08:14; 9 pods on the shelf.
 - **Cash from running the shop** (= free cash flow): Oct P2,240, Nov P5,442, Dec 1-6 P2,690; target >= P0, >= payouts.
 - **Owed in days of sales** by period (Risk's rule): 3.54 (31 Oct), 12.67 (30 Nov), 11.35 (6 Dec, Watch); target <= 9.
 
+## Owner pay-back and GCash (8 Dec, `owner-pay-back-and-gcash.*`; proposed, owner to confirm)
+- Owner money = "Owed to the owner" (a debt, no interest) unless marked kept in: Batch 4 P1,244 owed, Batch 1 P5,039 kept in (asked). Reverses the 26 Nov "never paid back" rule.
+- Order: tax > suppliers > inventory reserve > owner > profit payouts (2:1). Can pay back = min(owed, cash - tax - suppliers - reserve); Safe to distribute also takes off owed. Fair: the manager's total is unchanged, only timing (P414.67 for Batch 4).
+- Live 8 Dec: cash P0, nothing payable. Reserve at Batch 5's Suggested P12,646: pay back about 19-20 Dec (90%), before Batch 5's order is recorded; at its Minimum P5,276, about 12 Dec.
+- Places: fund = register + GCash (count sets GCash; register = fund - GCash); Cash out GCash fee = Payment fees (2% at outlets, gcash.com 10 Mar 2026). GCash P690 = 2.7% of receipts; the register card now reads -P690.
+
 ## Batches
 
 | Batch | Ordered | Arrived | Pieces | Cost with fees | Paid |
