@@ -235,3 +235,58 @@ Build notes for the main session (CLAUDE.md order: migration, tests, then UI):
   begin … rollback: `finance_report` on 12 days, `period_report`, `opportunity_report`, `risk_report` and
   `collection_stats_at`, plus plain selects on the sales, payments, stock, batch, expense and payout tables. No external
   figures are used.
+
+## Checked and built (7 Dec 2026)
+
+**The recompute agrees with every number above.** An independent rebuild from the raw tables (its own first-in-first-out
+matching at landed cost, plus a separate SQL-only path, read live on 7 Dec about 06:45–07:00 Manila) found no difference
+over ₱1 or 0.1 point. It passed 62 checks: Finance to the centavo on 8 days, the balance on every day from 27 Oct to
+6 Dec, `period_report` for October, November and the 4 weeks, `collection_stats_at` on 6 days, and November's
+Opportunity cost. An app-fit review then checked where each number goes. Three things changed before the build:
+
+1. **All stock counts, whoever paid it.** Cash from running the shop = collected − stock paid (the company fund, the
+   owners' money or an investment, plus stock from before batches) − expenses − tax paid = change in cash − owner capital
+   put in (capital entries + stock the owners paid) + payouts. Counting only fund payments, a batch the owners paid for
+   made the figure look better: October read +₱2,240 although the owners paid all ₱5,039 of its stock. "Stock the owners
+   paid" is no longer a reason in the profit-to-cash sentence; the Scorecard adds "The owners paid ₱X of stock, counted
+   here as stock and as owner money" instead, and its cash walk shows that payment under both Owners in and Stock.
+
+   | Period | Before | Built | Status (built) | Why it differs from profit (built) |
+   |---|---|---|---|---|
+   | Oct | ₱2,240 | **−₱2,799** | Watch | −₱5,440 more owed by buyers; −₱1,008 more stock. The owners paid ₱5,039 of stock |
+   | Nov | ₱5,442 | ₱5,442 | On track (₱4,232 paid out) | −₱4,170 more owed by buyers; −₱537 more stock |
+   | Dec 1–6 | ₱2,690 | ₱2,690 | On track | +₱9,214 not paid to the supplier yet; −₱8,484 more stock |
+   | Since opening (= this quarter) | ₱10,372 | **₱5,333** | On track (₱4,232 paid out) | −₱10,029 stock; +₱9,214 owed to the supplier; −₱8,660 owed by buyers. The owners paid ₱5,039 of stock |
+   | The 4 weeks from 9 Nov | −₱1,934 / ₱5,840 / −₱4,004 / ₱4,390 | the same | no colour | (no owner payments in them) |
+
+2. **Watch at worst, and no colour on a week.** Month and Quarter: On track at ₱0 or more and at least the payouts made
+   in the period; otherwise Watch; never Act now. A planned pick-up takes a month below ₱0 (December reads −₱6,524 if
+   Batch 4's ₱9,214 is paid from the fund with nothing more collected: Watch), and Risk already warns about pick-ups.
+   The two weeks that would have been Watch (9–15 and 23–29 Nov) were exactly the pick-up weeks of Batches 2 and 3, so a
+   week shows its figure and reasons only. Also left out of this build: Bottom line items for these two numbers and a
+   subtotal on Finance → Cash flow.
+3. **Owed in days of sales keeps Risk's rule**, so the two pages agree, taken from what was owed at the end of the
+   period's last day by payment date (16–22 Nov reads 4.66 live, the same as Risk's figure at that moment; on the 30 Nov
+   test shop Risk's function reads 5.05 there, because the fixture keeps the voided 22 Nov sale's ₱340, which is ₱0
+   live). For This week and This month it equals Risk's figure. **Open
+   item for the owner:** the figure divides what is owed by *all* sales a day, while the usual 9 days is how long
+   *credit* sales take to be paid, so at the usual pace it settles near 7.4 days, and batch-arrival days push it the
+   wrong way (29 Nov Watch at 12.03 days with ₱7,880 owed against ₱7,888 expected at the usual pace; 22 Nov On track at
+   4.66 with ₱680 Late and ₱240 Very late). The option is to keep the number on screen but rate it on "owed above the
+   usual pace" plus Late / Very late. By that measure 6 Dec is about **₱990** slower than usual, so "back to 9 days frees
+   about ₱1,796" above is arithmetic only: don't use it.
+
+**Other caveats from the recompute** (no change to the build): Net sales a day, November against October (−51%), compares
+a full month with October's 5 opening days, and This month counts today as a whole day (December −62% on 7 Dec at 06:21,
+−55% on 6 full days); Month → Last compares two full months from January. ROIC moves with its base (115% on the
+start-and-end average, 179% on a daily average, 87% on owner capital plus profit kept): far above 3% a month on every
+base, but don't quote 115% as precise. The current ratio (2.69) is inflated by the ₱9,514 of stock on the way that exists
+only because of the ₱9,214 owed for it; cash plus what buyers owe covers that bill 1.61 times.
+
+**Built** (`supabase/migrations/20261207000000_scorecard_cash_and_owed_days.sql`, extending `period_report_at`; tests in
+`supabase/tests/scorecard_test.sql` and `golden_test.sql`, database 0 | 640): on the 30 Nov 18:45 test shop, November
+₱3,742 (Watch, below ₱4,232 of payouts: ₱1,700 was collected after 18:45), October −₱2,799, the weeks of 23–29 Nov
+−₱4,004 and 16–22 Nov ₱5,840, the quarter ₱943; owed in days 13.95 for November at that moment (Watch, usual 9) and 3.54
+at the end of October. Each adds up three ways: in − stock − owner stock − costs = change in cash − change in owner capital
++ payouts = the sum of the reasons. The Scorecard shows both rows (Collections; Cash and payouts); Help, the Finance guide
+and `docs/HISTORY.md` (item 32) say the same. EBITDA got its guide and Help line and nothing on screen.

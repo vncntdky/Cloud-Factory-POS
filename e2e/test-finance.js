@@ -150,7 +150,7 @@ const txt = (s) => s.replace(/\s+/g, " ");
   await page.locator("#pl-t").waitFor();
   const pl = txt(await page.locator("#pl").innerText());
   check("P&L: net sales → COGS → gross profit → expenses → tax → net profit",
-    /Net sales ₱9,600/.test(pl) && /Cost of goods sold.*\(₱4,800\)/.test(pl) && /Gross profit ₱4,800 50\.0%/.test(pl) && /Supplies \(₱300\)/.test(pl) && /Percentage tax \(3%, est\.\) \(₱288\)/.test(pl) && /Net profit ₱3,572 37\.2%/.test(pl), pl.slice(0, 400));
+    /Net sales ₱9,600/.test(pl) && /Cost of goods sold.*\(₱4,800\)/.test(pl) && /Gross profit ₱4,800 50\.0%/.test(pl) && /Supplies \(₱300\)/.test(pl) && /Percentage tax \(3%, est\.\) \(₱288\)/.test(pl) && /Net profit before income tax ₱3,572 37\.2%/.test(pl), pl.slice(0, 400));
   await page.screenshot({ path: `${DIR}/shots/fin-${ROLE}-pl.png` });
   if (ROLE === "owner") {
     await page.getByRole("button", { name: "Change tax rate" }).click();

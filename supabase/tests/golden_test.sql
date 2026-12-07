@@ -11,7 +11,7 @@
 -- Part 2 reads the shop at p_at = 30 Nov 18:45 through the report functions (M1 collection_stats_at / fund_on_pickup_at,
 -- M2 batch_plan_at, M3 opportunity_at, M4 risk_at), then records Batch 4 as advised (state B) and reads it at 18:47.
 -- Every check runs in every build (no guards): a report function that is missing or raises an error records a FAIL row
--- instead of stopping the suite (pg_temp.golden_run), and the last check counts that all 49 report checks ran.
+-- instead of stopping the suite (pg_temp.golden_run), and the last check counts that all 57 report checks ran.
 -- The figures are the consultant's at 30 Nov 18:45 (state A: Batch 4 not recorded) and after recording it (state B).
 -- Where the app's figure differs by design (whole pick-up days, the rule's Very late balances left out) the check says
 -- why and the oracle figure it uses. A rule change in M1-M4 that moves them (for example a minimum or maximum per batch)
@@ -184,6 +184,76 @@ select pg_temp.check('golden scorecard, Quarter (the approved preview): in stock
 select pg_temp.check('golden scorecard: no buyer names in the money and shelf reports',
   pg_temp.no_names('period_m') and pg_temp.no_names('shelf_m') and pg_temp.no_names('shelf_q'));
 
+-- ── Scorecard (7 Dec): Cash from running the shop and Owed in days of sales, the build spec's golden table ──
+-- Cash from running the shop counts every supplier payment, whoever paid it: Batch 1 (October, ₱5,039) was paid by the
+-- owners, so October is ₱2,240 collected − ₱5,039 owner stock = −₱2,799. Every period here adds up three ways
+-- (pg_temp.sc_made_adds_up: in − stock − owner stock − costs = Δcash − Δowner capital + payouts = the sum of why).
+-- Owed in days is Finance's owed by buyers at the end of the period's last day (by payment date) ÷ sales a day over the
+-- 30 days to it.
+select pg_temp.golden_run('period_m1', format('select public.period_report_at(%L::timestamptz, %L, %s)', :'g_at', 'month', 1));
+select pg_temp.golden_run('period_w1', format('select public.period_report_at(%L::timestamptz, %L, %s)', :'g_at', 'week', 1));
+select pg_temp.golden_run('period_w2', format('select public.period_report_at(%L::timestamptz, %L, %s)', :'g_at', 'week', 2));
+select pg_temp.golden_run('period_q', format('select public.period_report_at(%L::timestamptz, %L, %s)', :'g_at', 'quarter', 0));
+select pg_temp.check('golden scorecard, November: Cash from running the shop ₱3,742, Watch (below the ₱4,232 payout); why: profit ₱9,475, ₱4,510 more owed by buyers, ₱1,223 more stock; = Finance''s Δcash − Δowner capital + payouts for 1-30 Nov',
+  pg_temp.sc_made_adds_up(pg_temp.g('period_m'))
+  and pg_temp.gn('period_m', '{cash,made_cents}') = 374200 and pg_temp.gt('period_m', '{cash,made_status}') = 'amber'
+  and pg_temp.gn('period_m', '{cash,payouts_cents}') = 423200 and pg_temp.gn('period_m', '{cash,owner_stock_cents}') = 0
+  and pg_temp.g('period_m') -> 'cash' -> 'why'
+      = '{"profit_cents": 947500, "buyers_cents": -451000, "stock_cents": -122300, "supplier_cents": 0, "tax_cents": 0}'::jsonb
+  and pg_temp.gn('period_m', '{cash,made_cents}')
+      = ((:'g_f1'::jsonb ->> 'cash')::numeric - (:'g_f0'::jsonb ->> 'cash')::numeric)
+        - ((:'g_f1'::jsonb ->> 'capital')::numeric - (:'g_f0'::jsonb ->> 'capital')::numeric)
+        + ((:'g_f1'::jsonb ->> 'distributions')::numeric - (:'g_f0'::jsonb ->> 'distributions')::numeric));
+select pg_temp.check('golden scorecard, November: owed in days of sales 13.95 (₱9,950 ÷ ₱713.33 a day), Watch (usual 9); 3.54 at the end of October',
+  pg_temp.gn('period_m', '{owed_days,at_end}') = 13.95 and pg_temp.gn('period_m', '{owed_days,at_prev_end}') = 3.54
+  and pg_temp.gn('period_m', '{owed_days,usual_days}') = 9 and pg_temp.gt('period_m', '{owed_days,status}') = 'amber'
+  and pg_temp.gn('period_m', '{owed_days,sales_a_day_cents}') = 71333
+  and round(public.sales_a_day_on('2026-11-30')) = 71333);
+select pg_temp.check('golden scorecard, October: Cash from running the shop −₱2,799 = ₱2,240 collected − ₱5,039 of Batch 1 paid by the owners, Watch (not Act now); why: profit ₱3,648.80, ₱5,440 owed by buyers, ₱1,007.80 stock; owed 3.54 days, On track (usual 7), nothing before',
+  pg_temp.sc_made_adds_up(pg_temp.g('period_m1'))
+  and pg_temp.gn('period_m1', '{cash,made_cents}') = -279900 and pg_temp.gt('period_m1', '{cash,made_status}') = 'amber'
+  and pg_temp.gn('period_m1', '{cash,in_cents}') = 224000 and pg_temp.gn('period_m1', '{cash,owner_stock_cents}') = 503900
+  and pg_temp.gn('period_m1', '{cash,stock_cents}') = 0 and pg_temp.gn('period_m1', '{cash,payouts_cents}') = 0
+  and pg_temp.g('period_m1') -> 'cash' -> 'why'
+      = '{"profit_cents": 364880, "buyers_cents": -544000, "stock_cents": -100780, "supplier_cents": 0, "tax_cents": 0}'::jsonb
+  and pg_temp.gn('period_m1', '{owed_days,at_end}') = 3.54 and pg_temp.gn('period_m1', '{owed_days,usual_days}') = 7
+  and pg_temp.gt('period_m1', '{owed_days,status}') = 'green' and pg_temp.g('period_m1') -> 'owed_days' -> 'at_prev_end' = 'null'::jsonb
+  and pg_temp.gn('period_m1', '{owed_days,sales_a_day_cents}') = 153600);
+select pg_temp.check('golden scorecard, week 23-29 Nov: −₱4,004, no status (a week); why: ₱7,214 paid to the supplier for Batch 3 ordered earlier, ₱4,194.87 stock sold down, ₱4,580 more owed by buyers, profit ₱3,595.13; owed 12.03 days, Watch; 4.66 at the end of the week before',
+  pg_temp.sc_made_adds_up(pg_temp.g('period_w1'))
+  and pg_temp.gt('period_w1', '{period,from}') = '2026-11-23'
+  and pg_temp.gn('period_w1', '{cash,made_cents}') = -400400
+  and pg_temp.g('period_w1') -> 'cash' ? 'made_status' and pg_temp.g('period_w1') -> 'cash' -> 'made_status' = 'null'::jsonb
+  and pg_temp.g('period_w1') -> 'cash' -> 'why'
+      = '{"profit_cents": 359513, "buyers_cents": -458000, "stock_cents": 419487, "supplier_cents": -721400, "tax_cents": 0}'::jsonb
+  and pg_temp.gn('period_w1', '{owed_days,at_end}') = 12.03 and pg_temp.gt('period_w1', '{owed_days,status}') = 'amber'
+  and pg_temp.gn('period_w1', '{owed_days,at_prev_end}') = 4.66 and pg_temp.gn('period_w1', '{owed_days,usual_days}') = 9);
+-- 16-22 Nov pins the payment-date reading: on this test shop Risk's function at that moment (the end of 22 Nov) reads
+-- 5.05, because a ₱340 sale rung on 22 Nov was still standing then (voided and re-rung on 25 Nov); Finance, by payment
+-- date, leaves it out. (The live shop's voided sale has a ₱0 total, so live both read 4.66; the fixture keeps ₱340.)
+select pg_temp.golden_run('credit_22nov', format('select public.collection_stats_at(%L::timestamptz)', '2026-11-22 23:59:59.999999+08'));
+select pg_temp.check('golden scorecard, week 16-22 Nov: ₱5,840, no status; why: ₱7,214 not paid to the supplier yet (Batch 3), ₱5,136.40 more stock (shelf and on the way), buyers paid ₱1,760, profit ₱2,002.40; owed 4.66 days by payment date, On track (Risk''s function at that moment: 5.05, a sale voided later still counted)',
+  pg_temp.sc_made_adds_up(pg_temp.g('period_w2'))
+  and pg_temp.gt('period_w2', '{period,from}') = '2026-11-16'
+  and pg_temp.gn('period_w2', '{cash,made_cents}') = 584000 and pg_temp.g('period_w2') -> 'cash' -> 'made_status' = 'null'::jsonb
+  and pg_temp.g('period_w2') -> 'cash' -> 'why'
+      = '{"profit_cents": 200240, "buyers_cents": 176000, "stock_cents": -513640, "supplier_cents": 721400, "tax_cents": 0}'::jsonb
+  and pg_temp.gn('period_w2', '{owed_days,at_end}') = 4.66 and pg_temp.gt('period_w2', '{owed_days,status}') = 'green'
+  and pg_temp.gn('period_w2', '{owed_days,at_prev_end}') = 6.73
+  and pg_temp.gn('credit_22nov', '{days_of_sales}') = 5.05);
+select pg_temp.check('golden scorecard, Quarter (Oct-Nov): ₱943 = ₱5,982 − ₱5,039 owner stock = October + November, Watch (below the ₱4,232 payout); owed 13.95 days, nothing before',
+  pg_temp.sc_made_adds_up(pg_temp.g('period_q'))
+  and pg_temp.gn('period_q', '{cash,made_cents}') = 94300 and pg_temp.gt('period_q', '{cash,made_status}') = 'amber'
+  and pg_temp.gn('period_q', '{cash,made_cents}') + pg_temp.gn('period_q', '{cash,owner_stock_cents}') = 598200
+  and pg_temp.gn('period_q', '{cash,owner_stock_cents}') = 503900
+  and pg_temp.gn('period_q', '{cash,made_cents}') = pg_temp.gn('period_m', '{cash,made_cents}') + pg_temp.gn('period_m1', '{cash,made_cents}')
+  and pg_temp.g('period_q') -> 'cash' -> 'why'
+      = '{"profit_cents": 1312380, "buyers_cents": -995000, "stock_cents": -223080, "supplier_cents": 0, "tax_cents": 0}'::jsonb
+  and pg_temp.gn('period_q', '{owed_days,at_end}') = 13.95 and pg_temp.g('period_q') -> 'owed_days' -> 'at_prev_end' = 'null'::jsonb
+  and pg_temp.gt('period_q', '{owed_days,status}') = 'amber');
+select pg_temp.check('golden scorecard (7 Dec): no buyer names in the other periods',
+  pg_temp.no_names('period_m1') and pg_temp.no_names('period_w1') and pg_temp.no_names('period_w2') and pg_temp.no_names('period_q'));
+
 -- ── Per-batch plan (M2): state A, nothing on the way ──
 select pg_temp.golden_run('plan', format('select public.batch_plan_at(%L::timestamptz)', :'g_at'));
 select pg_temp.check('golden plan: pods sell 3.045 a day, devices 1.088 (steady pace)',
@@ -263,6 +333,11 @@ select pg_temp.check('golden credit: 13.9 days of sales owed; credit share 93.1%
 select pg_temp.check('golden credit: expected bad debt ₱222 (Jeffreys: 1.4% Usual, 25% Very late)',
   pg_temp.near(pg_temp.gn('credit', '{expected_bad_debt_cents}') / 100, 222.29, 0.5));
 select pg_temp.check('golden credit: no buyer names', pg_temp.no_names('credit'));
+select pg_temp.check('golden credit = the Scorecard''s November (This): owed in days of sales 13.95, Watch, usual 9 on both pages',
+  pg_temp.gn('period_m', '{owed_days,at_end}') = pg_temp.gn('credit', '{days_of_sales}')
+  and pg_temp.gt('period_m', '{owed_days,status}') = pg_temp.gt('credit', '{status,days_of_sales}')
+  and pg_temp.gn('period_m', '{owed_days,usual_days}') = pg_temp.gn('credit', '{usual_days}')
+  and pg_temp.gn('period_m', '{now,receivables_cents}') = pg_temp.gn('credit', '{owed_cents}'));
 
 -- ── Risk (M4) in state A ──
 select pg_temp.golden_run('risk', format('select public.risk_at(%L::timestamptz)', :'g_at'));
@@ -421,4 +496,4 @@ select pg_temp.check('golden state B: the reserve left, ₱2,361, is for Batch 5
   and pg_temp.gn('risk_b', '{payout,next_batch_cents}') = 563900);
 
 select (select count(*) from results) - :g_before_reports as g_report_checks \gset
-select pg_temp.check('golden: all 49 report checks ran (got ' || :g_report_checks || ')', :g_report_checks = 49);
+select pg_temp.check('golden: all 57 report checks ran (got ' || :g_report_checks || ')', :g_report_checks = 57);

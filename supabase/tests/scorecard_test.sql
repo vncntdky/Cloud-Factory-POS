@@ -20,6 +20,12 @@ select pg_temp.check('scorecard: anon can''t run the reports; signed-in users ca
   and has_function_privilege('authenticated', 'public.shelf_report(text, int)', 'execute')
   and not has_function_privilege('authenticated', 'public.period_report_at(timestamptz, text, int)', 'execute')
   and not has_function_privilege('authenticated', 'public.shelf_report_at(timestamptz, text, int)', 'execute'));
+select pg_temp.check('scorecard: the cash and owed-in-days helpers are internal (no execute for anon or authenticated)',
+  not exists (select 1
+                from (values ('public.cash_made_rag(text, numeric, numeric)'), ('public.owed_days_rag(numeric, int)'),
+                             ('public.sales_a_day_on(date)'), ('public.period_report_at(timestamptz, text, int)')) f(sig)
+               cross join (values ('anon'), ('authenticated')) r(role)
+               where has_function_privilege(r.role, f.sig, 'execute')));
 
 -- ───────── A shop over two months: day 0 = the first of last month (the period), read on day 20 at noon ─────────
 -- Batch 1 (day -20, company-paid ₱2,300): Pods P1 and P2 (5 each at ₱100), Kits P3 (1 at ₱100), Devices D1 (2 at ₱500),
@@ -105,7 +111,7 @@ select pg_temp.check('scorecard bridge: from the month before at this length to 
   and public.period_report_at(pg_temp.opp_at(:'d0', 20.5), 'month', 1) -> 'bridge' = 'null'
   and public.period_report_at(pg_temp.opp_at(:'d0', 20.5), 'month', 1) -> 'prev' = 'null');
 select pg_temp.check('scorecard money: the report''s keys are the contract''s',
-  pg_temp.opp_keys(:'p'::jsonb, 'run_at,period,cur,prev,per_day,ratios,change,bridge,cash,now')
+  pg_temp.opp_keys(:'p'::jsonb, 'run_at,period,cur,prev,per_day,ratios,change,bridge,cash,owed_days,now')
   and pg_temp.opp_keys(:'p'::jsonb -> 'period', 'kind,back,today,first_day,from,last,to,days,prev_from,prev_to,prev_days,window_from')
   and pg_temp.opp_keys(:'p'::jsonb -> 'cur', 'pcs,net_cents,gross_cents,discounts_cents,cogs_cents,gross_profit_cents,expenses_cents,tax_cents,net_profit_cents')
   and pg_temp.opp_keys(:'p'::jsonb -> 'prev', 'pcs,net_cents,cogs_cents,gross_profit_cents,expenses_cents,tax_cents,net_profit_cents')
@@ -113,8 +119,150 @@ select pg_temp.check('scorecard money: the report''s keys are the contract''s',
   and pg_temp.opp_keys(:'p'::jsonb -> 'ratios', 'margin_pct,prev_margin_pct,price_per_pc_cents,prev_price_per_pc_cents,cost_per_pc_cents,prev_cost_per_pc_cents')
   and pg_temp.opp_keys(:'p'::jsonb -> 'change', 'net_pct,pcs_pct,profit_pct,margin_pts')
   and pg_temp.opp_keys(:'p'::jsonb -> 'bridge', 'start_cents,volume_cents,price_cents,cost_cents,expenses_cents,end_cents')
-  and pg_temp.opp_keys(:'p'::jsonb -> 'cash', 'start_cents,in_cents,capital_cents,stock_cents,costs_cents,payouts_cents,other_cents,end_cents')
+  and pg_temp.opp_keys(:'p'::jsonb -> 'cash', 'start_cents,in_cents,capital_cents,stock_cents,costs_cents,payouts_cents,other_cents,end_cents,owner_stock_cents,made_cents,made_status,why')
+  and pg_temp.opp_keys(:'p'::jsonb -> 'cash' -> 'why', 'profit_cents,buyers_cents,stock_cents,supplier_cents,tax_cents')
+  and pg_temp.opp_keys(:'p'::jsonb -> 'owed_days', 'at_end,at_prev_end,sales_a_day_cents,usual_days,status')
   and pg_temp.opp_keys(:'p'::jsonb -> 'now', 'cash_cents,safe_cents,reserve_cents,spare_cents,on_the_way_cents,receivables_cents,profit_kept_cents,owner_capital_cents'));
+
+-- ───────── Cash from running the shop, and Owed in days of sales (7 Dec) ─────────
+-- True when a period report's cash adds up (also used by golden_test.sql): Cash from running the shop = in − stock −
+-- owner stock − costs = the change in cash − the owners' money in (capital + owner stock) + payouts = the sum of why,
+-- with why's profit = the period's net profit, nothing left over in the walk, and the status by the rule
+create function pg_temp.sc_made_adds_up(p jsonb) returns boolean language sql immutable as $$
+  select (c ->> 'made_cents')::numeric = (c ->> 'in_cents')::numeric - (c ->> 'stock_cents')::numeric
+                                         - (c ->> 'owner_stock_cents')::numeric - (c ->> 'costs_cents')::numeric
+     and (c ->> 'made_cents')::numeric = (c ->> 'end_cents')::numeric - (c ->> 'start_cents')::numeric
+                                         - ((c ->> 'capital_cents')::numeric + (c ->> 'owner_stock_cents')::numeric)
+                                         + (c ->> 'payouts_cents')::numeric
+     and (c ->> 'made_cents')::numeric = (c -> 'why' ->> 'profit_cents')::numeric + (c -> 'why' ->> 'buyers_cents')::numeric
+                                         + (c -> 'why' ->> 'stock_cents')::numeric + (c -> 'why' ->> 'supplier_cents')::numeric
+                                         + (c -> 'why' ->> 'tax_cents')::numeric
+     and (c -> 'why' ->> 'profit_cents') = (p -> 'cur' ->> 'net_profit_cents')
+     and (c ->> 'other_cents')::numeric = 0
+     and c -> 'made_status' = coalesce(to_jsonb(public.cash_made_rag(p -> 'period' ->> 'kind', (c ->> 'made_cents')::numeric,
+                                                                     (c ->> 'payouts_cents')::numeric)), 'null'::jsonb)
+    from (select p -> 'cash' as c) x
+$$;
+select pg_temp.check('scorecard cash from running the shop: ₱1,000 = in ₱1,500 − costs ₱500 = Δcash ₱800 + payouts ₱200 = profit ₱500 + buyers ₱0 + stock sold down ₱500; On track (at least the ₱200 payout)',
+  pg_temp.sc_made_adds_up(:'p'::jsonb)
+  and (:'p'::jsonb -> 'cash' ->> 'made_cents')::int = 100000 and (:'p'::jsonb -> 'cash' ->> 'owner_stock_cents')::int = 0
+  and :'p'::jsonb -> 'cash' -> 'why' = '{"profit_cents": 50000, "buyers_cents": 0, "stock_cents": 50000, "supplier_cents": 0, "tax_cents": 0}'::jsonb
+  and :'p'::jsonb -> 'cash' ->> 'made_status' = 'green');
+select pg_temp.check('scorecard cash from running the shop = Finance''s own figures for the same days: Δcash − Δowner capital + payouts; why = the changes in what buyers owe, stock (shelf and on the way), owed to suppliers, tax to pay',
+  (:'p'::jsonb -> 'cash' ->> 'made_cents')::numeric
+    = ((:'fr'::jsonb -> 'end' ->> 'cash')::numeric - (:'fr'::jsonb -> 'start' ->> 'cash')::numeric)
+      - ((:'fr'::jsonb -> 'end' ->> 'capital')::numeric - (:'fr'::jsonb -> 'start' ->> 'capital')::numeric)
+      + ((:'fr'::jsonb -> 'end' ->> 'distributions')::numeric - (:'fr'::jsonb -> 'start' ->> 'distributions')::numeric)
+  and (:'p'::jsonb -> 'cash' -> 'why' ->> 'buyers_cents')::numeric
+    = -((:'fr'::jsonb -> 'end' ->> 'receivables')::numeric - (:'fr'::jsonb -> 'start' ->> 'receivables')::numeric)
+  and (:'p'::jsonb -> 'cash' -> 'why' ->> 'stock_cents')::numeric
+    = -((:'fr'::jsonb -> 'end' ->> 'inventory')::numeric + (:'fr'::jsonb -> 'end' ->> 'on_the_way')::numeric
+        - (:'fr'::jsonb -> 'start' ->> 'inventory')::numeric - (:'fr'::jsonb -> 'start' ->> 'on_the_way')::numeric)
+  and (:'p'::jsonb -> 'cash' -> 'why' ->> 'supplier_cents')::numeric
+    = (:'fr'::jsonb -> 'end' ->> 'owed_suppliers')::numeric - (:'fr'::jsonb -> 'start' ->> 'owed_suppliers')::numeric
+  and (:'p'::jsonb -> 'cash' -> 'why' ->> 'tax_cents')::numeric
+    = (:'fr'::jsonb -> 'end' ->> 'tax_payable')::numeric - (:'fr'::jsonb -> 'start' ->> 'tax_payable')::numeric);
+-- The month before: ₱1,200 in, ₱2,300 of Batch 1 paid from the fund, ₱100 utilities = −₱1,200: below ₱0 is Watch, never
+-- Act now. A week has no status.
+select public.period_report_at(pg_temp.opp_at(:'d0', 20.5), 'month', 1) as p_m1,
+       public.period_report_at(pg_temp.opp_at(:'d0', 20.5), 'week', 0) as p_w0 \gset
+select pg_temp.check('scorecard cash from running the shop, the month before: −₱1,200 (₱1,200 in, ₱2,300 stock, ₱100 costs) is Watch, not Act now; a week has no status',
+  pg_temp.sc_made_adds_up(:'p_m1'::jsonb) and pg_temp.sc_made_adds_up(:'p_w0'::jsonb)
+  and (:'p_m1'::jsonb -> 'cash' ->> 'made_cents')::int = -120000 and :'p_m1'::jsonb -> 'cash' ->> 'made_status' = 'amber'
+  and :'p_w0'::jsonb -> 'cash' ? 'made_status' and :'p_w0'::jsonb -> 'cash' -> 'made_status' = 'null'::jsonb);
+-- A ₱1,000 company payment on day 15 for Batch 1, already paid in full (so paid ahead); and, apart, Batch 2 ordered on
+-- day 12 (7 x ₱100, on the way) and paid by the owners with their own money. Each read in a transaction, then undone.
+begin;
+set local session_replication_role = replica;
+insert into public.batch_payments (batch_id, amount_cents, paid_on, source, created_at)
+values (md5('b1')::uuid, 100000, pg_temp.opp_day(:'d0', '15'), 'company', pg_temp.opp_at(:'d0', 15));
+select public.period_report_at(pg_temp.opp_at(:'d0', 20.5), 'month', 0) as p_ahead \gset
+rollback;
+begin;
+set local session_replication_role = replica;
+insert into public.stock_batches (id, batch_no, ordered_on, received_on, created_at)
+values (md5('b2')::uuid, 2, pg_temp.opp_day(:'d0', '12'), null, pg_temp.opp_at(:'d0', 12));
+insert into public.batch_order_lines (batch_id, product_id, qty, unit_cost_cents) values (md5('b2')::uuid, md5('pP1')::uuid, 7, 10000);
+insert into public.batch_payments (batch_id, amount_cents, paid_on, source, created_at)
+values (md5('b2')::uuid, 70000, pg_temp.opp_day(:'d0', '12'), 'owner', pg_temp.opp_at(:'d0', 12));
+select public.period_report_at(pg_temp.opp_at(:'d0', 20.5), 'month', 0) as p_owner \gset
+rollback;
+-- Percentage tax at 3% with ₱20 of it paid on day 14, and Batch 2 (7 x ₱100, ordered on day 12, on the way) with ₱500
+-- of it paid from an investment: tax accrued ₱45 (3% of ₱1,500), still to pay ₱25; ₱200 still owed to the supplier
+begin;
+set local session_replication_role = replica;
+update public.settings set tax_rate_bp = 300 where id = 1;
+insert into public.expenses (category, amount_cents, spent_on, created_at)
+values ('tax', 2000, pg_temp.opp_day(:'d0', '14'), pg_temp.opp_at(:'d0', 14));
+insert into public.stock_batches (id, batch_no, ordered_on, received_on, created_at)
+values (md5('b2')::uuid, 2, pg_temp.opp_day(:'d0', '12'), null, pg_temp.opp_at(:'d0', 12));
+insert into public.batch_order_lines (batch_id, product_id, qty, unit_cost_cents) values (md5('b2')::uuid, md5('pP1')::uuid, 7, 10000);
+insert into public.batch_payments (batch_id, amount_cents, paid_on, source, created_at)
+values (md5('b2')::uuid, 50000, pg_temp.opp_day(:'d0', '12'), 'investment', pg_temp.opp_at(:'d0', 12));
+select public.period_report_at(pg_temp.opp_at(:'d0', 20.5), 'month', 0) as p_inv \gset
+rollback;
+select pg_temp.check('scorecard cash from running the shop, a batch paid ahead from the fund (₱1,000 more on day 15): ₱0, Watch (below the ₱200 payout); why: ₱1,000 paid to the supplier ahead; still adds up',
+  pg_temp.sc_made_adds_up(:'p_ahead'::jsonb)
+  and (:'p_ahead'::jsonb -> 'cash' ->> 'made_cents')::int = 0 and :'p_ahead'::jsonb -> 'cash' ->> 'made_status' = 'amber'
+  and (:'p_ahead'::jsonb -> 'cash' ->> 'stock_cents')::int = 100000 and (:'p_ahead'::jsonb -> 'cash' ->> 'end_cents')::int = 860000
+  and :'p_ahead'::jsonb -> 'cash' -> 'why' = '{"profit_cents": 50000, "buyers_cents": 0, "stock_cents": 50000, "supplier_cents": -100000, "tax_cents": 0}'::jsonb);
+select pg_temp.check('scorecard cash from running the shop, a batch the owners paid ₱700 for: owner stock ₱700, the figure falls by it (₱300), cash in the fund doesn''t change (₱9,600), owner capital up ₱700; why: ₱700 more stock on the way; still adds up',
+  pg_temp.sc_made_adds_up(:'p_owner'::jsonb)
+  and (:'p_owner'::jsonb -> 'cash' ->> 'owner_stock_cents')::int = 70000
+  and (:'p_owner'::jsonb -> 'cash' ->> 'made_cents')::int = (:'p'::jsonb -> 'cash' ->> 'made_cents')::int - 70000
+  and (:'p_owner'::jsonb -> 'cash' ->> 'made_cents')::int = 30000 and :'p_owner'::jsonb -> 'cash' ->> 'made_status' = 'green'
+  and (:'p_owner'::jsonb -> 'cash' ->> 'start_cents') = (:'p'::jsonb -> 'cash' ->> 'start_cents')
+  and (:'p_owner'::jsonb -> 'cash' ->> 'end_cents') = (:'p'::jsonb -> 'cash' ->> 'end_cents')
+  and (:'p_owner'::jsonb -> 'cash' ->> 'stock_cents')::int = 0 and (:'p_owner'::jsonb -> 'cash' ->> 'capital_cents')::int = 0
+  and (:'p_owner'::jsonb -> 'now' ->> 'owner_capital_cents')::int = (:'p'::jsonb -> 'now' ->> 'owner_capital_cents')::int + 70000
+  and :'p_owner'::jsonb -> 'cash' -> 'why' = '{"profit_cents": 50000, "buyers_cents": 0, "stock_cents": -20000, "supplier_cents": 0, "tax_cents": 0}'::jsonb);
+select pg_temp.check('scorecard cash from running the shop, tax at 3% (₱20 paid) and ₱500 of a batch paid from an investment: owner stock ₱500, the figure falls by it and the tax paid (₱1,000 − ₱500 − ₱20 = ₱480); why: profit ₱455 (after ₱45 tax), ₱200 more stock, ₱200 not paid to the supplier yet, ₱25 of tax not paid yet; still adds up',
+  pg_temp.sc_made_adds_up(:'p_inv'::jsonb)
+  and (:'p_inv'::jsonb -> 'cur' ->> 'tax_cents')::int = 4500
+  and (:'p_inv'::jsonb -> 'cash' ->> 'owner_stock_cents')::int = 50000
+  and (:'p_inv'::jsonb -> 'cash' ->> 'made_cents')::int = (:'p'::jsonb -> 'cash' ->> 'made_cents')::int - 50000 - 2000
+  and (:'p_inv'::jsonb -> 'cash' ->> 'made_cents')::int = 48000 and :'p_inv'::jsonb -> 'cash' ->> 'made_status' = 'green'
+  and (:'p_inv'::jsonb -> 'cash' ->> 'stock_cents')::int = 0 and (:'p_inv'::jsonb -> 'cash' ->> 'costs_cents')::int = 52000
+  and (:'p_inv'::jsonb -> 'cash' ->> 'end_cents')::int = 958000
+  and (:'p_inv'::jsonb -> 'now' ->> 'owner_capital_cents')::int = (:'p'::jsonb -> 'now' ->> 'owner_capital_cents')::int + 50000
+  and :'p_inv'::jsonb -> 'cash' -> 'why' = '{"profit_cents": 45500, "buyers_cents": 0, "stock_cents": -20000, "supplier_cents": 20000, "tax_cents": 2500}'::jsonb);
+-- Owed in days of sales at the end of day 20: ₱300 owed ÷ ₱80 a day (₱2,400 sold over the 30 days to it); at the end
+-- of the month before: ₱300 ÷ ₱100 a day (₱1,500 over the 15 days open); usual 7 days (fewer than 10 paid in full)
+select pg_temp.check('scorecard owed in days of sales: 3.75 days (₱300 owed ÷ ₱80 a day), 3.00 at the end of the month before (₱100 a day over 15 days open), usual 7, On track; the month before reads its own end the same way',
+  (:'p'::jsonb -> 'owed_days' ->> 'at_end')::numeric = 3.75 and (:'p'::jsonb -> 'owed_days' ->> 'at_prev_end')::numeric = 3.00
+  and (:'p'::jsonb -> 'owed_days' ->> 'sales_a_day_cents')::int = 8000 and (:'p'::jsonb -> 'owed_days' ->> 'usual_days')::int = 7
+  and :'p'::jsonb -> 'owed_days' ->> 'status' = 'green'
+  and (:'p_m1'::jsonb -> 'owed_days' ->> 'at_end')::numeric = 3.00 and :'p_m1'::jsonb -> 'owed_days' -> 'at_prev_end' = 'null'::jsonb
+  and (:'p_m1'::jsonb -> 'owed_days' ->> 'sales_a_day_cents')::int = 10000 and :'p_m1'::jsonb -> 'owed_days' ->> 'status' = 'green'
+  and round(public.sales_a_day_on(pg_temp.opp_day(:'d0', '20'))) = 8000 and public.sales_a_day_on(pg_temp.opp_day(:'d0', '-16')) is null);
+-- Now, as the shop stands (late in a month its 30 days may hold no sale: both read nothing), and with a ₱500 credit sale
+-- rung a minute ago (in a transaction, then undone), so there is always a figure to compare
+select public.period_report_at(now(), 'month', 0) -> 'owed_days' as od_now, public.collection_stats_at(now()) as cs_now \gset
+begin;
+set local session_replication_role = replica;
+insert into public.sales (id, client_ref, sale_number, business_date, status, subtotal_cents, total_cents, payment_method,
+                          age_verified, created_at, customer_name, balance_cents)
+values (gen_random_uuid(), gen_random_uuid(), 999, public.manila_today(), 'completed', 50000, 50000, 'unpaid', true,
+        now() - interval '1 minute', 'Zed Buyer', 50000);
+select public.period_report_at(now(), 'month', 0) -> 'owed_days' as od_now2, public.collection_stats_at(now()) as cs_now2 \gset
+rollback;
+select pg_temp.check('scorecard owed in days of sales now = Risk''s (collection_stats_at): the same days, status and usual days, with and without a credit sale today',
+  (:'od_now'::jsonb ->> 'at_end')::numeric is not distinct from (:'cs_now'::jsonb ->> 'days_of_sales')::numeric
+  and (:'od_now'::jsonb ->> 'status') is not distinct from (:'cs_now'::jsonb -> 'status' ->> 'days_of_sales')
+  and (:'od_now'::jsonb ->> 'usual_days')::int = (:'cs_now'::jsonb ->> 'usual_days')::int
+  and (:'od_now2'::jsonb ->> 'at_end')::numeric = (:'cs_now2'::jsonb ->> 'days_of_sales')::numeric
+  and :'od_now2'::jsonb ->> 'status' = :'cs_now2'::jsonb -> 'status' ->> 'days_of_sales'
+  and (:'od_now2'::jsonb ->> 'usual_days')::int = (:'cs_now2'::jsonb ->> 'usual_days')::int
+  and (:'od_now2'::jsonb ->> 'at_end')::numeric > 0);
+select pg_temp.check('scorecard status rules: cash from running the shop On track at ₱0 or more and at least the payouts, else Watch, never Act now, none for a week; owed in days On track up to the usual days, Watch to 14, Act now over 14',
+  public.cash_made_rag('month', 200, 200) = 'green' and public.cash_made_rag('month', 199, 200) = 'amber'
+  and public.cash_made_rag('quarter', -1, 0) = 'amber' and public.cash_made_rag('quarter', 0, 0) = 'green'
+  and public.cash_made_rag('week', 500, 0) is null and public.cash_made_rag('week', -500, 0) is null
+  and public.cash_made_rag('month', null, 0) is null
+  and not exists (select 1 from unnest(array['week', 'month', 'quarter']) k, generate_series(-300, 300, 50) m, generate_series(0, 200, 100) y
+                   where public.cash_made_rag(k, m, y) = 'red')
+  and public.owed_days_rag(9, 9) = 'green' and public.owed_days_rag(9.01, 9) = 'amber' and public.owed_days_rag(14, 9) = 'amber'
+  and public.owed_days_rag(14.01, 9) = 'red' and public.owed_days_rag(null, 9) is null and public.owed_days_rag(0, 7) = 'green');
 
 -- ───────── The shelf ─────────
 select pg_temp.check('scorecard daily: one row a day from the period''s first day open to its last day so far; a full shelf of 5 (an inactive flavour counts)',

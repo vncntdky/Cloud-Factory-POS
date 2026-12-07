@@ -23,7 +23,15 @@ export type PeriodReport = { run_at: string; period: Period;
     cost_per_pc_cents: number | null; prev_cost_per_pc_cents: number | null };
   change: { net_pct: number | null; pcs_pct: number | null; profit_pct: number | null; margin_pts: number | null };  // per day open; null when not comparable
   bridge: null | { start_cents: number; volume_cents: number; price_cents: number; cost_cents: number; expenses_cents: number; end_cents: number };
-  cash: { start_cents: number; in_cents: number; capital_cents: number; stock_cents: number; costs_cents: number; payouts_cents: number; other_cents: number; end_cents: number };
+  // stock_cents: stock paid from the company fund (and loose goods); owner_stock_cents: stock the owners paid the supplier
+  // for. made_cents (Cash from running the shop) = in − stock − owner_stock − costs = the sum of why; made_status null for
+  // a week, never red (20261207000000_scorecard_cash_and_owed_days.sql).
+  cash: { start_cents: number; in_cents: number; capital_cents: number; stock_cents: number; costs_cents: number; payouts_cents: number; other_cents: number; end_cents: number;
+    owner_stock_cents: number; made_cents: number; made_status: Rag;
+    why: { profit_cents: number; buyers_cents: number; stock_cents: number; supplier_cents: number; tax_cents: number } };
+  // Owed in days of sales at the end of the period's last day (and of the period before), by payment date; null days
+  // without sales. Status by Risk's rule.
+  owed_days: { at_end: number | null; at_prev_end: number | null; sales_a_day_cents: number | null; usual_days: number; status: Rag };
   now: { cash_cents: number; safe_cents: number; reserve_cents: number; spare_cents: number; on_the_way_cents: number;
     receivables_cents: number; profit_kept_cents: number; owner_capital_cents: number } };
 export type ShelfReport = { run_at: string; period: Period; min_rank_days: 3;
@@ -466,7 +474,7 @@ export function profitTree(p: PeriodReport): TreeLine[] {
     { key: "gp", label: "Gross profit", hint: null, cents: whole(c.gross_profit_cents), total: true },
     { key: "opex", label: "Expenses", hint: "rent, pay, utilities and the rest", cents: whole(c.expenses_cents), out: true },
     { key: "tax", label: "Percentage tax estimate", hint: "your rate × net sales", cents: whole(c.tax_cents), out: true },
-    { key: "np", label: "Net profit", hint: null, cents: whole(c.net_profit_cents), total: true },
+    { key: "np", label: "Net profit", hint: "before income tax", cents: whole(c.net_profit_cents), total: true },
   ];
 }
 
@@ -642,6 +650,42 @@ export function owedRule(r: RiskReport): string {
   return `From ${plural(c.paid_count, "sale")} paid in full: half within ${plural(c.usual_days, "day")}. Late after ${plural(c.late_after, "day")}, Very late after ${c.very_late_after}.`;
 }
 
+/** A figure with its status and what it counts, for a report block (StatusRow). */
+export type StatusLine = { label: string; figure: string; rag: Rag; hint: string };
+
+/** Days the shop had been open by the period's last day (the 30-day sales window is shorter before that). It counts
+ *  from period.first_day (the first sale or stock movement), while sales_a_day_on counts from the first completed sale;
+ *  they differ only if stock came in before the first sale (not on this shop: both 27 Oct), and then only the words
+ *  "since opening" / "over the last 30 days" could be off for a few days, never the figure. */
+function openDays(p: PeriodReport): number {
+  return Math.round(daysBetween(p.period.first_day, p.period.to)) + 1;
+}
+
+/**
+ * Owed in days of sales at the end of the period: what buyers owed at the end of its last day ÷ sales a day over the 30
+ * days to it, with Risk's label, one decimal and status rule (Risk shows the same figure as of now; for This period the
+ * two agree). The line under it: the same at the end of the period before. null without sales to divide by.
+ */
+export function owedDaysRow(p: PeriodReport): (StatusLine & { prev: string | null }) | null {
+  const o = p.owed_days;
+  if (!o || o.at_end === null || o.at_end === undefined) return null;
+  const what =
+    p.period.back === 0
+      ? `what buyers owe now (${peso0(p.now.receivables_cents)})`
+      : `what buyers owed at the end of ${dayName(p.period.to)}`;
+  const perDay =
+    o.sales_a_day_cents !== null
+      ? ` (${peso0(o.sales_a_day_cents)} a day ${openDays(p) < 30 ? "since opening" : "over the last 30 days"})`
+      : "";
+  return {
+    label: "Owed in days of sales",
+    figure: daysText(o.at_end),
+    rag: o.status,
+    hint: `${what}, in days of sales${perDay}. On track up to ${plural(o.usual_days, "day")}, the usual time to collect.`,
+    prev: o.at_prev_end !== null && o.at_prev_end !== undefined ? `${daysText(o.at_prev_end)} at the end of ${prevName(p.period)}` : null,
+  };
+}
+
 /** The period's credit share (Opportunity cost's shelf figures carry it). */
 export function creditShareLine(p: PeriodReport, o: OpportunityReport | null): string | null {
   if (!o) return null;
@@ -651,10 +695,24 @@ export function creditShareLine(p: PeriodReport, o: OpportunityReport | null): s
 
 // ───────── 5. Cash and payouts ─────────
 
-/** The cash walk's amounts in whole pesos that add up exactly (wholeWalk): the moves signed, + in and − out. */
+/** Stock the owners paid the supplier for in the period (0 from a report made before the field existed). */
+function ownerStock(p: PeriodReport): number {
+  return p.cash.owner_stock_cents ?? 0;
+}
+
+/**
+ * The cash walk's amounts in whole pesos that add up exactly (wholeWalk): the moves signed, + in and − out. Stock the
+ * owners paid the supplier for shows on both sides, in Owners in and in Stock, so the end is unchanged and Collected −
+ * Stock − Expenses is Cash from running the shop.
+ */
 function cashWhole(p: PeriodReport) {
   const c = p.cash;
-  const w = wholeWalk(c.start_cents, [c.in_cents, c.capital_cents, -c.stock_cents, -c.costs_cents, -c.payouts_cents, c.other_cents], c.end_cents);
+  const os = ownerStock(p);
+  const w = wholeWalk(
+    c.start_cents,
+    [c.in_cents, c.capital_cents + os, -(c.stock_cents + os), -c.costs_cents, -c.payouts_cents, c.other_cents],
+    c.end_cents,
+  );
   const [collected, capital, stock, costs, payouts, other] = w.moves;
   return { start: w.start, end: w.end, collected, capital, stock, costs, payouts, other };
 }
@@ -662,9 +720,14 @@ function cashWhole(p: PeriodReport) {
 /** Where the cash went, in one sentence, naming only what moved (the walk's whole pesos, so the two agree). */
 export function cashLead(p: PeriodReport): string {
   const w = cashWhole(p);
+  const os = ownerStock(p);
   const ins: string[] = [];
   if (w.collected !== 0) ins.push(`${peso0(w.collected)} came in`);
-  if (w.capital !== 0) ins.push(`${peso0(w.capital)} was put in by the owners`);
+  if (w.capital !== 0) {
+    const stockPart =
+      os <= 0 ? "" : p.cash.capital_cents === 0 ? " (stock they paid the supplier for)" : ` (${peso0(os)} of it stock they paid the supplier for)`;
+    ins.push(`${peso0(w.capital)} was put in by the owners${stockPart}`);
+  }
   const outs: string[] = [];
   const outParts: [number, string][] = [[-w.stock, "stock"], [-w.costs, "expenses"], [-w.payouts, "payouts"]];
   outParts.filter(([v]) => v !== 0).forEach(([v, x], i) => outs.push(`${peso0(v)} ${i === 0 ? "went " : ""}to ${x}`));
@@ -686,6 +749,84 @@ export function cashBridge(p: PeriodReport): { steps: BridgeStep[]; label: strin
   if (w.other !== 0) steps.push(move("Other", w.other));
   steps.push({ label: "End", cents: w.end, kind: "total" });
   return { steps, label: `Cash: ${pesosSaid(w.start)} at the start, ${pesosSaid(w.end)} at the end` };
+}
+
+/** Cash from running the shop in whole pesos: the walk's own Collected − Stock − Expenses, so the row and the walk agree
+ *  to the peso (it equals cash.made_cents rounded). */
+function madeWhole(p: PeriodReport): number {
+  const w = cashWhole(p);
+  return w.collected + w.stock + w.costs;
+}
+
+/** The period by name: "November" for a month, "this week", "last week", "this quarter". */
+function periodName(p: Period): string {
+  return p.kind === "month" ? MONTH_NAMES[manilaParts(p.from).month] : periodWords(p);
+}
+
+/**
+ * Cash from running the shop: its figure, its status from SQL (On track when it covers the payouts, otherwise Watch;
+ * never Act now; null for a week, shown without a chip) and what it counts. null from a report made before the field
+ * existed.
+ */
+export function madeRow(p: PeriodReport): { label: string; cents: number; rag: Rag; hint: string } | null {
+  if (p.cash.made_cents === undefined || p.cash.made_cents === null) return null;
+  const payouts = Math.abs(cashWhole(p).payouts);
+  const rule =
+    p.period.kind === "week" ? "" : payouts > 0 ? ` On track when it covers the payouts (${peso0(payouts)}).` : " On track at ₱0 or more.";
+  return {
+    label: "Cash from running the shop",
+    cents: madeWhole(p),
+    rag: p.period.kind === "week" ? null : p.cash.made_status,
+    hint: `money collected, less stock (whoever paid for it), expenses and tax. Owner money and payouts are left out.${rule}`,
+  };
+}
+
+/**
+ * Why profit and Cash from running the shop differ, in one sentence: the gap, then its parts by size, each in words by
+ * its effect on cash (more owed by buyers, more stock, the supplier paid ahead or later, tax not paid yet). Whole pesos
+ * from wholeWalk(profit, parts, cash), so the parts named add up to the gap: those that pushed the gap's way first, then
+ * any that went against it ("partly offset by"). Every part's wording is a noun phrase ("₱X …"), so either list reads
+ * right. When the two are equal, the parts that cancel out are still named. The owners' stock payments get their own
+ * sentence.
+ */
+export function madeWhy(p: PeriodReport): string | null {
+  const c = p.cash;
+  if (!c.why) return null;
+  const y = c.why;
+  const w = wholeWalk(y.profit_cents, [y.buyers_cents, y.stock_cents, y.supplier_cents, y.tax_cents], madeWhole(p));
+  const [buyers, stock, supplier, tax] = w.moves;
+  const parts = [
+    { cents: buyers, more: `${peso0(buyers)} collected from buyers on earlier sales`, less: `${peso0(-buyers)} more owed by buyers` },
+    { cents: stock, more: `${peso0(stock)} of stock sold down`, less: `${peso0(-stock)} more stock on the shelf and on the way` },
+    { cents: supplier, more: `${peso0(supplier)} not paid to the supplier yet`, less: `${peso0(-supplier)} paid to the supplier for an earlier order` },
+    { cents: tax, more: `${peso0(tax)} of tax not paid yet`, less: `${peso0(-tax)} of tax paid for an earlier period` },
+  ]
+    .filter((x) => x.cents !== 0)
+    .sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents));
+  const words = (xs: typeof parts) => xs.map((x) => (x.cents > 0 ? x.more : x.less)).join(", ");
+  const gap = w.end - w.start;
+  const pp = p.period;
+  const name = periodName(pp);
+  const inName = pp.kind === "month" ? `in ${name}` : name;
+  let first: string;
+  if (gap === 0) {
+    const same = `Profit and cash from running the shop ${pp.back === 0 ? "are the same so far" : "were the same"}`;
+    if (!parts.length && w.start === 0 && noSales(p)) first = `Nothing sold or spent ${pp.back === 0 ? "yet" : inName}.`;
+    else if (!parts.length) first = `${same}.`;
+    else first = `${same}: ${words(parts.filter((x) => x.cents < 0))}, offset by ${words(parts.filter((x) => x.cents > 0))}.`;
+  } else {
+    const lead =
+      gap < 0
+        ? `${peso0(-gap)} of ${name}'s profit ${pp.back === 0 ? "isn't cash yet" : `wasn't cash by the end of the ${pp.kind}`}`
+        : `${peso0(gap)} more cash than profit ${inName}`;
+    const withGap = parts.filter((x) => Math.sign(x.cents) === Math.sign(gap));
+    const against = parts.filter((x) => Math.sign(x.cents) !== Math.sign(gap));
+    first = `${lead}: ${words(withGap)}${against.length ? `; partly offset by ${words(against)}` : ""}.`;
+  }
+  const os = ownerStock(p);
+  return os > 0
+    ? `${first} Cash from running the shop takes off the ${peso0(os)} of stock the owners paid the supplier for, as if the shop paid it; in the chart above, it shows under both Owners in and Stock.`
+    : first;
 }
 
 /** Safe to distribute, the inventory reserve and owner capital (now). */
@@ -817,6 +958,8 @@ export function howLines(s: ShelfReport): string[] {
     "Shelf filled: the average number of flavours on the shelf, by the clock, against a full shelf (the most the shop has had out at once in 90 days). Full means at least 7 in 10 of them, thin 3 in 10 or fewer.",
     "Usual pace: pieces sold a day while there is stock, over the last 90 days. What each empty day costs, and why the shelf was empty, are on Opportunity cost.",
     "Still owed counts every sale not paid in full yet. Usual, Late and Very late come from how long the shop's own buyers took to pay in full (sales paid in full in the last 180 days): half within the usual days, Late once 4 in 5 had been paid, Very late once 19 in 20 had been paid and at least a week after Late (7 and 30 days until 10 are paid).",
+    "Owed in days of sales: what buyers owed at the end of the period, counting each payment on the day it was made, divided by the sales a day over the 30 days to that day (since opening, in the shop's first 30 days). On track up to the usual days to collect, Watch up to 14 days, Act now above: the same rule as Risk, which shows it as of now.",
+    "Cash from running the shop: money collected, less stock paid to the supplier (from the fund or by the owners), expenses and tax paid; it is Collected − Stock − Expenses in the cash walk. Owner money and payouts are left out. A month or quarter is On track when it is ₱0 or more and at least the payouts made in it, otherwise Watch. Weeks have no colour: a week the supplier is paid is usually below ₱0.",
     "Safe to distribute: the same figure as Finance, the lower of profit kept and spare cash (cash less tax, what is owed to suppliers and the inventory reserve). What to hold back before a payout is on Risk.",
     `Products: each flavour by pieces sold a day while it was on the shelf, each line by net sales a day for each flavour on the shelf. Under ${s.min_rank_days} days on the shelf is too few to rank.`,
     "Bottom line: up to three things to act on, in this order: money for the next order, ordering, a late batch, profit, empty shelves, late payers, a payout.",

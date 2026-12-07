@@ -16,6 +16,7 @@ import { Topbar } from "@/components/Topbar";
 import { FinanceNav } from "@/components/finance/FinanceNav";
 import { PartsBars } from "@/components/report/PartsBars";
 import { Status } from "@/components/reports/Status";
+import { StatusRow } from "@/components/reports/StatusRow";
 import { FundBars } from "@/components/risk/FundBars";
 import { ReviewForm } from "@/components/risk/ReviewForm";
 import { RiskRow } from "@/components/risk/RiskRow";
@@ -23,7 +24,6 @@ import { SalesNav } from "@/components/sales/SalesNav";
 import { requireActiveStaff } from "@/lib/auth";
 import { friendlyError } from "@/lib/db-errors";
 import { can } from "@/lib/permissions";
-import type { Rag } from "@/lib/report-status";
 import {
   answer,
   asOf,
@@ -147,22 +147,6 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-/** One line of a block: the label and its hint on the left, the figure and its status on the right. */
-function Row({ label, hint, value, rag }: { label: ReactNode; hint?: ReactNode; value: ReactNode; rag?: Rag }) {
-  return (
-    <>
-      <dt>
-        {label}
-        {hint ? <span className="fin-hint">{hint}</span> : null}
-      </dt>
-      <dd>
-        <span className="risk-dl__value">{value}</span>
-        {rag ? <Status rag={rag} /> : null}
-      </dd>
-    </>
-  );
-}
-
 function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; reviewed: RiskId | null }) {
   const lead = answer(r, isOwner);
   const due = reviewDueText(r);
@@ -275,9 +259,9 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
           <>
             <FundBars {...fund} label={`The fund now and on ${b}'s pick-up, against its cost`} />
             <dl className="cost-list risk-dl">
-              <Row label="Short if paid at order" hint={atOrderHint(r)} value={<Money cents={nb.short_at_order_cents} decimals={0} />} rag={nb.status.at_order} />
-              <Row label="Chance short on pick-up" hint={pickupHint(r)} value={pct(nb.pickup.p_short)} rag={nb.status.pickup} />
-              <Row
+              <StatusRow label="Short if paid at order" hint={atOrderHint(r)} value={<Money cents={nb.short_at_order_cents} decimals={0} />} rag={nb.status.at_order} />
+              <StatusRow label="Chance short on pick-up" hint={pickupHint(r)} value={pct(nb.pickup.p_short)} rag={nb.status.pickup} />
+              <StatusRow
                 label="Profit lost waiting for the money"
                 hint={waitHint(r)}
                 value={<Money cents={nb.pickup.wait_cost_cents} decimals={0} />}
@@ -310,17 +294,17 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
         )}
         <dl className="cost-list risk-dl">
           {c.owed_cents > 0 && (
-            <Row label="Late and Very late" hint={overdueHint(r)} value={<Money cents={overdueCents(r)} decimals={0} />} rag={c.status.buckets} />
+            <StatusRow label="Late and Very late" hint={overdueHint(r)} value={<Money cents={overdueCents(r)} decimals={0} />} rag={c.status.buckets} />
           )}
-          <Row
+          <StatusRow
             label="Owed in days of sales"
             hint={daysOfSalesHint(r)}
             value={c.days_of_sales !== null ? days(c.days_of_sales) : "–"}
             rag={c.status.days_of_sales}
           />
-          <Row label="Sales on credit, last 30 days" hint={creditShareHint(r)} value={pct(c.credit_share_30d)} rag={c.status.credit_share} />
-          <Row label="Largest buyer's share" hint={concentrationHint(r)} value={pct(c.top_buyer_share)} rag={c.status.concentration} />
-          <Row label="Expected bad debt" hint={badDebtHint(r)} value={<Money cents={c.expected_bad_debt_cents} decimals={0} />} rag={c.status.bad_debt} />
+          <StatusRow label="Sales on credit, last 30 days" hint={creditShareHint(r)} value={pct(c.credit_share_30d)} rag={c.status.credit_share} />
+          <StatusRow label="Largest buyer's share" hint={concentrationHint(r)} value={pct(c.top_buyer_share)} rag={c.status.concentration} />
+          <StatusRow label="Expected bad debt" hint={badDebtHint(r)} value={<Money cents={c.expected_bad_debt_cents} decimals={0} />} rag={c.status.bad_debt} />
         </dl>
         <Link className="btn btn--secondary btn--sm risk-action" href="/collectibles">
           Chase on Collectibles
@@ -330,13 +314,13 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
 
       <Section id="stock" title="Stock">
         <dl className="cost-list risk-dl">
-          <Row label="Days of stock left" hint={daysLeftHint(r)} value={s.days_left !== null ? days(s.days_left) : "–"} />
-          {s.order_by && <Row label="Order by" hint={orderByHint(r)} value={orderByDay(r)} rag={s.order_by_status} />}
+          <StatusRow label="Days of stock left" hint={daysLeftHint(r)} value={s.days_left !== null ? days(s.days_left) : "–"} />
+          {s.order_by && <StatusRow label="Order by" hint={orderByHint(r)} value={orderByDay(r)} rag={s.order_by_status} />}
           {s.if_ordered_now && (
-            <Row label="If ordered today" hint={orderedNowHint(r)} value={<Money cents={s.if_ordered_now.cents} decimals={0} />} />
+            <StatusRow label="If ordered today" hint={orderedNowHint(r)} value={<Money cents={s.if_ordered_now.cents} decimals={0} />} />
           )}
           {s.delay_day_cents !== null && (
-            <Row label="Each day's delay" hint={delayHint(r)} value={<Money cents={s.delay_day_cents} decimals={0} />} />
+            <StatusRow label="Each day's delay" hint={delayHint(r)} value={<Money cents={s.delay_day_cents} decimals={0} />} />
           )}
         </dl>
         {s.late_batches.length > 0 ? (
@@ -359,10 +343,10 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
 
       <Section id="payout" title="Payout">
         <dl className="cost-list risk-dl">
-          <Row label="Safe to distribute" hint="what Finance allows: spare cash after the reserve" value={<Money cents={p.safe_cents} decimals={0} />} />
-          <Row label="Hold for the next batch" hint={holdHint(r)} value={<Money cents={p.hold_cents} decimals={0} />} />
-          <Row label="Suggested payout" hint={suggestedHint(r)} value={<Money cents={p.suggested_cents} decimals={0} />} rag={p.status.suggested} />
-          <Row label="Reserve against the next batch" hint={reserveHint(r)} value={<Money cents={p.reserve_cents} decimals={0} />} rag={p.status.reserve} />
+          <StatusRow label="Safe to distribute" hint="what Finance allows: spare cash after the reserve" value={<Money cents={p.safe_cents} decimals={0} />} />
+          <StatusRow label="Hold for the next batch" hint={holdHint(r)} value={<Money cents={p.hold_cents} decimals={0} />} />
+          <StatusRow label="Suggested payout" hint={suggestedHint(r)} value={<Money cents={p.suggested_cents} decimals={0} />} rag={p.status.suggested} />
+          <StatusRow label="Reserve against the next batch" hint={reserveHint(r)} value={<Money cents={p.reserve_cents} decimals={0} />} rag={p.status.reserve} />
         </dl>
         {release && <p className="t-sm muted">{release}</p>}
         {/* Owners and managers both set the inventory reserve (Finance → Overview → Inventory reserve). */}
@@ -374,16 +358,16 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
 
       <Section id="supplier" title="Supplier, product lines and tax">
         <dl className="cost-list risk-dl">
-          <Row label="One supplier's share of goods bought" hint={supplierHint(r)} value={pct(k.top_supplier_share)} rag={k.status.supplier} />
-          <Row label="Product lines on the shelf" hint={linesHint(r)} value={String(k.lines_on_shelf)} rag={k.status.lines} />
+          <StatusRow label="One supplier's share of goods bought" hint={supplierHint(r)} value={pct(k.top_supplier_share)} rag={k.status.supplier} />
+          <StatusRow label="Product lines on the shelf" hint={linesHint(r)} value={String(k.lines_on_shelf)} rag={k.status.lines} />
           {k.week_without_delivery_cents !== null && (
-            <Row
+            <StatusRow
               label="A week without a delivery"
               hint={r.empty_day_cents !== null ? `7 empty days at about ${peso0(r.empty_day_cents)}` : "7 empty days"}
               value={<Money cents={k.week_without_delivery_cents} decimals={0} />}
             />
           )}
-          <Row label="Percentage tax rate" hint={taxHint(r, isOwner)} value={`${r.tax.rate_bp / 100}%`} rag={r.tax.status} />
+          <StatusRow label="Percentage tax rate" hint={taxHint(r, isOwner)} value={`${r.tax.rate_bp / 100}%`} rag={r.tax.status} />
         </dl>
         {isOwner && (
           <Link className="btn btn--secondary btn--sm risk-action" href="/sales/pnl#settings">

@@ -26,7 +26,14 @@ The app's Help → Planning says the same in shorter words.
 | Stock count differences | Counts and losses at landed cost (shown only when there are any) |
 | **Operating profit** | Gross profit + count differences − operating expenses |
 | Percentage tax (est.) | Net sales × the owner's rate |
-| **Net profit** | Operating profit − tax |
+| **Net profit** | Operating profit − tax. Before income tax: none is recorded in the app |
+
+**EBITDA** (what lenders and investors may ask for: profit before loan interest, income tax, and the wear of
+equipment spread over the years it lasts) = Net profit while the shop has no loan, no equipment spread over years
+and no income tax: ₱14,807.80 since opening (6 Dec). Don't add the percentage tax back: it is a tax on sales, a cost
+of selling. So EBITDA equals Operating profit only while the tax rate is 0%; once a rate is set, it stays equal to Net
+profit. When the first loan, the first item over ₱5,000 that lasts more than a year, or an income tax (for example
+the 8% option) is recorded, add back that interest, wear or income tax (`analysis/ebitda-check.md`).
 
 ### Cash flow — Cash (counted when money moves)
 
@@ -42,6 +49,27 @@ The app's Help → Planning says the same in shorter words.
 | **Closing cash** | The result (the Overview draws it as a waterfall) |
 
 Stock paid with the owner's money or an investment isn't cash: it is owner capital, on Balance.
+
+**Cash from running the shop** (operating cash flow, counting stock the owners paid as if the shop paid it; here also
+free cash flow, because the shop buys no equipment)
+= customer receipts − paid for stock, whoever paid (Paid for stock above, plus stock paid with the owner's money or an
+investment) − operating expenses − taxes paid. The same number = change in cash − owner capital put in (capital
+entries + stock the owners paid) + owner distributions. Owner money put in and payouts are left out; stock the owners
+paid counts as stock, so it makes this figure lower, never higher. The Scorecard shows it under Cash and payouts for a
+week, month or quarter: it is Collected − Stock − Expenses in the cash chart above it (there, Owners in and Stock both
+include stock the owners paid, so the chart still ends at the closing cash).
+
+- **Why it differs from net profit**, each part by its effect on cash, adding up exactly: net profit − more owed by
+  buyers − more stock (on the shelf and on the way) + more owed to suppliers + more tax payable. The Scorecard says
+  them in one sentence, the reasons by size, then anything that partly offset them, and adds one when the owners paid
+  stock in the period.
+- **Status**, Month and Quarter: On track at ₱0 or more and at least the payouts made in the period; otherwise Watch.
+  Never Act now: a planned pick-up can take a month below ₱0, and Risk already warns about pick-ups. A week has no
+  colour, because one pick-up swings it.
+- **Read 7 Dec**: October −₱2,799, Watch (₱2,240 collected, less Batch 1's ₱5,039 of stock, which the owners paid);
+  November ₱5,442 against ₱4,232 paid out, On track (₱4,707 of its ₱10,148.60 profit wasn't cash yet: ₱4,170 more
+  owed by buyers, ₱537 more stock); 1–6 Dec ₱2,690, which would fall to −₱6,524 if Batch 4's ₱9,214 were paid from the
+  fund with nothing more collected (Watch, not Act now); since opening ₱5,333 against ₱4,232 paid out, On track.
 
 ### Balance — as of the period's last day
 
@@ -170,7 +198,13 @@ had paid, and at least 7 days after Late. Open balances don't change these days.
 On 30 Nov: 9 / 11 / 18 days from 34 paid. Also: owed in days of sales (owed ÷ net sales a day over the last 30 days),
 the credit share (Not paid yet ÷ net sales, 7 and 30 days), the largest buyer's share of what is owed (worked out
 inside the database by buyer; no name leaves it), and expected bad debt (each balance × a small default rate for its
-age group, from how many paid sales reached that age).
+age group, from how many paid sales reached that age). Risk shows owed in days of sales as of now; the Scorecard
+(Collections) shows it at the end of each period's last day: what buyers owed then ÷ net sales a day over the 30 days
+to that day (over the days open, when fewer), with the same rule (On track up to the usual days, Watch up to 14 days,
+Act now over 14) and the end of the period before under it. For This week and This month the two pages agree. A past
+period is worked out from the records as they are now, so a later void or a payment dated back changes it. Read 7 Dec:
+3.54 days at 31 Oct (usual 7, On track), 12.67 at the end of 30 Nov (₱9,610 owed, ₱759 of sales a day; usual 9,
+Watch).
 
 **Payout.**
 
@@ -272,12 +306,17 @@ With last month picked at the top of Finance, owner and manager together:
 2. Scorecard, Month → Last: read the bottom line. Opportunity cost, Month → Last: fix the largest reason.
 3. Profit & loss: net sales, gross margin, net profit vs the month before.
 4. Cash flow: where the cash went.
-5. Balance: the two totals match; inventory value looks right; Stock on the way and Owed to suppliers match the
+5. Scorecard, Month → Last → Cash and payouts: Cash from running the shop should be at least the month's payouts
+   (On track). Watch means the shop's own cash didn't cover its stock, expenses and payouts (it is below ₱0, or below
+   the payouts). Read the sentence under it: more owed by buyers → collect (step 7); more stock or paid to the
+   supplier → a batch was paid for, which is planned; the owners paid for stock → owner money, also planned.
+6. Balance: the two totals match; inventory value looks right; Stock on the way and Owed to suppliers match the
    open orders.
-6. Receivables: chase everything Late (Risk → Credit); no new credit for anyone Very late.
-7. Restock → Next batch: read the range and its status, and order by the order-by day. The inventory reserve should
+7. Receivables: chase everything Late (Risk → Credit); no new credit for anyone Very late. Owed in days of sales at
+   the month's end (Scorecard → Collections) should be up to the usual days to collect.
+8. Restock → Next batch: read the range and its status, and order by the order-by day. The inventory reserve should
    hold the next batch's Suggested, at least its Minimum: set it right after each order is recorded.
-8. The owner records the distribution, no more than Suggested payout (Risk → Payout), which never exceeds Safe to
+9. The owner records the distribution, no more than Suggested payout (Risk → Payout), which never exceeds Safe to
    distribute.
 
 Each Monday the same two people spend about 10 minutes on Scorecard Week → Last, Opportunity cost Week → Last and the

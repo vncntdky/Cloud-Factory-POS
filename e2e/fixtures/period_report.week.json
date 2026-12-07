@@ -21,14 +21,24 @@
         "owner_capital_cents": 503900
     },
     "cash": {
+        "why": {
+            "tax_cents": 0,
+            "stock_cents": 113460,
+            "buyers_cents": -207000,
+            "profit_cents": 93540,
+            "supplier_cents": 0
+        },
         "in_cents": 0,
         "end_cents": 175000,
+        "made_cents": 0,
         "costs_cents": 0,
+        "made_status": null,
         "other_cents": 0,
         "start_cents": 175000,
         "stock_cents": 0,
         "capital_cents": 0,
-        "payouts_cents": 0
+        "payouts_cents": 0,
+        "owner_stock_cents": 0
     },
     "prev": {
         "pcs": 23,
@@ -83,5 +93,12 @@
         "profit_cents": 93540,
         "prev_net_cents": 112714,
         "prev_profit_cents": 51359
+    },
+    "owed_days": {
+        "at_end": 13.95,
+        "status": "amber",
+        "usual_days": 9,
+        "at_prev_end": 12.03,
+        "sales_a_day_cents": 71333
     }
 }

@@ -255,6 +255,44 @@ the bottom. Commits on `main` hold the code for each step.
       kind, person)` (owner only, newest 500) feeds `app/(staff)/activity/page.tsx`. About 0.2 ms more per checkout in
       the database; the feed answers in 30 ms live, under 60 ms at 100,000 rows. Database 0 | 622.
 
+32. **Two cash figures on the Scorecard, and EBITDA in the guide** (6–7 Dec). The strategy consultant (v2) checked 18
+    standard KPIs against the shop (`analysis/kpi-scorecard.md`, its script `analysis/kpi-scorecard.py`, 350
+    self-checks): 5 are already shown, 9 aren't needed yet (each has a trigger that brings it back), 1 is a yearly habit
+    (confirm the targets at the 4 Jan review) and 3 become 2 numbers on the Scorecard. The EBITDA check
+    (`analysis/ebitda-check.md`) found EBITDA = Net profit here (₱14,807.80 since opening, 6 Dec): a line in the guide
+    and Help, nothing on screen. An app-fit review and an independent recompute (every figure rebuilt from the raw
+    tables, no difference over ₱1) changed the proposal before the build.
+    - **Cash from running the shop** (Scorecard → Cash and payouts: a row with its status, then one sentence on why it
+      differs from profit: the reasons by size, then anything that partly offset them) = collected − stock paid, whoever
+      paid it − expenses − tax paid = the
+      change in cash − owner capital put in + payouts. In the cash walk, Owners in and Stock both include stock the
+      owners paid, so the walk reads Collected − Stock − Expenses and still ends at the closing cash. Live (read 7 Dec):
+      October −₱2,799, November ₱5,442 (₱4,232 paid out), 1–6 Dec ₱2,690, since opening ₱5,333.
+    - **Owed in days of sales** by period (Scorecard → Collections, the top row, with the end of the period before under
+      it) = what buyers owed at the end of the period's last day ÷ net sales a day over the 30 days to that day. Risk's
+      label and rule. Live: 3.54 at 31 Oct, 12.67 at 30 Nov, 11.35 on 6 Dec.
+    - `20261207000000_scorecard_cash_and_owed_days.sql`: `period_report_at` (M5's body plus additions) gains
+      `cash.owner_stock_cents`, `made_cents`, `made_status`, `why` {profit, buyers, stock, supplier, tax} and a top-level
+      `owed_days` {at_end, at_prev_end, sales_a_day_cents, usual_days, status}; internal helpers `cash_made_rag`,
+      `owed_days_rag`, `sales_a_day_on` (revoked from signed-in users). No buyer name is read. Database 0 | 640 (+10 in
+      `scorecard_test.sql`, one with a 3% tax rate and a batch part-paid from an investment; +8 in `golden_test.sql`, on the 30 Nov 18:45 shop: November ₱3,742 Watch, October −₱2,799,
+      the weeks −₱4,004 and ₱5,840, the quarter ₱943, each adding up three ways).
+    - Net profit's hint on Finance → P&L and on the Scorecard says "before income tax". Help (SOP 13's monthly step, the
+      Scorecard topic, Colours, three new words, one problem) and the Finance guide (the Cash flow formula, the EBITDA
+      line, the credit paragraph, the monthly routine) say the same.
+    - **Decisions taken for the build** (7 Dec, from the review and the recompute):
+      - **All stock counts, whoever paid it.** A batch the owners pay for makes the figure lower, not higher. Counting only
+        fund payments, October read +₱2,240 although the owners paid all ₱5,039 of its stock.
+      - **Watch only, never Act now; no colour on a week.** A planned pick-up takes a month below ₱0 (December would read
+        −₱6,524 if Batch 4's ₱9,214 is paid from the fund with nothing more collected), and Risk already warns about
+        pick-ups. Both weeks that would have been Watch were pick-up weeks.
+      - **Owed in days keeps Risk's rule**, so the two pages agree, by payment date at the period's end. 16–22 Nov reads
+        4.66 (live, the same as Risk's figure at that moment; on the 30 Nov test shop Risk's function reads 5.05, because
+        the fixture keeps the voided 22 Nov sale's ₱340, which is ₱0 live).
+      - Not in this build: Bottom line items, a subtotal on Finance → Cash flow, a "% of profit turned into cash" figure
+        (it swung from −111% to 292% in a week), and rating This week / This month "after what is owed to the supplier
+        now" (Risk covers the pick-up).
+
 ## Decisions the owner made
 
 - Funds show gross sales, net sales and "floating" (unpaid and non-cash money).
@@ -340,3 +378,21 @@ the bottom. Commits on `main` hold the code for each step.
   staff; the owner hasn't decided.
 - Each page still crosses the Pacific (Philippines ↔ US East); moving Supabase and Vercel to Singapore would
   speed every tap, but it is a project of its own.
+- **Owed in days of sales and batch-arrival days** (owner to decide; found by the recompute, 7 Dec). The figure divides
+  what is owed by all sales a day, but the usual 9 days is how long credit sales take to be paid: at the usual pace it
+  settles near 7.4 days. Big batch-arrival days push it the wrong way: 29 Nov read Watch (12.03 days) with ₱7,880 owed
+  against ₱7,888 expected at the shop's usual pace; 22 Nov read On track (4.66) with ₱680 Late and ₱240 Very late; on
+  6 Dec ₱8,660 was owed against ₱7,670 expected, about ₱990 slower than usual. Option: keep the number on screen, but
+  rate it on "owed above the usual pace" plus Late / Very late. Risk and the Scorecard would change together. Also:
+  with no sale in the 30 days to a period's end, the figure and its colour are blank on both pages (nothing to divide
+  by), even with money still owed; if the owner wants, show "nothing sold in 30 days" with the amount owed, or rate it
+  Act now when money is owed and nothing sells.
+- **Net sales a day, November against October** (−51%) compares a full month with October's 5 opening days. It passes
+  by itself: Month → Last compares two full months from January (December against November). This month also counts
+  today as a whole day (on 7 Dec at 06:21 December read −62% a day against November; on 6 full days −55%).
+- **Income tax, with the accountant before the first BIR return (about 25 Jan 2027)**: which route the shop takes. The
+  8% option (on sales above ₱250,000, chosen on the first return of the year, sole traders with sales of ₱3M or less)
+  replaces the graduated income tax and the 3% percentage tax; the app's tax line (rate × net sales) can't show its
+  ₱250,000 yearly deduction. If it is chosen, the tax line becomes an income tax, and EBITDA adds it back.
+- **Is the manager a co-owner, or paid by a share of profit?** (owner). A co-owned business is taxed as a corporation;
+  a profit share paid as pay is a running cost, which would lower profit (and EBITDA).

@@ -483,7 +483,7 @@ async function StatementsView({
             )}
             <Line label="Operating profit" cents={pl.operating} total extra={pct(pl.operatingMargin)} />
             <Line label={`Percentage tax (${(pl.taxRate * 100).toFixed(pl.taxRate * 100 % 1 ? 2 : 0)}%, est.)`} cents={pl.tax} out />
-            <Line label="Net profit" cents={pl.netProfit} total extra={pct(pl.netMargin)} />
+            <Line label="Net profit" hint="before income tax" cents={pl.netProfit} total extra={pct(pl.netMargin)} />
           </dl>
           {pl.cogsUncosted > 0 && (
             <p className="t-sm muted">

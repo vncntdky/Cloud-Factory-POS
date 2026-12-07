@@ -77,6 +77,10 @@ under Help & SOPs).
     Late / Very late learned from credit sales paid in full (p80, max(p95, p80 + 7); 7 / 30 under 10 paid).
     **Suggested payout ≤ Safe to distribute**; Hold = max(0, cost − (P20 − fund now)) + a month of running costs.
   - `period_report`, `shelf_report` feed the Scorecard (Week / Month / Quarter × This / Last, `?period=&back=`).
+  - `20261207000000_scorecard_cash_and_owed_days.sql` adds to `period_report_at`: `cash.owner_stock_cents`, `made_cents`
+    (Cash from running the shop = collected − all stock paid, whoever paid − costs), `made_status` (`cash_made_rag`: Watch
+    at worst, null for a week), `why` (profit, buyers, stock, supplier, tax; adds up to made) and `owed_days` (at the
+    period's end, payment date; `sales_a_day_on`, Risk's rule via `owed_days_rag`). EBITDA = Net profit (finance guide and Help glossary; not on any report).
   - Every report is a thin `security definer` wrapper (`is_manager()`) over an internal `*_at(p_at, …)` (revoked from
     `authenticated`). **No report returns a buyer's name** (they group by name inside the database; none calls
     `finance_report` or `batch_report`). Statuses (On track / Watch / Act now) are computed in SQL and always shown with
@@ -100,7 +104,7 @@ under Help & SOPs).
    `supabase/tests/fixtures/`; they wipe the test shop, so nothing runs after them).
 2. **Database tests** on a throwaway local Postgres 16 (needs the `postgresql` package; any data dir):
    `PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash supabase/tests/run.sh` → prints `failures | checks`
-   (622 checks, 0 failures at hand-off).
+   (640 checks, 0 failures at hand-off).
 3. **Apply live** with the Supabase connector's `apply_migration` (same SQL). Changes that delete or update
    data may ask the owner to confirm.
 4. **Live data checks** as the owner, read-only, in a transaction:

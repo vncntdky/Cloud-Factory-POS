@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { Main } from "@/components/Main";
+import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
 import { Topbar } from "@/components/Topbar";
 import { ColumnChart } from "@/components/charts/ColumnChart";
@@ -17,6 +18,7 @@ import { Line } from "@/components/finance/Line";
 import { PartsBars } from "@/components/report/PartsBars";
 import { PeriodChips } from "@/components/reports/PeriodChips";
 import { Status } from "@/components/reports/Status";
+import { StatusRow } from "@/components/reports/StatusRow";
 import { StepBridge } from "@/components/reports/StepBridge";
 import { SalesNav } from "@/components/sales/SalesNav";
 import { BottomLine } from "@/components/scorecard/BottomLine";
@@ -39,8 +41,11 @@ import {
   howLines,
   lineRows,
   lostLine,
+  madeRow,
+  madeWhy,
   opportunityHref,
   owedBars,
+  owedDaysRow,
   owedLead,
   owedRule,
   periodCaption,
@@ -157,6 +162,9 @@ function Report({ sc }: { sc: Scorecard }) {
   const flavours = flavourRows(s);
   const few = tooFew(s);
   const cash = cashBridge(p);
+  const made = madeRow(p);
+  const why = madeWhy(p);
+  const owed = owedDaysRow(p);
   const oppHref = opportunityHref(sc);
 
   return (
@@ -214,13 +222,21 @@ function Report({ sc }: { sc: Scorecard }) {
         })()}
       </Section>
 
-      {/* 4. Collections (now) */}
+      {/* 4. Collections (owed in days at the period's end; still owed now) */}
       <Section
         id="collections"
         title="Collections"
         lead={r ? owedLead(r) : undefined}
         aside={r && r.credit.owed_cents > 0 ? <Status rag={r.credit.status.buckets} /> : undefined}
       >
+        {owed && (
+          <div className="stack stack-2">
+            <dl className="cost-list risk-dl sc-owed">
+              <StatusRow label={owed.label} hint={owed.hint} value={owed.figure} rag={owed.rag} />
+            </dl>
+            {owed.prev && <p className="t-sm muted sc-owed__prev">{owed.prev}</p>}
+          </div>
+        )}
         {r && r.credit.owed_cents > 0 && (() => {
           const b = owedBars(r);
           return <PartsBars title="Still owed now, by how late it is" rows={b.rows} legend={b.legend} table={b.table} />;
@@ -230,16 +246,28 @@ function Report({ sc }: { sc: Scorecard }) {
           const line = creditShareLine(p, o);
           return line ? <p className="t-sm">{line}</p> : null;
         })()}
-        <p className="t-sm muted">Still owed counts every sale not paid in full yet, as of now, whatever the period.</p>
+        <p className="t-sm muted">
+          Owed in days of sales is at the end of the period; Still owed is as of now, every sale not paid in full yet.
+        </p>
       </Section>
 
       {/* 5. Cash and payouts */}
       <Section id="cash" title="Cash and payouts" lead={cashLead(p)}>
         <StepBridge steps={cash.steps} label={cash.label} />
         <p className="t-sm muted">
-          Collected: cash sales and payments from buyers. Owners in: money the owners put in. Stock: payments to suppliers
-          from the company fund. Expenses: running costs and tax paid from it. Payouts: owner distributions.
+          Collected: cash sales and payments from buyers. Owners in: money the owners put in, including stock they paid the
+          supplier for. Stock: payments to suppliers, from the fund or by the owners. Expenses: running costs and tax paid
+          from the fund. Payouts: owner distributions.
         </p>
+        {made && (
+          <div className="stack stack-2">
+            {/* A week has no status: the row shows without a chip. */}
+            <dl className="cost-list risk-dl sc-made">
+              <StatusRow label={made.label} hint={made.hint} value={<Money cents={made.cents} decimals={0} />} rag={made.rag} />
+            </dl>
+            {why && <p className="t-sm sc-made__why">{why}</p>}
+          </div>
+        )}
         <dl className="cost-list sc-now">
           {cashNowLines(p).map((l) => (
             <Line key={l.key} label={l.label} hint={l.hint ?? undefined} cents={l.cents} />

@@ -10,6 +10,12 @@
 // gets period_report.week.json, whose steps rounded one by one would come to ₱1 more than its end). SC=nosales (mock
 // and suite): This month on the 1st with nothing sold yet (1 Nov 10:20, October before it): the Profit section says
 // so, with no change lines and no bridge. Owner: P7.
+// Since 7 Dec: "Owed in days of sales" in Collections (at the end of the period, with the period before's under it) and
+// "Cash from running the shop" under the cash walk (Collected − Stock − Expenses of the walk, Watch below the payouts,
+// no chip on a week) with the sentence on why profit and cash differ; the Quarter's walk shows the owners' ₱5,039 of
+// Batch 1 in Owners in and in Stock; Net profit says "before income tax". The owner's run (no SC) also checks the
+// reasons sentence itself (lib/scorecard.ts madeWhy, compiled on the fly) in cases no fixture reaches: buyers paying down
+// what they owed on either side of the gap, and parts that cancel out to the peso.
 // Owner and manager: the chip on Finance, the four reports asked for together (same period), the period chips (URL and
 // the database calls), the six sections in order, the bottom line (at most 3 sentences, status in words), the figures
 // of the fixtures, one link each to Opportunity cost and Risk, "too few days on the shelf to rank" for a short flavour,
@@ -44,6 +50,23 @@ const bridges = (scope) => scope.locator(".step-bridge").evaluateAll((figs) => f
 const addsUp = (rows) => {
   const v = rows.map((r) => pesoValue(r.slice(r.lastIndexOf(" ") + 1)));
   return v.length >= 2 && v.every(Number.isFinite) && v.slice(1, -1).reduce((a, b) => a + b, v[0]) === v[v.length - 1];
+};
+/** lib/scorecard.ts's pure functions, compiled on the fly with TypeScript's own transpiler (its runtime imports,
+ *  lib/report-period, format and time, import nothing themselves), for sentences no fixture reaches. */
+const loadScorecard = () => {
+  const ts = require("typescript");
+  const path = require("path");
+  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "scorecard-"));
+  try {
+    for (const f of ["scorecard", "report-period", "format", "time"]) {
+      const src = fs.readFileSync(path.join(__dirname, "..", "lib", `${f}.ts`), "utf8");
+      const out = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
+      fs.writeFileSync(path.join(dir, `${f}.js`), out.outputText);
+    }
+    return require(path.join(dir, "scorecard.js"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 };
 
 (async () => {
@@ -100,6 +123,15 @@ const addsUp = (rows) => {
     check("the cash walk still shows, and adds up: ₱2,240, nothing in or out yet",
       walk.join(" | ") === "Start ₱2,240 | Collected ₱0 | Stock ₱0 | Expenses ₱0 | Payouts ₱0 | End ₱2,240" && addsUp(walk), walk.join(" | "));
     check("the credit share line says no sales yet", (await sectionText("Collections")).includes("No sales this month yet."));
+    // The two KPIs on the 1st: nothing made or spent yet (On track at ₱0, no payouts), and October's credit in days.
+    const made = flat(await page.locator(".sc-made").innerText());
+    check("Cash from running the shop ₱0 On track (no payouts: On track at ₱0 or more)",
+      made === "Cash from running the shop money collected, less stock (whoever paid for it), expenses and tax. Owner money and payouts are left out. On track at ₱0 or more. ₱0 On track", made);
+    check("…nothing sold or spent yet", flat(await page.locator(".sc-made__why").innerText()) === "Nothing sold or spent yet.");
+    const owed = flat(await page.locator(".sc-owed").innerText());
+    check("Owed in days of sales 4.3 days On track, sales a day since opening (6 days open)",
+      owed === "Owed in days of sales what buyers owe now (₱5,440), in days of sales (₱1,280 a day since opening). On track up to 7 days, the usual time to collect. 4.3 days On track", owed);
+    check("…3.5 days at the end of October", flat(await page.locator(".sc-owed__prev").innerText()) === "3.5 days at the end of October");
     await page.screenshot({ path: `${__dirname}/shots/scorecard-${ROLE}-nosales.png`, fullPage: true });
     for (const scheme of ["light", "dark"]) {
       const c2 = await browser.newContext({ viewport: { width: 360, height: 780 }, colorScheme: scheme });
@@ -113,6 +145,35 @@ const addsUp = (rows) => {
       await c2.close();
     }
     return done();
+  }
+
+  // The reasons sentence in cases no fixture reaches (madeWhy itself, on the Month fixture's shape, with the golden
+  // shop's own figures): buyers paying down what they owed on either side of the gap, and parts that cancel out.
+  if (ROLE === "owner" && !process.env.SC) {
+    const sc = loadScorecard();
+    const base = JSON.parse(fs.readFileSync(`${__dirname}/fixtures/period_report.json`, "utf8"));
+    const none = { capital_cents: 0, stock_cents: 0, owner_stock_cents: 0, costs_cents: 0, payouts_cents: 0, other_cents: 0 };
+    const mk = (period, cash, why) => ({ ...base, period: { ...base.period, ...period }, cash: { ...base.cash, ...none, ...cash, why } });
+    const cases = [
+      ["profit ahead of cash, partly offset by buyers paying down (1–9 Nov)",
+        mk({ from: "2026-11-01", to: "2026-11-09" },
+          { start_cents: 224000, in_cents: 608000, stock_cents: 519400, costs_cents: 64000, end_cents: 248600, made_cents: 24600 },
+          { profit_cents: 27220, buyers_cents: 416000, stock_cents: -418620, supplier_cents: 0, tax_cents: 0 }),
+        "₱26 of November's profit isn't cash yet: ₱4,186 more stock on the shelf and on the way; partly offset by ₱4,160 collected from buyers on earlier sales."],
+      ["cash ahead of profit, buyers paying down among the reasons (16–22 Nov as Last week)",
+        mk({ kind: "week", back: 1, from: "2026-11-16", to: "2026-11-22", last: "2026-11-22", prev_from: "2026-11-09", prev_to: "2026-11-15" },
+          { start_cents: 100000, in_cents: 584000, end_cents: 684000, made_cents: 584000 },
+          { profit_cents: 200240, buyers_cents: 176000, stock_cents: -513640, supplier_cents: 721400, tax_cents: 0 }),
+        "₱3,838 more cash than profit last week: ₱7,214 not paid to the supplier yet, ₱1,760 collected from buyers on earlier sales; partly offset by ₱5,136 more stock on the shelf and on the way."],
+      ["the same so far, the parts that cancel out still named",
+        mk({}, { start_cents: 0, in_cents: 100000, end_cents: 100000, made_cents: 100000 },
+          { profit_cents: 100000, buyers_cents: 0, stock_cents: -721400, supplier_cents: 721400, tax_cents: 0 }),
+        "Profit and cash from running the shop are the same so far: ₱7,214 more stock on the shelf and on the way, offset by ₱7,214 not paid to the supplier yet."],
+    ];
+    for (const [name, p, want] of cases) {
+      const got = sc.madeWhy(p);
+      check(`the reasons sentence, ${name}`, got === want, got);
+    }
   }
 
   // The way in: Finance → the Scorecard chip.
@@ -204,6 +265,7 @@ const addsUp = (rows) => {
     check("no change a day on any tile, with no quarter before", deltas.length === 0, JSON.stringify(deltas));
     check("price and landed cost a piece, no earlier figure", profit.includes("87 pieces × ₱334 a piece ₱29,080") && profit.includes("87 pieces × ₱175 landed cost a piece (₱15,216)"));
     check("costs in brackets", profit.includes("(₱15,216)") && profit.includes("(₱740)"));
+    check("Net profit says it is before income tax", profit.includes("Net profit before income tax ₱13,124"), profit.slice(profit.lastIndexOf("Net profit") - 20, profit.lastIndexOf("Net profit") + 60));
     check("no profit bridge without a period before", (await section("Profit").locator(".step-bridge").count()) === 0 && !profit.includes("What moved net profit"));
   } else {
     check("net profit ₱9,475, ₱316 a day, ▼ 57% less a day than October (bad news)",
@@ -221,6 +283,7 @@ const addsUp = (rows) => {
       profit.includes("Net profit was ₱9,475: down ₱12,418 on October's pace, mostly from selling fewer pieces a day (−₱12,315)."), profit.slice(0, 200));
     check("price and landed cost a piece, with October's", profit.includes("63 pieces × ₱340 a piece; ₱320 before ₱21,400") && profit.includes("63 pieces × ₱178 landed cost a piece; ₱168 before (₱11,185)"));
     check("costs in brackets", profit.includes("(₱11,185)") && profit.includes("(₱740)"));
+    check("Net profit says it is before income tax", profit.includes("Net profit before income tax ₱9,475"), profit.slice(profit.indexOf("(₱740)"), profit.indexOf("(₱740)") + 80));
     // The bridge: October's net profit at November's length, then each part, to November's: a row a step, in order.
     const steps = await section("Profit").locator(".step-bridge__row").evaluateAll((els) =>
       els.map((e) => `${e.querySelector(".step-bridge__label").textContent} ${e.querySelector(".step-bridge__value").textContent}`));
@@ -286,24 +349,64 @@ const addsUp = (rows) => {
   check("the rule from 34 sales paid in full", col.includes("From 34 sales paid in full: half within 9 days. Late after 11 days, Very late after 18."));
   check(QUARTER ? "the period's credit share (the Quarter's 79.5%)" : "the period's credit share (November's 82.7%)",
     col.includes(QUARTER ? "80% of this quarter's sales were sold on credit" : "83% of this month's sales were sold on credit"));
-  check("owed counts open sales too", col.includes("Still owed counts every sale not paid in full yet"));
+  check("the footnote: owed in days at the end of the period, still owed as of now",
+    col.includes("Owed in days of sales is at the end of the period; Still owed is as of now, every sale not paid in full yet."));
+  // Owed in days of sales (period_report's owed_days): right after the lead, above the bars, with Risk's label, figure
+  // (one decimal) and rule; This period, so "owe now". The period before's figure under it (none for the Quarter).
+  const owedRow = flat(await section("Collections").locator(".sc-owed").innerText());
+  check("Owed in days of sales 13.9 days Watch: what buyers owe now, ₱713 a day, On track up to 9 days",
+    owedRow === "Owed in days of sales what buyers owe now (₱9,950), in days of sales (₱713 a day over the last 30 days). On track up to 9 days, the usual time to collect. 13.9 days Watch",
+    owedRow);
+  check("…the row comes before the Usual / Late / Very late bars",
+    await section("Collections").evaluate((s) => {
+      const row = s.querySelector(".sc-owed"), bars = s.querySelector(".rpt-bars, figure");
+      return !!row && !!bars && !!(row.compareDocumentPosition(bars) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
+  const owedPrev = await section("Collections").locator(".sc-owed__prev").allInnerTexts();
+  check(QUARTER ? "…no line for the period before (no quarter before it)" : "…3.5 days at the end of October",
+    QUARTER ? owedPrev.length === 0 : owedPrev.length === 1 && owedPrev[0].trim() === "3.5 days at the end of October", JSON.stringify(owedPrev));
 
   // 5. Cash and payouts.
   const cash = await sectionText("Cash and payouts");
+  // The Quarter holds Batch 1, which the owners paid the supplier for (₱5,039): it shows in Owners in and in Stock, so
+  // Collected − Stock − Expenses is Cash from running the shop and the end is unchanged.
   check(
-    QUARTER ? "where the cash went since opening" : "where the cash went in November (₱2,240 at the end of October)",
+    QUARTER ? "where the cash went since opening, the owners' stock payment named" : "where the cash went in November (₱2,240 at the end of October)",
     cash.includes(QUARTER
-      ? "Cash went from ₱0 to ₱1,750: ₱19,130 came in; ₱12,408 went to stock, ₱740 to expenses and ₱4,232 to payouts."
+      ? "Cash went from ₱0 to ₱1,750: ₱19,130 came in and ₱5,039 was put in by the owners (stock they paid the supplier for); ₱17,447 went to stock, ₱740 to expenses and ₱4,232 to payouts."
       : "Cash went from ₱2,240 to ₱1,750: ₱16,890 came in; ₱12,408 went to stock, ₱740 to expenses and ₱4,232 to payouts."),
-    cash.slice(0, 200),
+    cash.slice(0, 260),
   );
   const walk = await section("Cash and payouts").locator(".step-bridge__row").evaluateAll((els) =>
     els.map((e) => `${e.querySelector(".step-bridge__label").textContent} ${e.querySelector(".step-bridge__value").textContent}`));
-  check("the cash walk, a row a step: start, collected, stock, expenses, payouts, end",
+  check(QUARTER ? "the cash walk, a row a step: start, collected, owners in, stock (fund and owners), expenses, payouts, end"
+    : "the cash walk, a row a step: start, collected, stock, expenses, payouts, end",
     walk.join(" | ") === (QUARTER
-      ? "Start ₱0 | Collected +₱19,130 | Stock −₱12,408 | Expenses −₱740 | Payouts −₱4,232 | End ₱1,750"
+      ? "Start ₱0 | Collected +₱19,130 | Owners in +₱5,039 | Stock −₱17,447 | Expenses −₱740 | Payouts −₱4,232 | End ₱1,750"
       : "Start ₱2,240 | Collected +₱16,890 | Stock −₱12,408 | Expenses −₱740 | Payouts −₱4,232 | End ₱1,750") && addsUp(walk),
     walk.join(" | "));
+  check("the walk's explanation: owners in includes stock they paid for",
+    cash.includes("Owners in: money the owners put in, including stock they paid the supplier for. Stock: payments to suppliers, from the fund or by the owners."));
+  // Cash from running the shop: Collected − Stock − Expenses of the walk itself, Watch (below the ₱4,232 of payouts).
+  const madeRow = flat(await section("Cash and payouts").locator(".sc-made").innerText());
+  const fromWalk = ["Collected", "Stock", "Expenses"].reduce((a, l) => a + pesoValue(walk.find((x) => x.startsWith(`${l} `)).split(" ").pop()), 0);
+  check(QUARTER ? "Cash from running the shop ₱943 Watch (₱19,130 − ₱17,447 − ₱740)" : "Cash from running the shop ₱3,742 Watch (₱16,890 − ₱12,408 − ₱740)",
+    madeRow === `Cash from running the shop money collected, less stock (whoever paid for it), expenses and tax. Owner money and payouts are left out. On track when it covers the payouts (₱4,232). ${QUARTER ? "₱943" : "₱3,742"} Watch`
+      && fromWalk === (QUARTER ? 943 : 3742),
+    `${madeRow} | walk ${fromWalk}`);
+  const madeWhy = flat(await section("Cash and payouts").locator(".sc-made__why").innerText());
+  check(QUARTER ? "…why profit and cash differ: ₱12,181 = ₱9,950 owed + ₱2,231 stock, and the owners' ₱5,039 of stock"
+    : "…why profit and cash differ: ₱5,733 = ₱4,510 owed by buyers + ₱1,223 more stock",
+    madeWhy === (QUARTER
+      ? "₱12,181 of this quarter's profit isn't cash yet: ₱9,950 more owed by buyers, ₱2,231 more stock on the shelf and on the way. Cash from running the shop takes off the ₱5,039 of stock the owners paid the supplier for, as if the shop paid it; in the chart above, it shows under both Owners in and Stock."
+      : "₱5,733 of November's profit isn't cash yet: ₱4,510 more owed by buyers, ₱1,223 more stock on the shelf and on the way."),
+    madeWhy);
+  check("…the row and its sentence sit between the walk and Safe to distribute",
+    await section("Cash and payouts").evaluate((s) => {
+      const [bridge, made, now] = [".step-bridge", ".sc-made", ".sc-now"].map((q) => s.querySelector(q));
+      return !!(bridge && made && now && bridge.compareDocumentPosition(made) & Node.DOCUMENT_POSITION_FOLLOWING
+        && made.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
   check("Safe to distribute ₱0, reserve ₱8,000, owner capital ₱5,039", /Safe to distribute now .*₱0/.test(cash) && /Inventory reserve .*₱8,000/.test(cash) && /Owner capital .*₱5,039/.test(cash));
   const riskLine = flat(await section("Cash and payouts").locator(".sc-goline").innerText());
   check("one line to Risk: the top risk", /^Act now Top risk: the shelf may empty before Batch 4 arrives, about ₱1,305 expected Risk/.test(riskLine), riskLine);
@@ -333,9 +436,11 @@ const addsUp = (rows) => {
 
   // No number twice: nothing from Opportunity cost's causes and stretches or Risk's odds, concentration or hold.
   const all = await text();
-  // (₱3,652 is both Opportunity cost's payout figure and Risk's short at order, which the bottom line names.)
+  // (₱3,652 is both Opportunity cost's payout figure and Risk's short at order, which the bottom line names. Risk's
+  // "Owed in days of sales" 13.9 days shows here on purpose since 7 Dec: the Scorecard has it at the end of each period,
+  // with Risk's label and rule, and for This period the two agree.)
   const elsewhere = ["Ordered late", "No order day", "Supplier slower", "₱970", "₱2,430", "₱1,461", "₱135", "₱14,609", "₱14,298", "₱3,344",
-    "18.4%", "84.3%", "87.3%", "₱2,211", "13.9", "14 buyers", "₱5,574", "₱4,474", "₱7,257"];
+    "18.4%", "84.3%", "87.3%", "₱2,211", "14 buyers", "₱5,574", "₱4,474", "₱7,257"];
   const found = elsewhere.filter((x) => all.includes(x));
   check("no number from Opportunity cost's causes or Risk's odds", found.length === 0, found.join(", "));
   check("no buyer names", !/Zed|Buyer \d|customer_name/.test(all));
@@ -376,6 +481,18 @@ const addsUp = (rows) => {
         && wkProfit.includes("Net profit was ₱935: up ₱421 on last week's pace, mostly from selling more pieces a day (+₱436)."), wkProfit.slice(0, 200));
     const wkCash = (await bridges(section("Cash and payouts")))[0] ?? [];
     check("…and its cash walk adds up", addsUp(wkCash), wkCash.join(" | "));
+    // A week has no status on Cash from running the shop (a pick-up week is usually below ₱0): the row has no chip, not
+    // an empty one, and no payouts rule in its hint.
+    const wkMade = section("Cash and payouts").locator(".sc-made");
+    check("…Cash from running the shop ₱0 with no status chip",
+      flat(await wkMade.innerText()) === "Cash from running the shop money collected, less stock (whoever paid for it), expenses and tax. Owner money and payouts are left out. ₱0"
+        && (await wkMade.locator(".chip").count()) === 0, flat(await wkMade.innerText()));
+    check("…why: ₱935 of profit isn't cash yet, ₱2,070 more owed, partly offset by ₱1,135 of stock sold down",
+      flat(await section("Cash and payouts").locator(".sc-made__why").innerText())
+        === "₱935 of this week's profit isn't cash yet: ₱2,070 more owed by buyers; partly offset by ₱1,135 of stock sold down.");
+    check("…owed in days 13.9 days Watch, and 12.0 days at the end of last week",
+      /13\.9 days Watch$/.test(flat(await section("Collections").locator(".sc-owed").innerText()))
+        && flat(await section("Collections").locator(".sc-owed__prev").innerText()) === "12.0 days at the end of last week");
   }
   mark = (await getLog()).length;
   await page.getByRole("link", { name: "Last week", exact: true }).click();
@@ -449,8 +566,18 @@ const addsUp = (rows) => {
       for (let el = fig; el && el.tagName !== "MAIN"; el = el.parentElement) if (scroller(el)) scrolls = true;
       return { rows: rows.length, shown: rows.filter(Boolean).length, scrolls };
     }));
+    // (The Quarter's cash walk has 7 steps: Owners in shows for Batch 1, which the owners paid for.)
     check(`360px ${scheme}: ${QUARTER ? "the cash walk" : "both bridges"}: every step's label and amount show, no inner scroll`,
-      fit.length === (QUARTER ? 1 : 2) && fit.every((f) => f.rows === 6 && f.shown === 6 && !f.scrolls), JSON.stringify(fit));
+      fit.length === (QUARTER ? 1 : 2) && fit.every((f) => f.rows === (QUARTER ? 7 : 6) && f.shown === f.rows && !f.scrolls), JSON.stringify(fit));
+    // The two KPI rows fit beside their figures and chips: nothing sticks out of the card.
+    const rowsFit = await p2.locator(".sc-owed, .sc-made").evaluateAll((dls) => dls.map((dl) => {
+      const card = dl.closest("section").getBoundingClientRect();
+      return [...dl.querySelectorAll("dt, dd, .chip")].every((e) => {
+        const b = e.getBoundingClientRect();
+        return b.left >= card.left - 0.5 && b.right <= card.right + 0.5;
+      });
+    }));
+    check(`360px ${scheme}: the Owed in days and Cash from running the shop rows fit the card`, rowsFit.length === 2 && rowsFit.every(Boolean), JSON.stringify(rowsFit));
     await p2.screenshot({ path: `${__dirname}/shots/scorecard-${ROLE}${QUARTER ? "-quarter" : ""}-360-${scheme}.png`, fullPage: true });
     await c2.close();
   }

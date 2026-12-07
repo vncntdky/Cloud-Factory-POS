@@ -519,7 +519,7 @@ export const SOPS: Sop[] = [
           "Open Opportunity cost, Week, Last. If the shelf was empty, read why and fix the largest reason. Each reason says what to do.",
           "Open Risk. Read the top three risks under Risks this week, and act on every one marked Act now.",
           "Owner: set how likely the three assumed risks are (R3 tax, R5 supplier can't supply, R6 a payout leaves the next order short). Under each, tap Set how likely, pick How likely this week, add a note, and tap Save likelihood. Until you do, the page says “Not reviewed this week”.",
-          "First week of the month: Scorecard Month → Last. Each quarter, with the accountant: Quarter → Last (for the BIR 2551Q).",
+          "First week of the month: Scorecard Month → Last. Under Cash and payouts, Cash from running the shop should be at least that month's payouts (On track). Watch means the shop's own cash didn't cover its stock, expenses and payouts (it is below ₱0, or below the payouts): the sentence under it says why (more owed by buyers: collect, SOP 9; more stock: a bigger batch was paid for; the owners paid for stock: owner money, planned). Each quarter, with the accountant: Quarter → Last (for the BIR 2551Q).",
         ],
       },
       {
@@ -721,7 +721,7 @@ export const SCREENS: { screen: string; who: string; what: string; href: string;
     who: "Owner, manager",
     href: "/sales/scorecard",
     managers: true,
-    what: "The report for a week, month or quarter (This or Last) in six sections: bottom line, profit, shelf, collections, cash and payouts, products. Each against the period before, per day open. Links to Opportunity cost and Risk.",
+    what: "The report for a week, month or quarter (This or Last) in six sections: bottom line, profit, shelf, collections (with what buyers owed in days of sales at the end of the period), cash and payouts (with Cash from running the shop: what was collected, less stock, expenses and tax), products. Each against the period before, per day open. Links to Opportunity cost and Risk.",
   },
   {
     screen: "Sales → Finance → Opportunity cost",
@@ -1041,7 +1041,17 @@ export const WORDS: { word: string; meaning: string; managers?: boolean }[] = [
   { word: "Gross profit / margin", meaning: "Net sales minus cost of goods sold; the margin is that as a % of net sales.", managers: true },
   { word: "Operating expenses", meaning: "Salaries, rent, utilities, supplies, payment fees and other costs of running the shop.", managers: true },
   { word: "Percentage tax (est.)", meaning: "An estimate of the tax on net sales at the owner's rate (3% by default). Record the tax you pay under Taxes paid.", managers: true },
+  {
+    word: "EBITDA",
+    meaning: "What lenders and investors may ask for: profit before loan interest, income tax and the wear of equipment spread over years. Here it is the same as Net profit, while the shop has no loan, no equipment and no income tax. Don't add the percentage tax back: it is a tax on sales. Net profit in the app is before income tax (none is recorded). While the tax rate is 0%, it also equals Operating profit.",
+    managers: true,
+  },
   { word: "Cash", meaning: "Money the business holds: drawer, e-wallets and bank. Collected sales and capital in, minus what was paid for stock from the company fund, expenses, taxes and distributions out.", managers: true },
+  {
+    word: "Cash from running the shop",
+    meaning: "Money collected from buyers, less stock paid for (by the company fund or by the owners), expenses and tax paid. Owner money put in and payouts are left out. Scorecard → Cash and payouts: a month or quarter is On track at ₱0 or more and at least the payouts made in it, otherwise Watch; a week has no colour. (Operating cash flow, counting stock the owners paid as if the shop paid it; here also free cash flow, since the shop buys no equipment.)",
+    managers: true,
+  },
   {
     word: "Should be in the register",
     meaning: "The paper cash the shop should hold today: cash received and owner capital put in since opening, minus everything paid out (except payment fees, which come off the e-wallet or bank). The app takes every payment as cash from the drawer. So your count is higher by anything paid by GCash or bank and by a float not recorded as capital. It is lower by cash taken out to keep or deposit, by drawer cash paid to a supplier but not recorded yet, and by capital put in by GCash or bank.",
@@ -1158,6 +1168,11 @@ export const WORDS: { word: string; meaning: string; managers?: boolean }[] = [
     managers: true,
   },
   {
+    word: "Owed in days of sales",
+    meaning: "What buyers owe ÷ net sales a day over the last 30 days: how many days of sales are still with buyers. On track up to the usual days to collect, Watch up to 14 days, Act now over 14. Risk shows it as of now; the Scorecard at the end of each period, next to the end of the period before.",
+    managers: true,
+  },
+  {
     word: "Hold for the next batch",
     meaning: "What to keep before any payout: the part of the next batch's cost that the money coming in by pick-up won't cover (4 times in 5), plus a month of running costs.",
     managers: true,
@@ -1225,6 +1240,11 @@ export const PROBLEMS: { see: string; doThis: string; managers?: boolean }[] = [
   {
     see: "Safe to distribute is ₱0",
     doThis: "Profit kept or spare cash is ₱0 or less. Read the lines in the Owner distributions card to see which. Collect what's owed, wait for sales, or pay what's owed to suppliers and record it (SOP 4). If the inventory reserve is more than the next batch's Suggested (and its Minimum), lower it to that (SOP 14).",
+    managers: true,
+  },
+  {
+    see: "Cash from running the shop says Watch (Scorecard, Month or Quarter)",
+    doThis: "The shop's own cash didn't cover its stock, expenses and payouts (it is below ₱0, or below the payouts). Read the sentence under it. More owed by buyers: chase Late buyers first (SOP 9). More stock, or paid to the supplier: a batch was paid for, which is planned. The owners paid for stock: owner money, also planned. Whatever the reason, pay out no more than Suggested payout (SOP 15).",
     managers: true,
   },
   { see: "A distribution was entered by mistake", doThis: "Owner taps undo next to it in the Distributed list (SOP 15).", managers: true },
@@ -1451,8 +1471,8 @@ export const PLANNING: PlanTopic[] = [
           "Bottom line: up to three sentences on what needs doing first: short for the next order, an order due or late, profit moved, empty shelves, late payers, payout.",
           "Profit: net profit, margin, net sales and pieces (▲ up, ▼ down), price and landed cost a piece, and the profit bridge: volume, price, cost, expenses.",
           "Shelf: the share of time in stock; empty, thin and full days; the usual and full-shelf pace; flavours on the shelf a day; one line to Opportunity cost.",
-          "Collections (now): what is owed, Usual, Late and Very late, and the share of the period's sales on credit.",
-          "Cash and payouts: where the cash went, Safe to distribute, the inventory reserve, owner capital, and one line to Risk.",
+          "Collections: Owed in days of sales at the end of the period, with the end of the period before under it; then, as of now, what is still owed, Usual, Late and Very late; and the share of the period's sales on credit.",
+          "Cash and payouts: where the cash went; Cash from running the shop, with one sentence on why it differs from profit; Safe to distribute, the inventory reserve, owner capital, and one line to Risk.",
           "Products: flavours by pieces sold a day on the shelf, lines by net sales a day for each flavour on the shelf. Under 3 days on the shelf (a line's flavours added together) is “too few days on the shelf to rank”.",
         ],
       },
@@ -1461,6 +1481,23 @@ export const PLANNING: PlanTopic[] = [
         text: [
           "Week runs Monday to Sunday. This = from the period's first day to today; Last = the whole period before.",
           "Each number shows once: why the shelf was empty is on Opportunity cost; the money odds, buyers' shares and the payout hold are on Risk.",
+        ],
+      },
+      {
+        title: "Cash from running the shop",
+        text: [
+          "Money collected from buyers, less stock paid for (whoever paid: the company fund or the owners), expenses and tax paid. Owner money put in and payouts are left out. In the cash chart above it, it is Collected − Stock − Expenses. It answers: did the shop's own trading pay for its stock and its payouts?",
+          "Stock the owners paid for is taken off here as if the shop paid it (in the cash chart above, it shows under both Owners in and Stock), so it makes this figure lower, never higher. Example, read 7 Dec: October −₱2,799 (₱2,240 collected, less Batch 1's ₱5,039 of stock, which the owners paid); November ₱5,442 against ₱4,232 paid out; since opening ₱5,333.",
+          "The sentence under it says why it differs from net profit, the reasons by size, then anything that partly offset them: more owed by buyers (or collected from buyers on earlier sales), more stock on the shelf and on the way (or stock sold down), what is still to pay the supplier (or was paid for an earlier order), tax not paid yet. They add up exactly. November: ₱4,707 of its ₱10,149 profit wasn't cash yet, ₱4,170 more owed by buyers and ₱537 more stock.",
+          "Month and Quarter: On track at ₱0 or more and at least the payouts made in the period; otherwise Watch. Never Act now: a month with a planned pick-up can go below ₱0 (December, ₱2,690 on 6 Dec, would fall to −₱6,524 if Batch 4's ₱9,214 were paid from the fund with nothing more collected), and Risk already warns about pick-ups. A week has no colour: one pick-up swings it.",
+        ],
+      },
+      {
+        title: "Owed in days of sales",
+        text: [
+          "What buyers owed at the end of the period's last day ÷ net sales a day over the 30 days to that day (over the days open, when fewer). The same figure and rule as Risk, which shows it as of now; for This week and This month the two agree.",
+          "On track up to the usual days to collect, Watch up to 14 days, Act now over 14. Read 7 Dec: 3.5 days at the end of October (usual 7 then: On track) and 12.7 at the end of November (₱9,610 owed, ₱759 of sales a day; usual 9: Watch).",
+          "It jumps after a batch arrives, because many buyers take pieces on credit the same day (29–30 Nov: ₱10,640 of sales, 81% Not paid yet), while none of that new credit is Late yet. Judge it on the month, and read Late and Very late with it.",
         ],
       },
       {
@@ -1499,7 +1536,8 @@ export const PLANNING: PlanTopic[] = [
             ["Short if paid at order", "₱0", "Above ₱0 while the supplier's terms are unknown", "Above ₱0 when paying at order"],
             ["Profit lost waiting for the money", "Under ₱100", "₱100 or more", "One empty day's profit or more"],
             ["Late / Very late", "Nothing Late", "Anything Late", "Anything Very late"],
-            ["Owed in days of sales", "Up to the usual days to collect", "Up to 14 days", "Over 14 days"],
+            ["Owed in days of sales (Risk: now; Scorecard: end of each period)", "Up to the usual days to collect", "Up to 14 days", "Over 14 days"],
+            ["Cash from running the shop (Month, Quarter; weeks have no colour)", "The shop's own cash covers the payouts: ₱0 or more, and at least the payouts", "Otherwise", "– (never: a planned pick-up can take a month below ₱0)"],
             ["Share of sales on credit", "80% or less", "Over 80% (7 or 30 days) while the terms are unknown", "–"],
             ["Largest buyer's share of what is owed", "Up to 25%", "Over 25%", "Over 50%, or the largest balance is Late"],
             ["Expected bad debt", "Up to 5% of owed", "Over 5%", "Over 10%"],
