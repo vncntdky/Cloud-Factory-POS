@@ -472,7 +472,9 @@ if __name__ == "__main__":
             share = pct(F(made, np_), 0) if np_ > 0 else "-"
             print(f"{name:14}{peso(made):>12}{peso(np_, 2):>12}{share:>16}{peso(payouts):>10}  {st:9} {walk_text(walk)}")
     print(f"  December so far {peso(dec_made)}; after Batch 4's pick-up ({peso(T['suppliers_owed'])}) it would be "
-          f"{peso(dec_after_pickup)} unless buyers pay {peso(dec_buyers_needed)} more in December (they owe {peso(T['receivables'])}).\n")
+          f"{peso(dec_after_pickup)} unless buyers pay {peso(dec_buyers_needed)} more in December (they owe {peso(T['receivables'])}).")
+    nov_made, _, _, nov_np = cash_made("2026-11-01", "2026-11-30")
+    print(f"  November: {peso(nov_np - nov_made)} of net profit was not cash yet (the Scorecard sentence's example).\n")
 
     print("B. OWED IN DAYS OF SALES (DSO) at the period's last day: owed / (net sales of the 30 days to it / open days, max 30)")
     print(f"{'Last day':12}{'Owed':>10}{'Sales a day':>13}{'Days':>7}  Usual  Status")
@@ -480,7 +482,13 @@ if __name__ == "__main__":
         x, pdy, owed = owed_days(e)
         print(f"{e:12}{peso(owed):>10}{peso(pdy):>13}{float(x):>7.2f}  {COLL[e]['usual']:>5}  {owed_status(x, COLL[e]['usual'])}")
     print(f"  Back to 9 days at today's sales frees about {peso(freed_at_target)} of cash "
-          f"({float(dso_now - 9):.2f} days x {peso(sales_a_day)} a day).\n")
+          f"({float(dso_now - 9):.2f} days x {peso(sales_a_day)} a day).")
+    arr_days = [x for x in DAYS if x[0] in ("2026-11-29", "2026-11-30")]
+    a_net, a_credit = sum(x[4] for x in arr_days), sum(x[7] for x in arr_days)
+    print(f"  Batch 3's arrival days (29-30 Nov): {peso(a_net)} of sales, {pct(F(a_credit, a_net), 0)} on credit; "
+          f"Risk: Late after {RISK_CREDIT['late_after']} days, oldest balance {RISK_CREDIT['oldest_days']} days, "
+          f"Late + Very late {peso(RISK_CREDIT['late_cents'] + RISK_CREDIT['very_late_cents'])}, "
+          f"{RISK_CREDIT['paid_count']} sales paid in full.\n")
 
     print("ALREADY SHOWN (five to watch): net sales a day vs the period before, gross margin, operating / net margin,")
     print("profit lost to empty shelves (about / up to)")

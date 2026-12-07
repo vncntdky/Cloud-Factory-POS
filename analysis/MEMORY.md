@@ -85,6 +85,12 @@ and 1.09 devices a day. Devices sold out on 30 Nov 08:14; 9 pods on the shelf.
   7–30 days. Delivery blended with a 7-day prior. Collections learned from sales paid in full only. No spare stock by
   flavour class.
 
+## KPI scorecard (consultant v2, 6 Dec, `kpi-scorecard.*`; proposed, owner to approve at the 4 Jan review)
+- 18 library KPIs: 5 shown, 9 not now (triggers), targets yearly, add 2. Five to watch: net sales a day, gross margin,
+  profit lost to empty shelves, cash from running the shop, owed in days of sales. EBITDA = net profit (not added).
+- **Cash from running the shop** (= free cash flow): Oct P2,240, Nov P5,442, Dec 1-6 P2,690; target >= P0, >= payouts.
+- **Owed in days of sales** by period (Risk's rule): 3.54 (31 Oct), 12.67 (30 Nov), 11.35 (6 Dec, Watch); target <= 9.
+
 ## Batches
 
 | Batch | Ordered | Arrived | Pieces | Cost with fees | Paid |
