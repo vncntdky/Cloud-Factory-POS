@@ -36,19 +36,21 @@ select pg_temp.check('golden 30 Nov: Finance matches the consultant (net ₱29,0
   (:'g_fin'::jsonb -> 'end' ->> 'net')::numeric = 2908000 and (:'g_fin'::jsonb -> 'end' ->> 'cogs')::numeric = 1521620
   and (:'g_fin'::jsonb -> 'end' ->> 'collected')::numeric = 1913000 and (:'g_fin'::jsonb -> 'end' ->> 'receivables')::numeric = 995000
   and (:'g_fin'::jsonb -> 'end' ->> 'sales')::numeric = 66 and jsonb_array_length(:'g_fin'::jsonb -> 'receivables') = 17);
-select pg_temp.check('golden 30 Nov: running costs ₱740, payout ₱4,232, company paid suppliers ₱12,408, owners ₱5,039 (Batch 1) = owner capital, no tax',
+select pg_temp.check('golden 30 Nov: running costs ₱740, payout ₱4,232, company paid suppliers ₱12,408, owners ₱5,039 (Batch 1, kept in) = owner capital, nothing owed to the owner, no tax',
   (:'g_fin'::jsonb -> 'end' ->> 'opex')::numeric = 74000 and (:'g_fin'::jsonb -> 'end' ->> 'distributions')::numeric = 423200
   and (:'g_fin'::jsonb -> 'end' ->> 'paid_company')::numeric = 1240800 and (:'g_fin'::jsonb -> 'end' ->> 'paid_owner')::numeric = 503900
   and (:'g_fin'::jsonb -> 'end' ->> 'capital')::numeric = 503900 and (:'g_fin'::jsonb -> 'end' ->> 'capital_cash')::numeric = 0
-  and (:'g_fin'::jsonb -> 'end' ->> 'tax_payable')::numeric = 0 and (:'g_fin'::jsonb -> 'end' ->> 'tax_rate_bp')::numeric = 0);
+  and (:'g_fin'::jsonb -> 'end' ->> 'tax_payable')::numeric = 0 and (:'g_fin'::jsonb -> 'end' ->> 'tax_rate_bp')::numeric = 0
+  and (:'g_fin'::jsonb -> 'end' ->> 'owed_owner')::numeric = 0 and (:'g_fin'::jsonb -> 'end' ->> 'owner_lent')::numeric = 0);
 select pg_temp.check('golden 30 Nov: inventory ₱2,230.80 at landed cost, nothing on the way, nothing owed to suppliers',
   (:'g_fin'::jsonb -> 'end' ->> 'inventory')::numeric = 223080 and (:'g_fin'::jsonb -> 'end' ->> 'on_the_way')::numeric = 0
   and (:'g_fin'::jsonb -> 'end' ->> 'owed_suppliers')::numeric = 0 and (:'g_fin'::jsonb -> 'end' ->> 'cash')::numeric = 175000);
 :as_owner
-select pg_temp.check('golden 30 Nov: the balance adds up (cash + owed by buyers + inventory + on the way = tax + owed to suppliers + owner capital + profit kept) and batch statements tie to the shelf',
+select pg_temp.check('golden 30 Nov: the balance adds up (cash + owed by buyers + inventory + on the way = tax + owed to suppliers + owed to the owner + owner capital + profit kept) and batch statements tie to the shelf',
   ((:'g_fin'::jsonb -> 'end' ->> 'cash')::numeric + (:'g_fin'::jsonb -> 'end' ->> 'receivables')::numeric
    + (:'g_fin'::jsonb -> 'end' ->> 'inventory')::numeric + (:'g_fin'::jsonb -> 'end' ->> 'on_the_way')::numeric)
   = ((:'g_fin'::jsonb -> 'end' ->> 'tax_payable')::numeric + (:'g_fin'::jsonb -> 'end' ->> 'owed_suppliers')::numeric
+     + (:'g_fin'::jsonb -> 'end' ->> 'owed_owner')::numeric
      + (:'g_fin'::jsonb -> 'end' ->> 'capital')::numeric + (:'g_fin'::jsonb -> 'end' ->> 'retained')::numeric)
   and (select abs(sum(stock_cents) - (:'g_fin'::jsonb -> 'end' ->> 'inventory')::numeric) <= count(*) from public.batch_statements()));
 reset role;
@@ -194,7 +196,7 @@ select pg_temp.golden_run('period_m1', format('select public.period_report_at(%L
 select pg_temp.golden_run('period_w1', format('select public.period_report_at(%L::timestamptz, %L, %s)', :'g_at', 'week', 1));
 select pg_temp.golden_run('period_w2', format('select public.period_report_at(%L::timestamptz, %L, %s)', :'g_at', 'week', 2));
 select pg_temp.golden_run('period_q', format('select public.period_report_at(%L::timestamptz, %L, %s)', :'g_at', 'quarter', 0));
-select pg_temp.check('golden scorecard, November: Cash from running the shop ₱3,742, Watch (below the ₱4,232 payout); why: profit ₱9,475, ₱4,510 more owed by buyers, ₱1,223 more stock; = Finance''s Δcash − Δowner capital + payouts for 1-30 Nov',
+select pg_temp.check('golden scorecard, November: Cash from running the shop ₱3,742, Watch (below the ₱4,232 payout); why: profit ₱9,475, ₱4,510 more owed by buyers, ₱1,223 more stock; = Finance''s Δcash − Δ(owner capital + owed to the owner) + payouts for 1-30 Nov',
   pg_temp.sc_made_adds_up(pg_temp.g('period_m'))
   and pg_temp.gn('period_m', '{cash,made_cents}') = 374200 and pg_temp.gt('period_m', '{cash,made_status}') = 'amber'
   and pg_temp.gn('period_m', '{cash,payouts_cents}') = 423200 and pg_temp.gn('period_m', '{cash,owner_stock_cents}') = 0
@@ -202,7 +204,8 @@ select pg_temp.check('golden scorecard, November: Cash from running the shop ₱
       = '{"profit_cents": 947500, "buyers_cents": -451000, "stock_cents": -122300, "supplier_cents": 0, "tax_cents": 0}'::jsonb
   and pg_temp.gn('period_m', '{cash,made_cents}')
       = ((:'g_f1'::jsonb ->> 'cash')::numeric - (:'g_f0'::jsonb ->> 'cash')::numeric)
-        - ((:'g_f1'::jsonb ->> 'capital')::numeric - (:'g_f0'::jsonb ->> 'capital')::numeric)
+        - ((:'g_f1'::jsonb ->> 'capital')::numeric + (:'g_f1'::jsonb ->> 'owed_owner')::numeric
+           - (:'g_f0'::jsonb ->> 'capital')::numeric - (:'g_f0'::jsonb ->> 'owed_owner')::numeric)
         + ((:'g_f1'::jsonb ->> 'distributions')::numeric - (:'g_f0'::jsonb ->> 'distributions')::numeric));
 select pg_temp.check('golden scorecard, November: owed in days of sales 13.95 (₱9,950 ÷ ₱713.33 a day), Watch (usual 9); 3.54 at the end of October',
   pg_temp.gn('period_m', '{owed_days,at_end}') = 13.95 and pg_temp.gn('period_m', '{owed_days,at_prev_end}') = 3.54

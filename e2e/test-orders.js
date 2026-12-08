@@ -1,7 +1,8 @@
 // End-to-end: an order from ordering to Arrived. Mock: mock-restock.js with ORDER=1 (Batch 2 ordered 3 days ago from
-// Vape Hub: 10 Mint + 6 Strawberry at ₱210, ₱200 shipping = ₱3,560; ₱1,000 down with the owner's money).
+// Vape Hub: 10 Mint + 6 Strawberry at ₱210, ₱200 shipping = ₱3,560; ₱1,000 down with the owner's money, to be paid back).
 // Owner or manager (ROLE): Restock, the order's page (payments, Arrived, back on the way, remove), Reorder (pieces on
-// the way, days to arrive), Finance (stock on the way, owed to suppliers), and a delivery received with nothing paid.
+// the way, days to arrive), Finance (stock on the way, owed to suppliers, the owner's downpayment to be paid back: the
+// owner marks it kept in), the order form's Paid from and pay-back tick, and a delivery received with nothing paid.
 // Moving pick-up payments when the day it arrived changes: back on the way keeps their days and says so; Arrived on a
 // later day, or the day edited on the batch page or (owner) on its report, offers Move or Keep the day.
 const { chromium } = require("playwright");
@@ -48,8 +49,27 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
   const sup = txt(await page.locator("#suppliers").innerText());
   check("balance: orders and suppliers list the order", /Batch 2 On the way/.test(sup) && /costs ₱3,560 · paid ₱1,000/.test(sup) && /₱2,560 owed/.test(sup), sup.slice(0, 200));
   const cap = txt(await page.locator("#capital").innerText());
-  check("balance: the owner's downpayment is owner capital", /₱1,000 owner's money for Batch 2/.test(cap), cap.slice(0, 200));
+  check("balance: the owner's downpayment is to be paid back: owed to the owner ₱1,000, owner capital ₱4,800",
+    /₱1,000 owner's money for Batch 2 ?To be paid back/.test(cap) && /kept in ₱4,800 · owed ₱1,000/.test(cap)
+      && /Owed to the owner owner money to be paid back ₱1,000/.test(bs) && /Owner capital kept in the shop ₱4,800/.test(bs), `${cap.slice(0, 200)} | ${bs.slice(0, 400)}`);
   check("balance: no sideways scroll", await noScroll());
+  if (ROLE === "owner") {
+    // The owner keeps it in the shop instead: owner capital ₱5,800, nothing owed to the owner.
+    await page.locator("#capital").getByRole("button", { name: "Mark kept in" }).click();
+    await page.waitForURL(/capital=marked/, { waitUntil: "commit" });
+    await page.getByText("Saved: owner money marked.").waitFor();
+    const mark = (await state()).log.filter((l) => l.rpc === "set_owner_money_mark").at(-1)?.body;
+    const bs2 = txt(await page.locator("#bs-t").locator("xpath=../..").innerText());
+    const cap2 = txt(await page.locator("#capital").innerText());
+    check("owner marks the downpayment kept in: owner capital ₱5,800, nothing owed to the owner, and it still adds up",
+      mark?.p_kind === "batch_payment" && mark?.p_pay_back === false && /₱1,000 owner's money for Batch 2 ?Kept in/.test(cap2) && /kept in ₱5,800 · owed ₱0/.test(cap2)
+        && /Owner capital kept in the shop ₱5,800/.test(bs2) && !/Owed to the owner/.test(bs2)
+        && /Total assets ₱([\d,]+)/.exec(bs2)?.[1] === /Owed \+ owners' share ₱([\d,]+)/.exec(bs2)?.[1]
+        && (await page.locator("#capital").getByRole("button", { name: "Mark to be paid back" }).count()) === 1, `${JSON.stringify(mark)} | ${cap2.slice(0, 200)}`);
+  } else {
+    check("manager: no Mark button; only the owner marks owner money", (await page.locator("#capital").getByRole("button", { name: /^Mark/ }).count()) === 0
+      && /Only the owner records owner money and marks it to be paid back or kept in\./.test(cap));
+  }
   await page.goto(`${B}/sales/pnl`);
   const dist = txt(await page.locator("#distributions").innerText());
   check("overview: what is owed to suppliers is held back from spare cash", /Owed to suppliers orders and deliveries not paid yet \(₱2,560\)/.test(dist), dist.slice(0, 300));
@@ -91,13 +111,21 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
   await page.getByRole("button", { name: /^Edit Company fund payment/ }).click();
   const e = page.locator("form[aria-label='Edit payment']");
   await e.locator("input[name=amount]").fill("500");
-  await e.getByRole("radio", { name: "Investment" }).click();
+  if (ROLE !== "owner") {
+    // Only the owner changes a payment to an investment; a manager switches between the company fund and the owner's money.
+    await e.getByRole("radio", { name: "Investment" }).click();
+    await e.getByRole("button", { name: "Save changes" }).click();
+    await e.getByText("Only the owner decides whether the owner's money is paid back").waitFor();
+    check("manager: a company payment can't be changed to an investment (only the owner)", true);
+  }
+  const editTo = ROLE === "owner" ? "Investment" : "Owner's money";
+  await e.getByRole("radio", { name: editTo }).click();
   await e.getByRole("button", { name: "Save changes" }).click();
   await page.waitForURL(/paid=edited/, { waitUntil: "commit" });
   await page.getByText("Payment updated.").waitFor();
   const up = await last("update_batch_payment");
-  check("payment edited: amount and whose money", up?.p?.amount_cents === 50000 && up?.p?.source === "investment", JSON.stringify(up));
-  await page.getByRole("button", { name: /^Remove Investment payment/ }).click();
+  check("payment edited: amount and whose money", up?.p?.amount_cents === 50000 && up?.p?.source === (ROLE === "owner" ? "investment" : "owner"), JSON.stringify(up));
+  await page.getByRole("button", { name: new RegExp(`^Remove ${editTo} payment of 500\\b`) }).click();
   await page.waitForURL(/paid=removed/, { waitUntil: "commit" });
   await page.getByText("Payment removed.").waitFor();
   check("payment removed", /₱2,560 still to pay/.test(txt(await page.locator("#payments").innerText())));
@@ -294,6 +322,25 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
 
   // An order with a piece that has no cost: what is owed isn't known, so Arrived asks for the amount paid.
   await page.goto(`${B}/restock/order`);
+  // How it was paid: the company fund says where it was paid from; the owner's money is to be paid back unless the owner
+  // unticks it (a manager sees it, read only).
+  const paySec = page.locator('section[aria-labelledby="pay-t"]');
+  const from = paySec.getByRole("radiogroup", { name: "Paid from" });
+  check("order form: Company fund, Paid from Cash · GCash · Maya · Bank (Cash picked)",
+    (await paySec.getByRole("radio", { name: "Company fund" }).getAttribute("aria-checked")) === "true"
+      && (await from.getByRole("radio").allInnerTexts()).join(" · ") === "Cash · GCash · Maya · Bank"
+      && (await from.getByRole("radio", { name: "Cash", exact: true }).getAttribute("aria-checked")) === "true");
+  await paySec.getByRole("radio", { name: "Owner's money" }).click();
+  const payText = txt(await paySec.innerText());
+  check(ROLE === "owner" ? "order form: Owner's money has the tick To be paid back to the owner, ticked; no Paid from"
+                         : "order form (manager): Owner's money says it is to be paid back and the owner can change it; no tick, no Paid from",
+    (ROLE === "owner"
+      ? await paySec.getByRole("checkbox", { name: /To be paid back to the owner/ }).isChecked() && /Owed to the owner: paid back before any profit payout\./.test(payText)
+      : (await paySec.getByRole("checkbox").count()) === 0 && /To be paid back to the owner \(the owner can change this on Finance → Balance\)\./.test(payText))
+      && (await paySec.getByRole("radiogroup", { name: "Paid from" }).count()) === 0, payText.slice(0, 400));
+  await paySec.getByRole("radio", { name: "Investment" }).click();
+  check("order form: an investment is kept in the shop", /Counts as owner capital: kept in the shop, not paid back\./.test(txt(await paySec.innerText())));
+  await paySec.getByRole("radio", { name: "Company fund" }).click();
   await page.getByLabel("Pieces of XBLACK MAX Pods · Mango").fill("3");
   await page.getByLabel("Cost per piece of XBLACK MAX Pods · Mango").fill("");
   await page.getByRole("radio", { name: "Cash on pick-up" }).click();

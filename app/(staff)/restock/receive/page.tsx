@@ -48,6 +48,7 @@ export default async function ReceiveBatchPage({ searchParams }: { searchParams:
               </p>
               <ReceiveForm
                 mode="receive"
+                isOwner={can(profile, "editSettings")}
                 products={products.map((p) => ({
                   id: p.id,
                   brand: p.brand,

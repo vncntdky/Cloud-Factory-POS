@@ -1,17 +1,45 @@
 "use client";
 
-// Owner distributions (owner): up to what's safe to distribute, split owner : manager.
+// Owner distributions (owner): up to what's safe to distribute, split owner : manager, paid from a place (Cash, GCash,
+// Maya or Bank). Nothing is safe to distribute while anything is owed to the owner: the owner is paid back first.
 import { useState } from "react";
 import { releaseProfits, type RestockFormState } from "@/app/(staff)/restock/actions";
 import { Icon } from "@/components/Icon";
 import { Money } from "@/components/Money";
-import { centsToInput, toCents } from "@/lib/format";
+import { PlaceHint, WalletChoice, type Balances } from "@/components/finance/MoneyForms";
+import { centsToInput, pesos, toCents } from "@/lib/format";
 import { splitProfit } from "@/lib/pnl";
 import { useFormAction } from "@/lib/use-form-action";
+import type { Wallet } from "@/lib/wallets";
 
-export function ReleaseForm({ available, split }: { available: number; split: { owner: number; manager: number } }) {
+/** Why nothing is safe to distribute, by cause: the owner is owed (and why they can't be paid back yet), or the lines. */
+function nothingSafe(owed: number, canPayBack: number, reserveDue: boolean) {
+  if (owed <= 0) return "Nothing is safe to distribute yet. See the lines above for what holds it back.";
+  if (canPayBack > 0) return `Nothing is safe to distribute until the owner is paid back (${pesos(canPayBack)} can be paid back now).`;
+  if (reserveDue) return "Nothing is safe to distribute: set the next reserve, then pay the owner back.";
+  return "Nothing is safe to distribute until the owner is paid back; no cash is left after tax, suppliers and the reserve yet.";
+}
+
+export function ReleaseForm({
+  available,
+  split,
+  owed = 0,
+  canPayBack = 0,
+  reserveDue = false,
+  balances,
+}: {
+  available: number;
+  split: { owner: number; manager: number };
+  /** Owed to the owner, what can be paid back now and whether Finance asks for the next reserve (the reason line). */
+  owed?: number;
+  canPayBack?: number;
+  reserveDue?: boolean;
+  /** What each place holds in the records, for the "holds only" hint. */
+  balances?: Balances;
+}) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(available > 0 ? centsToInput(available) : "");
+  const [wallet, setWallet] = useState<Wallet>("cash");
   const [state, onSubmit, pending] = useFormAction<RestockFormState>(releaseProfits, null);
   const cents = toCents(amount) ?? 0;
   const s = splitProfit(Math.max(0, cents), split.owner, split.manager);
@@ -28,7 +56,7 @@ export function ReleaseForm({ available, split }: { available: number; split: { 
         >
           Record distribution
         </button>
-        {available <= 0 && <p className="field__hint">Nothing is safe to distribute yet. See the lines above for what holds it back.</p>}
+        {available <= 0 && <p className="field__hint">{nothingSafe(owed, canPayBack, reserveDue)}</p>}
       </div>
     );
   }
@@ -57,6 +85,7 @@ export function ReleaseForm({ available, split }: { available: number; split: { 
           <p className="field__hint">
             Up to <Money cents={available} />. Owner gets <Money cents={s.owner} />, manager <Money cents={s.manager} />.
           </p>
+          <PlaceHint wallet={wallet} cents={cents} balances={balances} />
         </div>
         <div className="field">
           <label className="field__label" htmlFor="rel-note">
@@ -64,6 +93,7 @@ export function ReleaseForm({ available, split }: { available: number; split: { 
           </label>
           <input id="rel-note" name="note" className="input" maxLength={200} placeholder="Profit for November…" />
         </div>
+        <WalletChoice value={wallet} onChange={setWallet} className="span-all" />
       </div>
       {state?.error && (
         <p className="field__error" role="alert">

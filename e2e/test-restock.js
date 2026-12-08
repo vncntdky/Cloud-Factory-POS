@@ -296,7 +296,7 @@ async function context(browser, viewport) {
         && c.statusChip === "Act now: below the Minimum" && /chip--danger/.test(c.statusChipClass), c.status);
     check("phone: short: choose one of two: the suggestion and Batch 5 by Sat 5 Dec, or the Minimum with owner money as odds, each with its own verb",
       c.choose === "Choose one:" && c.choices.length === 2 && c.choices[0] === "Order ₱5,402 and order Batch 5 by Sat 5 Dec."
-        && c.choices[1] === "Or order the Minimum with owner money ready on pick-up: ₱1,235 covers it 4 times in 5 and ₱2,335 covers it 19 times in 20. Some owner money is needed about 1 time in 2. Owner money counts as owner capital.",
+        && c.choices[1] === "Or order the Minimum with owner money ready on pick-up, paid back to the owner before any payout: ₱1,235 covers it 4 times in 5 and ₱2,335 covers it 19 times in 20. Some owner money is needed about 1 time in 2. The owner can mark it kept in the shop instead.",
       c.choices.join(" | "));
     check("phone: owner money is given as odds, never as up to", !/up to/i.test(c.text));
     check("phone: one reason line: devices out since Mon 30 Nov 08:14 (Batch 5 before arrival is in the choice when short)",

@@ -13,6 +13,7 @@ import { ExpenseForm, SplitForm } from "@/components/restock/PnlForms";
 import { EditExpense } from "@/components/finance/EditForms";
 import { EXPENSE_CATEGORIES, shareLabel } from "@/lib/pnl";
 import { addDays, formatManilaDate } from "@/lib/time";
+import { fromWalletText } from "@/lib/wallets";
 
 export function BatchPnlCard({
   batch,
@@ -104,6 +105,7 @@ export function BatchPnlCard({
                   </span>
                   <span className="list-row__meta">
                     {formatManilaDate(e.spent_on)}
+                    {fromWalletText(e.wallet) && ` · ${fromWalletText(e.wallet)}`}
                     {e.note && ` · ${e.note}`}
                   </span>
                 </span>

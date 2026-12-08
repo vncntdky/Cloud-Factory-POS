@@ -325,3 +325,30 @@ days.
     pick-ups in a row. There is no hard cap on lending.
 15. **Before outside money:** a loan record (lender, amount, interest, due date, order against the owner's loan). An
     investment changes the split only by a written agreement (accountant).
+
+## 10. Built (8 Dec)
+
+Built in `supabase/migrations/20261208000000_owner_pay_back_and_gcash.sql` with `…01_owner_money_rpcs.sql` and `…02_owner_money_reports.sql` (database checks 0 | 780), Finance →
+Overview (Owed to the owner, Where the money is), Help SOPs 18 and 19, and the Finance guide. Where the build differs from
+§9:
+
+- **Strict order (rule 5).** Safe to distribute is ₱0 while anything is owed to the owner, not "spare cash − owed". Pay
+  the owner back first; to pay out profit while still owed, the owner marks that money Kept in. A refused payout says
+  which step is in the way (owed and can pay back, reserve due, or no cash left after tax, suppliers and the reserve).
+  One helper (`payout_limits`) feeds Finance, the Scorecard and Risk.
+- **The reserve.** Owner money to be paid back is the company's cost, so it uses up the inventory reserve and Finance
+  asks again; only kept-in owner money and investment are not the company's.
+- **The owner's answers (rule 1, rule 13).** Batch 1's ₱5,039 stays kept in. GCash, Maya and the bank held no shop money,
+  so the opening GCash count is ₱0 and Batch 4's split stays ₱7,970 company, ₱1,244 owner.
+- **Four places, not two (rules 10–12).** Register, GCash, Maya and Bank (bank transfers and card payments), each with
+  its own balance, counts and refusal. "Cash out GCash" is **Move to cash**, from any of the three, with its fee.
+- **Counts (rule 13).** The register: owner and manager, only checks. GCash, Maya and the bank: owner only, and the first
+  count is the opening count. A count's difference moves into the register's figure. Enter the day's payments first,
+  then count.
+- **Pay-back days (rule 6).** Today or up to 7 days back; the owner's edit up to 400 days. The mark applies from the day
+  the money was put in.
+- **A manager can't turn the owner's money into an investment** (only the owner decides whether it is paid back).
+
+Not built (in `docs/HISTORY.md` open items): the Watch on Owed to the owner (rule 14), holding a month of running costs
+back from a pay-back (₱740 of expenses since opening, tiny today), an "owner pays the rest" split on the pick-up form,
+the outside-loan record (rule 15), and a record for cash put from the drawer into GCash or the bank.

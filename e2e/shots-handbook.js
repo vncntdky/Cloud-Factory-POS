@@ -251,10 +251,11 @@ async function reports(page, shot) {
   const paySec = page.locator('section[aria-labelledby="pay-t"]');
   await page.getByRole("radio", { name: "Downpayment" }).click();
   await page.fill("#pay-amount", "2000");
-  await scrollTo(page, paySec, 200);
+  // Step 2 names whose money paid and, for the company fund, Paid from: one box takes in both.
+  await scrollTo(page, paySec, 30);
   await annotate(page, [
     { loc: paySec.getByRole("radiogroup", { name: "How it was paid" }), side: "top", dx: 120 },
-    { loc: paySec.getByRole("radiogroup", { name: "Whose money paid" }), side: "bottom", dx: 120 },
+    { loc: paySec.getByRole("radiogroup", { name: "Whose money paid" }), also: paySec.getByRole("radiogroup", { name: "Paid from" }), side: "top", dx: 120 },
   ]);
   await shot("05c-order-payment");
   await page.goto(`${B}/restock/batches/bbbbbbbb-0000-4000-8000-0000000000f2`);

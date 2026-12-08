@@ -200,6 +200,7 @@ export default async function BatchPage({
         payments={payments}
         money={money}
         sp={sp}
+        isOwner={can(profile, "editSettings")}
       />
     );
   }
@@ -272,12 +273,7 @@ export default async function BatchPage({
                 </p>
                 <p>
                   Its sales show here as the pieces sell.
-                  {payments.some((p) => p.source === "company") && (
-                    <>
-                      {" "}
-                      It was paid from the company fund: <Link href="/sales/pnl#next-restock">decide what to keep for the next restock</Link>.
-                    </>
-                  )}
+                  <ReserveAsk payments={payments} />
                 </p>
               </div>
             </div>
@@ -428,6 +424,7 @@ export default async function BatchPage({
               today={manilaToday()}
               earliest={addDays(manilaToday(), -400)}
               flash={sp.paid}
+              isOwner={can(profile, "editSettings")}
             />
           )}
           {batch.id === null && <MakeBatchForm />}
@@ -515,6 +512,22 @@ function gapWords(days: number) {
 
 type OrderBatch = Batch & { id: string };
 
+/**
+ * After an order or a delivery: when the company fund paid, or the owner's money to be paid back (it comes out of the
+ * fund when the owner is paid back), the inventory reserve is used up, so Finance asks for the next one.
+ */
+function ReserveAsk({ payments }: { payments: BatchPayment[] }) {
+  const company = payments.some((p) => p.source === "company");
+  if (!company && !payments.some((p) => p.source === "owner" && p.pay_back)) return null;
+  return (
+    <>
+      {" "}
+      {company ? "It was paid from the company fund" : "It was paid with the owner's money, to be paid back from the company fund"}:{" "}
+      <Link href="/sales/pnl#next-restock">decide what to keep for the next restock</Link>.
+    </>
+  );
+}
+
 /** A batch still on the way: what was ordered, Arrived, payments, restock costs, details. */
 function OrderPage({
   batch,
@@ -522,12 +535,15 @@ function OrderPage({
   payments,
   money,
   sp,
+  isOwner,
 }: {
   batch: OrderBatch;
   lines: (OrderLine & { label: string })[];
   payments: BatchPayment[];
   money: { goods: number; fees: number; cost: number; paid: number; owed: number; uncosted: number };
   sp: { ordered?: string; back?: string; paid?: string; details?: string; costs?: string; was?: string };
+  /** The owner decides whether the owner's money is paid back. */
+  isOwner: boolean;
 }) {
   const title = batchTitle(batch);
   const today = manilaToday();
@@ -549,12 +565,7 @@ function OrderPage({
                 </p>
                 <p>
                   Tap Arrived when it comes in, and its pieces go on the shelf.
-                  {payments.some((p) => p.source === "company") && (
-                    <>
-                      {" "}
-                      It was paid from the company fund: <Link href="/sales/pnl#next-restock">decide what to keep for the next restock</Link>.
-                    </>
-                  )}
+                  <ReserveAsk payments={payments} />
                 </p>
               </div>
             </div>
@@ -595,6 +606,7 @@ function OrderPage({
             owed={money.owed}
             orderedOn={batch.ordered_on ?? addDays(today, -400)}
             today={today}
+            isOwner={isOwner}
           />
 
           <section className="card card--flush" aria-labelledby="ordered-t">
@@ -636,6 +648,7 @@ function OrderPage({
             today={today}
             earliest={addDays(today, -400)}
             flash={sp.paid}
+            isOwner={isOwner}
           />
 
           <section className="card stack" aria-labelledby="costs-t">

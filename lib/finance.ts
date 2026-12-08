@@ -1,7 +1,9 @@
-// Finance: the statements behind Sales → Finance, from finance_report (supabase/migrations/…_finance.sql).
+// Finance: the statements behind Sales → Finance, from finance_report (supabase/migrations/…_finance.sql; owed to the
+// owner and the money places from …_owner_pay_back_and_gcash.sql).
 // The database returns running totals at the end of the day before the period and at its last day;
 // a period's figures are the difference, the balance is the end. Amounts in centavos.
 import { addDays } from "@/lib/time";
+import { NON_CASH, type NonCash } from "@/lib/wallets";
 
 export type FinTotals = {
   gross: number;
@@ -30,8 +32,13 @@ export type FinTotals = {
   /** What each batch still owes its supplier, added up / what was paid more than batches cost. */
   suppliers_owed: number;
   suppliers_ahead: number;
+  /** Capital put in: all of it, to be paid back or kept in. */
   capital_cash: number;
   distributions: number;
+  /** Owner money marked to be paid back, by its day (owner stock payments and capital). Absent in older reports. */
+  owner_lent?: number;
+  /** Paid back to the owner. Absent in older reports. */
+  owner_repaid?: number;
   // derived
   tax: number;
   net_profit: number;
@@ -42,29 +49,64 @@ export type FinTotals = {
   on_the_way: number;
   /** Ordered or received, not paid yet (negative = paid ahead). */
   owed_suppliers: number;
+  /** Kept in the shop: capital put in and owner stock not to be paid back, plus investment. */
   capital: number;
+  /** Owner money to be paid back, less pay-backs: a debt on Balance. Absent in older reports. */
+  owed_owner?: number;
   tax_payable: number;
   retained: number;
 };
 
 /**
- * What the register should hold today: cash received and capital put in, less everything paid out
- * (taken as paid in cash, except payment fees, which come off the e-wallet or bank). Money that came
- * in by GCash, Maya, card or bank is elsewhere.
+ * What the Register (the drawer) should hold today: Finance's cash less the money outside the drawer (GCash, Maya, the
+ * Bank, each from its own last count). The money keys are the Register's own and add up to expected: cash received in
+ * cash, capital put into Cash, stock, expenses, tax and payouts paid from Cash, pay-backs from Cash, moves to cash, and
+ * count_adjust (what the non-cash counts found short or over). elsewhere and payment_fees are for notes only. Older
+ * reports lack the newer keys, so every one is optional except expected.
  */
 export type RegisterNow = {
-  cash_received: number;
-  capital_cash: number;
-  /** Paid for stock from the company fund (suppliers, restocking fees). */
-  stock: number;
-  /** Operating expenses without payment fees. */
-  expenses: number;
+  cash_received?: number;
+  capital_cash?: number;
+  /** Paid for stock from the company fund from Cash (suppliers, restocking fees), and loose goods. */
+  stock?: number;
+  /** Operating expenses paid from Cash. */
+  expenses?: number;
   payment_fees?: number;
-  tax_paid: number;
-  distributions: number;
-  elsewhere: number;
-  elsewhere_by_method: Record<string, number>;
+  tax_paid?: number;
+  distributions?: number;
+  /** Paid back to the owner from Cash. */
+  repaid?: number;
+  /** Moved to cash from GCash, Maya or the Bank. */
+  moved_in?: number;
+  /** Non-cash money by the records less by the counts: what the counts found short (+) or over (−). */
+  count_adjust?: number;
+  /** Money received by GCash, Maya, card or bank transfer since opening (notes only). */
+  elsewhere?: number;
+  elsewhere_by_method?: Record<string, number>;
   expected: number;
+};
+
+/** A count: what was counted, what the records said just before, when; the first count of a place is the opening. */
+export type MoneyCount = { cents: number; expected_cents: number; on: string; at: string; kind?: "opening" | "count" };
+
+/** One place outside the drawer (GCash, Maya, Bank): its balance from its last count and what moved since. */
+export type WalletPlace = {
+  cents: number;
+  counted: MoneyCount | null;
+  in_cents: number;
+  in_by_method: Record<string, number>;
+  out_cents: number;
+  /** Moved to cash since the last count (with the fee, which is under out_cents as an expense). */
+  moved_cents: number;
+  /** The place has ever had a record or a count. */
+  used: boolean;
+};
+
+/** finance_now's wallets: the non-cash places, their total and the last register count. */
+export type WalletsNow = {
+  places: { gcash: WalletPlace; maya?: WalletPlace; bank?: WalletPlace };
+  noncash_cents: number;
+  register_count: MoneyCount | null;
 };
 
 export type FinanceNow = {
@@ -77,6 +119,16 @@ export type FinanceNow = {
   spare_cash: number;
   safe_to_distribute: number;
   register?: RegisterNow;
+  // Owed to the owner (absent in older reports): tax → suppliers → inventory reserve → owed to the owner → payouts.
+  /** Owner money to be paid back, less pay-backs. */
+  owed_owner?: number;
+  /** Cash after tax, suppliers and the inventory reserve. */
+  after_reserves?: number;
+  /** The lower of owed_owner and after_reserves (at least 0); 0 while Finance asks for the next reserve. */
+  can_pay_back?: number;
+  /** Finance is asking for the next inventory reserve. */
+  reserve_due?: boolean;
+  wallets?: WalletsNow;
 };
 
 export type FinanceReport = {
@@ -160,6 +212,8 @@ export function cashFlow(r: FinanceReport) {
     opex: d("opex"),
     taxPaid: d("tax_paid"),
     distributions: d("distributions"),
+    /** Paid back to the owner: not an expense and not a payout. */
+    repaid: d("owner_repaid"),
     closing: n(r.end.cash),
   };
 }
@@ -178,7 +232,13 @@ export function balance(r: FinanceReport) {
     assets,
     taxPayable: n(e.tax_payable),
     owedSuppliers: n(e.suppliers_owed),
+    /** Owner money to be paid back, less pay-backs. */
+    owedOwner: n(e.owed_owner),
+    ownerLent: n(e.owner_lent),
+    ownerRepaid: n(e.owner_repaid),
+    /** Kept in the shop (owner money not to be paid back, and investment). */
     capital: n(e.capital),
+    /** All owner money put in: capital entries, and stock the owners paid the supplier for. */
     capitalCash: n(e.capital_cash),
     capitalStock: n(e.paid_owner) + n(e.paid_investment),
     profitEarned: n(e.net_profit),
@@ -186,6 +246,46 @@ export function balance(r: FinanceReport) {
     retained: n(e.retained),
     ownersShare: n(e.capital) + n(e.retained),
   };
+}
+
+/** A place outside the drawer as Where the money is shows it. */
+export type PlaceRow = { id: NonCash; place: WalletPlace };
+
+const EMPTY_PLACE: WalletPlace = { cents: 0, counted: null, in_cents: 0, in_by_method: {}, out_cents: 0, moved_cents: 0, used: false };
+
+/**
+ * Where the money is, today: the Register (what the drawer should hold), the places outside it that are in use (GCash
+ * always, Maya and the Bank once used) and those not used yet, the money outside the drawer and the last register count.
+ * A report from before the money places has no wallets: everything outside the drawer then shows as GCash, not counted.
+ */
+export function moneyPlaces(now: FinanceNow) {
+  const cash = n(now.cash);
+  const w = now.wallets;
+  if (!w) {
+    const register = now.register ? n(now.register.expected) : cash;
+    const by = Object.fromEntries(Object.entries(now.register?.elsewhere_by_method ?? {}).filter(([, v]) => n(v) !== 0));
+    const gcash: WalletPlace = { ...EMPTY_PLACE, cents: cash - register, in_cents: n(now.register?.elsewhere), in_by_method: by, used: true };
+    return { register, cash, noncash: cash - register, rows: [{ id: "gcash", place: gcash }] as PlaceRow[], unused: ["maya", "bank"] as NonCash[], registerCount: null as MoneyCount | null };
+  }
+  const rows: PlaceRow[] = [];
+  const unused: NonCash[] = [];
+  for (const id of NON_CASH) {
+    const place = w.places[id];
+    if (id === "gcash" || place?.used) rows.push({ id, place: { ...EMPTY_PLACE, ...(place ?? {}) } });
+    else unused.push(id);
+  }
+  const noncash = n(w.noncash_cents);
+  const register = now.register ? n(now.register.expected) : cash - noncash;
+  return { register, cash, noncash, rows, unused, registerCount: w.register_count ?? null };
+}
+
+/** What each place holds in the records today (cash = the Register): for the "holds only ₱X" hints on the forms. */
+export function placeBalances(now: FinanceNow): Partial<Record<"cash" | NonCash, number>> {
+  const m = moneyPlaces(now);
+  const out: Partial<Record<"cash" | NonCash, number>> = { cash: m.register };
+  for (const r of m.rows) out[r.id] = n(r.place.cents);
+  for (const id of m.unused) out[id] = 0;
+  return out;
 }
 
 export function receivablesAging(r: FinanceReport) {

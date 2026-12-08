@@ -37,7 +37,9 @@ export type RiskReport = {
     // The batch Restock → Next batch plans (with a batch on the way, the one after it): its Suggested and Minimum.
     // Null when the plan has no range. status.reserve: red below the Minimum, amber below the Suggested, else green.
     reserve_for: { batch_no: number; suggested_cents: number; min_cents: number } | null;
-    last_release: { cents: number; on: string } | null; status: { suggested: Rag; reserve: Rag } };
+    last_release: { cents: number; on: string } | null; status: { suggested: Rag; reserve: Rag };
+    // Owed to the owner (20261208000000; absent in older reports): payouts wait until it is ₱0.
+    owed_owner_cents?: number; can_pay_back_cents?: number; reserve_due?: boolean };
   concentration: { suppliers: number; top_supplier_share: number | null; lines_on_shelf: number; lines: string[];
     week_without_delivery_cents: number | null; status: { supplier: Rag; lines: Rag } };
   tax: { rate_bp: number; confirmed: boolean; at_3pct_to_date_cents: number; at_3pct_month_cents: number; status: Rag };
@@ -617,6 +619,18 @@ export function holdHint(r: RiskReport): string {
   const p = r.payout;
   const guess = p.running_costs_guess ? ", a starting guess" : "";
   return `what ${batchName(r)} may still need on pick-up, 4 times in 5, plus a month of running costs (${peso0(p.running_costs_month_cents)}${guess})`;
+}
+
+/**
+ * The hint under "Pay the owner back first" (the owner is paid back before any payout): "Owed ₱1,244; can pay back now
+ * ₱0 (set the next reserve first). Payouts wait until it is ₱0." null when nothing is owed (or from an older report).
+ */
+export function owedOwnerLine(r: RiskReport): string | null {
+  const p = r.payout;
+  const owed = p.owed_owner_cents ?? 0;
+  if (owed <= 0) return null;
+  const why = p.reserve_due ? " (set the next reserve first)" : "";
+  return `Owed ${peso0(owed)}; can pay back now ${peso0(p.can_pay_back_cents ?? 0)}${why}. Payouts wait until it is ₱0.`;
 }
 
 export function suggestedHint(r: RiskReport): string {

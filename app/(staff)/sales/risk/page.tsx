@@ -55,6 +55,7 @@ import {
   overdueHint,
   owedLine,
   owedMeta,
+  owedOwnerLine,
   ownerSets,
   pct,
   peso0,
@@ -343,7 +344,14 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
 
       <Section id="payout" title="Payout">
         <dl className="cost-list risk-dl">
-          <StatusRow label="Safe to distribute" hint="what Finance allows: spare cash after the reserve" value={<Money cents={p.safe_cents} decimals={0} />} />
+          <StatusRow
+            label="Safe to distribute"
+            hint="what Finance allows: spare cash after the reserve, once the owner is paid back"
+            value={<Money cents={p.safe_cents} decimals={0} />}
+          />
+          {(p.owed_owner_cents ?? 0) > 0 && (
+            <StatusRow label="Pay the owner back first" hint={owedOwnerLine(r)} value={<Money cents={p.owed_owner_cents} decimals={0} />} />
+          )}
           <StatusRow label="Hold for the next batch" hint={holdHint(r)} value={<Money cents={p.hold_cents} decimals={0} />} />
           <StatusRow label="Suggested payout" hint={suggestedHint(r)} value={<Money cents={p.suggested_cents} decimals={0} />} rag={p.status.suggested} />
           <StatusRow label="Reserve against the next batch" hint={reserveHint(r)} value={<Money cents={p.reserve_cents} decimals={0} />} rag={p.status.reserve} />

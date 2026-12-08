@@ -15,11 +15,12 @@ import {
 } from "@/app/(staff)/restock/actions";
 import { Icon } from "@/components/Icon";
 import { Money } from "@/components/Money";
-import { PaymentFields } from "@/components/restock/PaymentFields";
+import { PaymentFields, SourceFollowUp } from "@/components/restock/PaymentFields";
 import { centsToInput } from "@/lib/format";
-import { PAYMENT_SOURCES, sourceLabel, type PaymentSource } from "@/lib/supplier-payments";
+import { PAYMENT_SOURCES, ownerMoneyChip, sourceLabel, type PaymentSource } from "@/lib/supplier-payments";
 import { formatManilaDate } from "@/lib/time";
 import { useFormAction } from "@/lib/use-form-action";
+import { isNonCash, walletLabel, type Wallet } from "@/lib/wallets";
 
 function ErrorLine({ state }: { state: RestockFormState }) {
   if (!state?.error) return null;
@@ -41,6 +42,7 @@ export function ArriveForm({
   owed,
   orderedOn,
   today,
+  isOwner = false,
 }: {
   batchId: string;
   title: string;
@@ -49,6 +51,8 @@ export function ArriveForm({
   owed: number;
   orderedOn: string;
   today: string;
+  /** The owner decides whether owner money paid on pick-up is to be paid back. */
+  isOwner?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [came, setCame] = useState<Record<string, string>>(() => Object.fromEntries(lines.map((l) => [l.id, String(l.qty)])));
@@ -125,6 +129,7 @@ export function ArriveForm({
           total={uncosted ? null : Math.max(0, owedNow)}
           invalid={state?.field}
           idPrefix="arr-pay"
+          isOwner={isOwner}
         />
       )}
       <ErrorLine state={state} />
@@ -140,7 +145,17 @@ export function ArriveForm({
   );
 }
 
-export type PaymentRow = { id: string; amount_cents: number; paid_on: string; source: PaymentSource; note: string | null };
+export type PaymentRow = {
+  id: string;
+  amount_cents: number;
+  paid_on: string;
+  source: PaymentSource;
+  note: string | null;
+  /** Where the company fund paid it from (absent before the money places). */
+  wallet?: Wallet;
+  /** The owner's money is to be paid back (false = kept in). */
+  pay_back?: boolean;
+};
 
 function PaymentForm({
   label,
@@ -150,14 +165,16 @@ function PaymentForm({
   earliest,
   onCancel,
   submit,
+  isOwner,
 }: {
   label: string;
   action: (prev: RestockFormState, fd: FormData) => Promise<RestockFormState>;
-  initial: { amount: number | null; source: PaymentSource; paid_on: string; note: string | null };
+  initial: { amount: number | null; source: PaymentSource; paid_on: string; note: string | null; wallet?: Wallet; pay_back?: boolean };
   today: string;
   earliest: string;
   onCancel: () => void;
   submit: string;
+  isOwner: boolean;
 }) {
   const [state, onSubmit, pending] = useFormAction<RestockFormState>(action, null);
   const [source, setSource] = useState<PaymentSource>(initial.source);
@@ -200,9 +217,13 @@ function PaymentForm({
               </button>
             ))}
           </div>
-          <p className="field__hint">
-            {source === "company" ? "Comes out of the company fund." : "Counts as owner capital, not taken from the company fund."}
-          </p>
+          <SourceFollowUp
+            source={source}
+            isOwner={isOwner}
+            walletName="wallet"
+            wallet={initial.source === "company" ? initial.wallet : undefined}
+            payBack={initial.source === "owner" ? (initial.pay_back ?? true) : true}
+          />
         </fieldset>
         <div className="field span-all">
           <label className="field__label" htmlFor={`${k}-note`}>
@@ -224,48 +245,56 @@ function PaymentForm({
   );
 }
 
-function PaymentItem({ p, batchId, today, earliest }: { p: PaymentRow; batchId: string; today: string; earliest: string }) {
+function PaymentItem({ p, batchId, today, earliest, isOwner }: { p: PaymentRow; batchId: string; today: string; earliest: string; isOwner: boolean }) {
   const [editing, setEditing] = useState(false);
   const what = `${sourceLabel(p.source)} payment of ${centsToInput(p.amount_cents)} on ${formatManilaDate(p.paid_on)}`;
+  // Investment already reads in the title; the owner's money says whether it is to be paid back.
+  const chip = p.source === "owner" && p.pay_back !== undefined ? ownerMoneyChip(p.source, p.pay_back) : null;
   return (
     <li className="list-row list-row--compact list-row--wrap">
       <span className="list-row__main">
         <span className="list-row__title">
           <span>{sourceLabel(p.source)}</span>
         </span>
-        <span className="list-row__meta">
+        {/* Where it came from and the mark go on the meta line, so whose money paid stays readable on a phone. */}
+        <span className="list-row__meta list-row__meta--wrap">
+          {p.source === "company" && isNonCash(p.wallet) && <><span className="chip chip--neutral">{walletLabel(p.wallet)}</span>{" "}</>}
+          {chip && <><span className={`chip ${p.pay_back ? "chip--warn" : "chip--neutral"}`}>{chip}</span>{" "}</>}
+          {p.source === "investment" && <><span className="chip chip--neutral">Kept in</span>{" "}</>}
           {formatManilaDate(p.paid_on)}
           {p.note && ` · ${p.note}`}
         </span>
       </span>
+      {/* Edit and Remove sit under the amount, so whose money paid keeps the row's width on a phone. */}
       <span className="list-row__trail">
         <span className="num">
           <Money cents={p.amount_cents} />
         </span>
+        {!editing && (
+          <span className="btn-row">
+            <button type="button" className="text-btn edit-open" onClick={() => setEditing(true)} aria-label={`Edit ${what}`}>
+              Edit
+            </button>
+            <form action={deleteBatchPayment}>
+              <input type="hidden" name="id" value={p.id} />
+              <input type="hidden" name="batch_id" value={batchId} />
+              <button type="submit" className="icon-btn" aria-label={`Remove ${what}`}>
+                <Icon name="trash" />
+              </button>
+            </form>
+          </span>
+        )}
       </span>
-      {!editing && (
-        <button type="button" className="text-btn edit-open" onClick={() => setEditing(true)} aria-label={`Edit ${what}`}>
-          Edit
-        </button>
-      )}
-      {!editing && (
-        <form action={deleteBatchPayment}>
-          <input type="hidden" name="id" value={p.id} />
-          <input type="hidden" name="batch_id" value={batchId} />
-          <button type="submit" className="icon-btn" aria-label={`Remove ${what}`}>
-            <Icon name="trash" />
-          </button>
-        </form>
-      )}
       {editing && (
         <PaymentForm
           label="Edit payment"
           action={updateBatchPayment.bind(null, p.id, batchId)}
-          initial={{ amount: p.amount_cents, source: p.source, paid_on: p.paid_on, note: p.note }}
+          initial={{ amount: p.amount_cents, source: p.source, paid_on: p.paid_on, note: p.note, wallet: p.wallet, pay_back: p.pay_back }}
           today={today}
           earliest={earliest}
           onCancel={() => setEditing(false)}
           submit="Save changes"
+          isOwner={isOwner}
         />
       )}
     </li>
@@ -286,6 +315,7 @@ export function BatchPayments({
   today,
   earliest,
   flash,
+  isOwner = false,
 }: {
   batchId: string;
   title: string;
@@ -300,6 +330,8 @@ export function BatchPayments({
   today: string;
   earliest: string;
   flash?: string;
+  /** The owner decides whether the owner's money is paid back. */
+  isOwner?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const owed = cost - paid;
@@ -338,7 +370,7 @@ export function BatchPayments({
       ) : (
         <ul className="list list--plain" role="list">
           {payments.map((p) => (
-            <PaymentItem key={p.id} p={p} batchId={batchId} today={today} earliest={earliest} />
+            <PaymentItem key={p.id} p={p} batchId={batchId} today={today} earliest={earliest} isOwner={isOwner} />
           ))}
         </ul>
       )}
@@ -372,6 +404,7 @@ export function BatchPayments({
           earliest={earliest}
           onCancel={() => setAdding(false)}
           submit="Save payment"
+          isOwner={isOwner}
         />
       ) : (
         (owed > 0 || uncosted > 0) && (
@@ -384,8 +417,8 @@ export function BatchPayments({
         )
       )}
       <p className="t-sm muted">
-        Owner&apos;s money and investment count as owner capital. Company fund payments come out of the business&apos;s cash on
-        the day paid.
+        Owner&apos;s money is paid back to the owner unless the owner marks it kept in. Investment is kept in. Company fund
+        payments come out of the business&apos;s cash on the day paid, from the place under Paid from.
       </p>
     </section>
   );

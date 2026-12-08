@@ -68,6 +68,29 @@ const B = "http://127.0.0.1:3100";
   await page.getByRole("button", { name: "Remove Electricity expense" }).click();
   await page.waitForURL(/expense=removed/, { waitUntil: "commit" });
   check("remove an expense", (await page.getByText("Electricity").count()) === 0);
+
+  // 5. Paid from: Cash for most expenses; Payment fees switch it to GCash (until someone picks). Money out of GCash
+  // can't be more than GCash holds in the records (₱600 in the mock).
+  await page.getByRole("button", { name: "Add expense" }).click();
+  const from = page.getByRole("radiogroup", { name: "Paid from" });
+  const picked = async () => (await from.locator("[aria-checked=true]").allInnerTexts()).join("");
+  check("a new expense is paid from Cash (the register)", (await picked()) === "Cash" && (await from.getByRole("radio").allInnerTexts()).join(" · ") === "Cash · GCash · Maya · Bank");
+  await page.selectOption("#exp-category", "fees");
+  check("Payment fees switch Paid from to GCash", (await picked()) === "GCash");
+  await page.fill("#exp-amount", "700");
+  await page.fill("#exp-note", "GCash fees Nov");
+  await page.getByRole("button", { name: "Save expense" }).click();
+  await page.getByText("GCash holds only ₱600.00 in the records.", { exact: false }).waitFor();
+  check("more than GCash holds is refused, saying what it holds", true);
+  await page.fill("#exp-amount", "25");
+  await page.getByRole("button", { name: "Save expense" }).click();
+  await page.waitForURL(/expense=added/, { waitUntil: "commit" });
+  await page.getByText("Expense saved.").waitFor();
+  log = (await (await fetch("http://127.0.0.1:54321/__log")).json()).log;
+  check("sent: Payment fees ₱25 from GCash", log.some((l) => l.rpc === "add_expense" && l.body.p.category === "fees" && l.body.p.amount_cents === 2500 && l.body.p.wallet === "gcash"));
+  rows = (await page.locator("ul.list > li").allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
+  check("the expense says it was paid from GCash; one from the register says nothing", rows.some((x) => /Payment fees/.test(x) && /from GCash/.test(x) && /₱25/.test(x))
+    && rows.some((x) => /Rent/.test(x) && !/from /.test(x)), rows.join(" | "));
   check("no page errors", errors.length === 0, errors.join("; "));
   console.log(r.join("\n"));
   await browser.close();

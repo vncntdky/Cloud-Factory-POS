@@ -75,6 +75,7 @@ export default async function OrderStockPage({
               </p>
               <ReceiveForm
                 mode="order"
+                isOwner={can(profile, "editSettings")}
                 products={products.map((p) => ({
                   id: p.id,
                   brand: p.brand,

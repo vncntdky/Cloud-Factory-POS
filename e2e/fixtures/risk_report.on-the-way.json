@@ -67,6 +67,7 @@
         },
         "hold_cents": 244893,
         "safe_cents": 0,
+        "reserve_due": true,
         "reserve_for": {
             "batch_no": 5,
             "min_cents": 486475,
@@ -79,6 +80,8 @@
         "reserve_cents": 236100,
         "suggested_cents": 0,
         "next_batch_cents": 563900,
+        "owed_owner_cents": 0,
+        "can_pay_back_cents": 0,
         "running_costs_guess": false,
         "running_costs_month_cents": 63429
     },

@@ -38,7 +38,8 @@ begin
   truncate public.sale_items, public.sale_payments, public.sales, public.reservations, public.stock_movements,
            public.batch_order_lines, public.batch_payments, public.stock_batches, public.expenses,
            public.fund_releases, public.fund_set_asides, public.capital_contributions, public.product_costs,
-           public.products, public.categories, public.risk_reviews cascade;
+           public.products, public.categories, public.risk_reviews, public.owner_repayments, public.cash_moves,
+           public.money_counts cascade;
   update public.settings set tax_rate_bp = 0, restock_lead_days = 7, restock_buffer_days = 3, restock_cover_days = 14,
     split_owner_parts = 2, split_manager_parts = 1 where id = 1;
   update public.profiles set role = 'owner', active = true where id = '11111111-1111-1111-1111-111111111111';

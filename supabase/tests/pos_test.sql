@@ -471,12 +471,20 @@ select pg_temp.check('funds: gross − discounts = net; net − still owed = col
   and (:'f0'::jsonb ->> 'net_cents')::bigint = (:'f0'::jsonb ->> 'gross_cents')::bigint - (:'f0'::jsonb ->> 'discount_cents')::bigint
   and (:'f0'::jsonb ->> 'collected_cents')::bigint = (select sum(total_cents - balance_cents) from public.sales where status = 'completed')
   and (select sum(value::bigint) from jsonb_each_text(:'f0'::jsonb -> 'collected_by_method')) = (:'f0'::jsonb ->> 'collected_cents')::bigint);
+-- (8 Dec) Only the owner changes the owners' money kept in the shop into other money.
+select pg_temp.expect_error('a manager can''t change the owners'' money kept in the shop into company money',
+  format($$select public.update_batch_payment('%s', '{"amount_cents": %s, "source": "company"}')$$, (select id from public.batch_payments where batch_id = :'made'), (select sum(amount_cents) from public.batch_payments where batch_id = :'made')),
+  'Only the owner decides');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select public.update_batch_payment((select id from public.batch_payments where batch_id = :'made'),
   format('{"amount_cents": %s, "source": "company", "paid_on": "%s"}', (select sum(amount_cents) from public.batch_payments where batch_id = :'made'), public.manila_today())::jsonb);
 select pg_temp.check('paid from the company fund instead, the earlier stock''s cost counts in the funds (Mint 10 + Mango 2 at 210, Batch Pod 5 at 50)',
   (public.company_funds() ->> 'stock_paid_cents')::bigint = (:'f0'::jsonb ->> 'stock_paid_cents')::bigint + (12 * 21000 + 5 * 5000));
+-- Back to the owners' money, kept in the shop as before (still the owner: only the owner decides that owner money is
+-- not paid back).
 select public.update_batch_payment((select id from public.batch_payments where batch_id = :'made'),
-  format('{"amount_cents": %s, "source": "owner", "paid_on": "%s"}', (select sum(amount_cents) from public.batch_payments where batch_id = :'made'), public.manila_today())::jsonb);
+  format('{"amount_cents": %s, "source": "owner", "paid_on": "%s", "pay_back": false}', (select sum(amount_cents) from public.batch_payments where batch_id = :'made'), public.manila_today())::jsonb);
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select public.save_product(null, '{"name": "Fund Pod", "price_cents": 1000}') as fp \gset
 select public.receive_batch(format('{"shipping_cents": 500, "items": [{"product_id": "%s", "qty": 10, "unit_cost_cents": 300}]}', :'fp')::jsonb) as fb \gset
 select public.company_funds() as f1 \gset
@@ -503,12 +511,18 @@ select pg_temp.check('the next batch uses what was kept (₱12 goods + ₱3 ship
   and (:'f3'::jsonb ->> 'needs_decision')::boolean
   and (:'f3'::jsonb ->> 'balance_cents')::bigint = (:'f2'::jsonb ->> 'balance_cents')::bigint - 1500);
 select pg_temp.expect_error('the amount kept is checked', $$select public.set_restock_set_aside(-1)$$, '₱0 or more');
+-- (8 Dec) Only the owner changes a payment to or from an investment.
+select pg_temp.expect_error('a manager can''t change a company payment into an investment',
+  format($$select public.update_batch_payment('%s', '{"amount_cents": 3500, "source": "investment"}')$$, (select id from public.batch_payments where batch_id = :'fb')),
+  'Only the owner decides');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select public.update_batch_payment((select id from public.batch_payments where batch_id = :'fb'),
   format('{"amount_cents": 3500, "source": "investment", "paid_on": "%s"}', public.manila_today())::jsonb);
 select pg_temp.check('a batch paid with an investment isn''t charged to the funds',
   (public.company_funds() ->> 'stock_paid_cents')::bigint = (:'f3'::jsonb ->> 'stock_paid_cents')::bigint - 3500);
 select public.update_batch_payment((select id from public.batch_payments where batch_id = :'fb'),
   format('{"amount_cents": 3500, "source": "company", "paid_on": "%s"}', public.manila_today())::jsonb);
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select pg_temp.expect_error('manager can''t release profits', $$select public.release_profits(100)$$, 'Only the owner');
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 -- A big sale so the test shop has profit above the reserve.
@@ -584,10 +598,11 @@ select pg_temp.expect_error('staff can''t fix stock', format($$select public.rem
 -- ───────── Finance: statements, owner capital, tax, payout limit ─────────
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select public.finance_report(public.manila_today() - 3650, public.manila_today()) as fin \gset
-select pg_temp.check('finance: the balance adds up (cash + receivables + stock + stock on the way = tax owed + owed to suppliers + capital + profit kept)',
+select pg_temp.check('finance: the balance adds up (cash + receivables + stock + stock on the way = tax owed + owed to suppliers + owed to the owner + capital + profit kept)',
   ((:'fin'::jsonb -> 'end' ->> 'cash')::numeric + (:'fin'::jsonb -> 'end' ->> 'receivables')::numeric + (:'fin'::jsonb -> 'end' ->> 'inventory')::numeric
    + (:'fin'::jsonb -> 'end' ->> 'on_the_way')::numeric)
   = ((:'fin'::jsonb -> 'end' ->> 'tax_payable')::numeric + (:'fin'::jsonb -> 'end' ->> 'owed_suppliers')::numeric
+     + (:'fin'::jsonb -> 'end' ->> 'owed_owner')::numeric
      + (:'fin'::jsonb -> 'end' ->> 'capital')::numeric + (:'fin'::jsonb -> 'end' ->> 'retained')::numeric));
 select pg_temp.check('finance: a period from before the first sale starts at zero',
   (:'fin'::jsonb -> 'start' ->> 'net')::numeric = 0 and (:'fin'::jsonb -> 'start' ->> 'cash')::numeric = 0);
@@ -603,7 +618,8 @@ select pg_temp.check('finance: tax is 3% of net sales',
   (:'fin'::jsonb -> 'end' ->> 'tax')::numeric = round((:'fin'::jsonb -> 'end' ->> 'net')::numeric * 0.03));
 select pg_temp.check('finance: receivables listed with their age',
   jsonb_array_length(:'fin'::jsonb -> 'receivables') = (select count(*) from public.sales where status = 'completed' and balance_cents > 0));
-select public.add_capital(100000, ' Cash top-up ') as cap \gset
+-- Kept in the shop (not to be paid back), so it is owner capital.
+select public.add_capital(100000, ' Cash top-up ', null, false) as cap \gset
 select public.add_expense('{"category": "fees", "amount_cents": 1500}') as fee_exp \gset
 select public.add_expense('{"category": "tax", "amount_cents": 2000}') as tax_exp \gset
 select public.finance_report(public.manila_today() - 3650, public.manila_today()) as fin2 \gset
@@ -615,15 +631,20 @@ select pg_temp.check('payment fees are an operating expense; taxes paid are not,
   (:'fin2'::jsonb -> 'end' ->> 'opex')::numeric = (:'fin'::jsonb -> 'end' ->> 'opex')::numeric + 1500
   and (:'fin2'::jsonb -> 'end' ->> 'tax_payable')::numeric = (:'fin'::jsonb -> 'end' ->> 'tax_payable')::numeric - 2000
   and (:'fin2'::jsonb -> 'end' ->> 'cash')::numeric = (:'fin'::jsonb -> 'end' ->> 'cash')::numeric + 100000 - 1500 - 2000);
-select pg_temp.check('the balance still adds up',
+select pg_temp.check('the balance still adds up (owed to the owner included)',
   ((:'fin2'::jsonb -> 'end' ->> 'cash')::numeric + (:'fin2'::jsonb -> 'end' ->> 'receivables')::numeric + (:'fin2'::jsonb -> 'end' ->> 'inventory')::numeric
    + (:'fin2'::jsonb -> 'end' ->> 'on_the_way')::numeric)
   = ((:'fin2'::jsonb -> 'end' ->> 'tax_payable')::numeric + (:'fin2'::jsonb -> 'end' ->> 'owed_suppliers')::numeric
+     + (:'fin2'::jsonb -> 'end' ->> 'owed_owner')::numeric
      + (:'fin2'::jsonb -> 'end' ->> 'capital')::numeric + (:'fin2'::jsonb -> 'end' ->> 'retained')::numeric));
-select pg_temp.check('safe to distribute = the lower of profit kept and spare cash (cash − tax owed − owed to suppliers − inventory reserve)',
-  (:'fin2'::jsonb -> 'now' ->> 'safe_to_distribute')::numeric = greatest(0, least((:'fin2'::jsonb -> 'now' ->> 'retained')::numeric,
+select pg_temp.check('safe to distribute = the lower of profit kept and spare cash (cash − tax owed − owed to suppliers − inventory reserve − owed to the owner); ₱0 while the owner is owed',
+  (:'fin2'::jsonb -> 'now' ->> 'safe_to_distribute')::numeric
+    = case when (:'fin2'::jsonb -> 'now' ->> 'owed_owner')::numeric > 0 then 0
+           else greatest(0, least((:'fin2'::jsonb -> 'now' ->> 'retained')::numeric,
      (:'fin2'::jsonb -> 'now' ->> 'cash')::numeric - (:'fin2'::jsonb -> 'now' ->> 'tax_reserve')::numeric
-     - (:'fin2'::jsonb -> 'now' ->> 'supplier_reserve')::numeric - (:'fin2'::jsonb -> 'now' ->> 'inventory_reserve')::numeric)));
+     - (:'fin2'::jsonb -> 'now' ->> 'supplier_reserve')::numeric - (:'fin2'::jsonb -> 'now' ->> 'inventory_reserve')::numeric
+     - (:'fin2'::jsonb -> 'now' ->> 'owed_owner')::numeric)) end
+  and (:'fin2'::jsonb -> 'now' ->> 'owed_owner')::numeric = 0);
 select (:'fin2'::jsonb -> 'now' ->> 'safe_to_distribute')::numeric::bigint as safe \gset
 select pg_temp.expect_error('can''t distribute more than is safe', format($$select public.release_profits(%s)$$, :safe + 1), 'safe to distribute');
 select public.set_tax_rate(0);
@@ -698,12 +719,14 @@ select pg_temp.check('batch statements: stock from before batches has one row of
             and fees_cents = 0 and stock_cents = 2000 and left_cost_cents = 2000 and left_value_cents = 5000)
      from public.batch_statements() where batch_id is null));
 select public.finance_report(public.manila_today() - 3650, public.manila_today()) as fin3 \gset
-select pg_temp.check('register: cash received + capital − everything paid out (stock paid from the fund, expenses, taxes, distributions) = what the register should hold',
+select pg_temp.check('register: cash received + capital put into Cash − everything paid from Cash (stock, expenses, taxes, distributions, pay-backs) + moved to cash + count differences elsewhere = what the register should hold',
   (select (r ->> 'expected')::numeric = (r ->> 'cash_received')::numeric + (r ->> 'capital_cash')::numeric - (r ->> 'stock')::numeric
             - (r ->> 'expenses')::numeric - (r ->> 'tax_paid')::numeric - (r ->> 'distributions')::numeric
+            - (r ->> 'repaid')::numeric + (r ->> 'moved_in')::numeric + (r ->> 'count_adjust')::numeric
+          and (r ->> 'count_adjust')::numeric = 0
      from (select :'fin3'::jsonb -> 'now' -> 'register' as r) x));
-select pg_temp.check('register: money paid by GCash, Maya, card or bank is not in the register',
-  (select (r ->> 'expected')::numeric + (r ->> 'elsewhere')::numeric - (r ->> 'payment_fees')::numeric = (:'fin3'::jsonb -> 'now' ->> 'cash')::numeric
+select pg_temp.check('register: money paid by GCash, Maya, card or bank is not in the register (it is in GCash, Maya or the bank)',
+  (select (r ->> 'expected')::numeric + (:'fin3'::jsonb -> 'now' -> 'wallets' ->> 'noncash_cents')::numeric = (:'fin3'::jsonb -> 'now' ->> 'cash')::numeric
       and (r ->> 'elsewhere')::numeric > 0 and (r -> 'elsewhere_by_method') ? 'gcash' and not (r -> 'elsewhere_by_method') ? 'cash'
       and (r ->> 'elsewhere')::numeric = (select sum(value::numeric) from jsonb_each_text(r -> 'elsewhere_by_method'))
      from (select :'fin3'::jsonb -> 'now' -> 'register' as r) x));
@@ -717,9 +740,9 @@ select pg_temp.check('register: a sale paid by Maya leaves it unchanged and show
      from (select public.finance_report(public.manila_today(), public.manila_today()) -> 'now' -> 'register' as r) x));
 select public.add_expense('{"category": "fees", "amount_cents": 300}') is not null as fee_st \gset
 select public.add_expense('{"category": "supplies", "amount_cents": 700}') is not null as sup_st \gset
-select pg_temp.check('register: payment fees come off the e-wallet or bank, other expenses out of the register',
+select pg_temp.check('register: payment fees come off GCash unless picked, other expenses out of the register',
   (select (n -> 'register' ->> 'expected')::numeric = :reg0 + 10000 - 700 and (n -> 'register' ->> 'payment_fees')::numeric = 300
-      and (n -> 'register' ->> 'expected')::numeric + (n -> 'register' ->> 'elsewhere')::numeric - (n -> 'register' ->> 'payment_fees')::numeric = (n ->> 'cash')::numeric
+      and (n -> 'register' ->> 'expected')::numeric + (n -> 'wallets' ->> 'noncash_cents')::numeric = (n ->> 'cash')::numeric
      from (select public.finance_report(public.manila_today(), public.manila_today()) -> 'now' as n) x));
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select pg_temp.check('manager sees the batch statements', (select count(*) > 0 from public.batch_statements()));
@@ -945,16 +968,19 @@ select pg_temp.check('the downpayment is recorded on the order day, with whose m
   (select count(*) = 1 and sum(amount_cents) = 50000 and bool_and(source = 'owner' and paid_on = public.manila_today() - 3)
      from public.batch_payments where batch_id = :'ord'));
 select public.finance_report(public.manila_today() - 3650, public.manila_today()) as ofin1 \gset
-select pg_temp.check('finance: the order is stock on the way, the rest is owed to the supplier, the owner''s money is capital; cash unchanged',
+select pg_temp.check('finance: the order is stock on the way, the rest is owed to the supplier, the owner''s money is owed to the owner (to be paid back); cash unchanged',
   (:'ofin1'::jsonb -> 'end' ->> 'on_the_way')::numeric = (:'ofin0'::jsonb -> 'end' ->> 'on_the_way')::numeric + 125000
   and (:'ofin1'::jsonb -> 'end' ->> 'owed_suppliers')::numeric = (:'ofin0'::jsonb -> 'end' ->> 'owed_suppliers')::numeric + 75000
-  and (:'ofin1'::jsonb -> 'end' ->> 'capital')::numeric = (:'ofin0'::jsonb -> 'end' ->> 'capital')::numeric + 50000
+  and (:'ofin1'::jsonb -> 'end' ->> 'capital')::numeric = (:'ofin0'::jsonb -> 'end' ->> 'capital')::numeric
+  and (:'ofin1'::jsonb -> 'end' ->> 'owed_owner')::numeric = (:'ofin0'::jsonb -> 'end' ->> 'owed_owner')::numeric + 50000
+  and (select bool_and(pay_back) from public.batch_payments where batch_id = :'ord')
   and (:'ofin1'::jsonb -> 'end' ->> 'cash')::numeric = (:'ofin0'::jsonb -> 'end' ->> 'cash')::numeric
   and (:'ofin1'::jsonb -> 'end' ->> 'inventory')::numeric = (:'ofin0'::jsonb -> 'end' ->> 'inventory')::numeric);
-select pg_temp.check('finance: the balance adds up with an order on the way',
+select pg_temp.check('finance: the balance adds up with an order on the way (owed to the owner included)',
   ((:'ofin1'::jsonb -> 'end' ->> 'cash')::numeric + (:'ofin1'::jsonb -> 'end' ->> 'receivables')::numeric
    + (:'ofin1'::jsonb -> 'end' ->> 'inventory')::numeric + (:'ofin1'::jsonb -> 'end' ->> 'on_the_way')::numeric)
   = ((:'ofin1'::jsonb -> 'end' ->> 'tax_payable')::numeric + (:'ofin1'::jsonb -> 'end' ->> 'owed_suppliers')::numeric
+     + (:'ofin1'::jsonb -> 'end' ->> 'owed_owner')::numeric
      + (:'ofin1'::jsonb -> 'end' ->> 'capital')::numeric + (:'ofin1'::jsonb -> 'end' ->> 'retained')::numeric));
 select public.finance_report(public.manila_today() - 3650, public.manila_today() - 4) -> 'end' as ofin_before \gset
 select public.finance_report(public.manila_today() - 3650, public.manila_today() - 3) -> 'end' as ofin_day \gset
@@ -962,17 +988,18 @@ select pg_temp.check('finance: the order and its downpayment count from the orde
   (:'ofin_day'::jsonb ->> 'on_the_way')::numeric - (:'ofin_before'::jsonb ->> 'on_the_way')::numeric = 125000
   and (:'ofin_day'::jsonb ->> 'paid_owner')::numeric - (:'ofin_before'::jsonb ->> 'paid_owner')::numeric = 50000
   and (:'ofin_day'::jsonb ->> 'owed_suppliers')::numeric - (:'ofin_before'::jsonb ->> 'owed_suppliers')::numeric = 75000);
-select pg_temp.check('spare cash keeps back what is owed to suppliers',
+select pg_temp.check('spare cash keeps back what is owed to suppliers, and what is owed to the owner',
   (:'ofin1'::jsonb -> 'now' ->> 'supplier_reserve')::numeric = greatest(0, (:'ofin1'::jsonb -> 'end' ->> 'owed_suppliers')::numeric)
   and (:'ofin1'::jsonb -> 'now' ->> 'spare_cash')::numeric = (:'ofin1'::jsonb -> 'now' ->> 'cash')::numeric
       - (:'ofin1'::jsonb -> 'now' ->> 'tax_reserve')::numeric - (:'ofin1'::jsonb -> 'now' ->> 'supplier_reserve')::numeric
-      - (:'ofin1'::jsonb -> 'now' ->> 'inventory_reserve')::numeric);
+      - (:'ofin1'::jsonb -> 'now' ->> 'inventory_reserve')::numeric - (:'ofin1'::jsonb -> 'now' ->> 'owed_owner')::numeric
+  and (:'ofin1'::jsonb -> 'now' ->> 'owed_owner')::numeric = 50000);
 select pg_temp.check('finance lists the order with what is paid and owed',
   exists (select 1 from jsonb_array_elements(:'ofin1'::jsonb -> 'suppliers') e
            where e ->> 'batch_id' = :'ord' and (e ->> 'on_the_way')::boolean and (e ->> 'cost_cents')::int = 125000
              and (e ->> 'paid_cents')::int = 50000 and (e ->> 'owed_cents')::int = 75000));
-select pg_temp.check('the company''s part of the order uses what was kept for the next restock, and Finance asks again',
-  (public.company_funds() ->> 'set_aside_used_cents')::int = 75000 and (public.company_funds() ->> 'kept_cents')::int = 25000
+select pg_temp.check('the company''s part of the order (owner money to be paid back included) uses what was kept for the next restock, and Finance asks again',
+  (public.company_funds() ->> 'set_aside_used_cents')::int = 100000 and (public.company_funds() ->> 'kept_cents')::int = 0
   and (public.company_funds() ->> 'needs_decision')::boolean);
 select pg_temp.expect_error('no stock goes into a batch on the way',
   format($$select public.adjust_stock('%s', 'restock', 1, null, null, '%s')$$, :'ord_a', :'ord'), 'still on the way');
@@ -1035,16 +1062,20 @@ select pg_temp.check('Arrived again, today, with the third Melon: ₱160 still o
   and exists (select 1 from jsonb_array_elements(public.finance_report(public.manila_today(), public.manila_today()) -> 'suppliers') e
                where e ->> 'batch_id' = :'ord' and (e ->> 'owed_cents')::int = 16000 and not (e ->> 'on_the_way')::boolean));
 select public.add_batch_payment(:'ord', format('{"amount_cents": 16000, "source": "investment", "paid_on": "%s", "note": " Balance "}', public.manila_today())::jsonb) as ord_pay \gset
-select pg_temp.check('paying the rest with an investment: paid in full, and it counts as owner capital',
-  (select note = 'Balance' and source = 'investment' from public.batch_payments where id = :'ord_pay')
+select pg_temp.check('paying the rest with an investment: paid in full, and it counts as owner capital (kept in); the owner''s ₱500 is still owed to the owner',
+  (select note = 'Balance' and source = 'investment' and not pay_back from public.batch_payments where id = :'ord_pay')
   and not exists (select 1 from jsonb_array_elements(public.finance_report(public.manila_today(), public.manila_today()) -> 'suppliers') e
                    where e ->> 'batch_id' = :'ord')
   and (public.finance_report(public.manila_today(), public.manila_today()) -> 'end' ->> 'capital')::numeric
-      = (:'ofin0'::jsonb -> 'end' ->> 'capital')::numeric + 50000 + 16000);
-select public.update_batch_payment(:'ord_pay', format('{"amount_cents": 10000, "source": "company", "paid_on": "%s"}', public.manila_today())::jsonb);
-select pg_temp.check('a payment can be changed', (select amount_cents = 10000 and source = 'company' and note is null from public.batch_payments where id = :'ord_pay'));
+      = (:'ofin0'::jsonb -> 'end' ->> 'capital')::numeric + 16000
+  and (public.finance_report(public.manila_today(), public.manila_today()) -> 'end' ->> 'owed_owner')::numeric
+      = (:'ofin0'::jsonb -> 'end' ->> 'owed_owner')::numeric + 50000);
+select pg_temp.expect_error('a manager can''t change an investment into company money (only the owner changes an investment)',
+  format($$select public.update_batch_payment('%s', '{"amount_cents": 10000, "source": "company"}')$$, :'ord_pay'), 'Only the owner decides');
+select public.update_batch_payment(:'ord_pay', format('{"amount_cents": 10000, "source": "investment", "paid_on": "%s"}', public.manila_today())::jsonb);
+select pg_temp.check('a payment can be changed', (select amount_cents = 10000 and source = 'investment' and note is null from public.batch_payments where id = :'ord_pay'));
 select pg_temp.expect_error('a changed payment is still at most what is owed',
-  format($$select public.update_batch_payment('%s', '{"amount_cents": 16001, "source": "company"}')$$, :'ord_pay'), 'Only ₱160.00');
+  format($$select public.update_batch_payment('%s', '{"amount_cents": 16001, "source": "investment"}')$$, :'ord_pay'), 'Only ₱160.00');
 select public.delete_batch_payment(:'ord_pay');
 select pg_temp.check('and removed', not exists (select 1 from public.batch_payments where id = :'ord_pay'));
 select public.complete_sale(format('{"client_ref": "dddddddd-0000-4000-8000-000000000001", "payment_method": "cash", "tendered_cents": 30000, "age_verified": true, "items": [{"product_id": "%s", "quantity": 1}]}', :'ord_a')::jsonb);
@@ -1101,18 +1132,20 @@ select pg_temp.check('the batch report says when it was ordered, what it cost an
   and (:'ord_rpt'::jsonb ->> 'paid_owner_cents')::int = 50000 and (:'ord_rpt'::jsonb ->> 'paid_company_cents')::int = 59000
   and (:'ord_rpt'::jsonb ->> 'paid_investment_cents')::int = 0);
 select public.finance_report(public.manila_today() - 3650, public.manila_today()) as ofin3 \gset
-select pg_temp.check('finance: the balance adds up with orders on the way, paid in parts and owed',
+select pg_temp.check('finance: the balance adds up with orders on the way, paid in parts and owed (owed to the owner included)',
   ((:'ofin3'::jsonb -> 'end' ->> 'cash')::numeric + (:'ofin3'::jsonb -> 'end' ->> 'receivables')::numeric
    + (:'ofin3'::jsonb -> 'end' ->> 'inventory')::numeric + (:'ofin3'::jsonb -> 'end' ->> 'on_the_way')::numeric)
   = ((:'ofin3'::jsonb -> 'end' ->> 'tax_payable')::numeric + (:'ofin3'::jsonb -> 'end' ->> 'owed_suppliers')::numeric
+     + (:'ofin3'::jsonb -> 'end' ->> 'owed_owner')::numeric
      + (:'ofin3'::jsonb -> 'end' ->> 'capital')::numeric + (:'ofin3'::jsonb -> 'end' ->> 'retained')::numeric)
   and (:'ofin3'::jsonb -> 'end' ->> 'on_the_way')::numeric > 0 and (:'ofin3'::jsonb -> 'end' ->> 'owed_suppliers')::numeric > 0);
 select pg_temp.check('batch statements still add up to Finance''s stock on the shelf',
   (select abs(sum(stock_cents) - (:'ofin3'::jsonb -> 'end' ->> 'inventory')::numeric) <= count(*) from public.batch_statements()));
-select pg_temp.check('every period adds up too: cash flow from opening to closing, and a month''s balance',
+select pg_temp.check('every period adds up too: cash flow from opening to closing, and a month''s balance (owed to the owner included)',
   (select bool_and(
      ((r -> 'end' ->> 'cash')::numeric + (r -> 'end' ->> 'receivables')::numeric + (r -> 'end' ->> 'inventory')::numeric + (r -> 'end' ->> 'on_the_way')::numeric)
-     = ((r -> 'end' ->> 'tax_payable')::numeric + (r -> 'end' ->> 'owed_suppliers')::numeric + (r -> 'end' ->> 'capital')::numeric + (r -> 'end' ->> 'retained')::numeric))
+     = ((r -> 'end' ->> 'tax_payable')::numeric + (r -> 'end' ->> 'owed_suppliers')::numeric + (r -> 'end' ->> 'owed_owner')::numeric
+        + (r -> 'end' ->> 'capital')::numeric + (r -> 'end' ->> 'retained')::numeric))
      from (select public.finance_report(public.manila_today() - 3650, public.manila_today() - k) as r from generate_series(0, 5) k) x));
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select pg_temp.expect_error('staff can''t order stock', format($$select public.order_batch('{"items": [{"product_id": "%s", "qty": 1}]}')$$, :'ord_a'), 'Only owners and managers');
@@ -1168,8 +1201,8 @@ select pg_temp.check('what is held back for suppliers is each batch''s debt, not
 set role authenticated;
 select public.update_batch_payment((select id from public.batch_payments where batch_id = :'rv_over'),
   format('{"amount_cents": 100000, "source": "owner", "paid_on": "%s", "note": "Fixed"}', public.manila_today() - 1)::jsonb);
-select pg_temp.check('a payment on a batch paid ahead can still get its day, whose money and note fixed',
-  (select source = 'owner' and paid_on = public.manila_today() - 1 and note = 'Fixed' from public.batch_payments where batch_id = :'rv_over'));
+select pg_temp.check('a payment on a batch paid ahead can still get its day, whose money and note fixed (owner money a manager enters is to be paid back)',
+  (select source = 'owner' and pay_back and paid_on = public.manila_today() - 1 and note = 'Fixed' from public.batch_payments where batch_id = :'rv_over'));
 select pg_temp.expect_error('but not go up',
   format($$select public.update_batch_payment('%s', '{"amount_cents": 100001, "source": "owner"}')$$, (select id from public.batch_payments where batch_id = :'rv_over')),
   'is still to pay');
@@ -1212,10 +1245,11 @@ select pg_temp.check('deleting a test product removes the batch and the order le
   not exists (select 1 from public.stock_batches where id in (:'rv_gb', :'rv_go'))
   and not exists (select 1 from public.batch_payments where batch_id = :'rv_gb'));
 select public.finance_report(public.manila_today() - 3650, public.manila_today()) as rv_fin \gset
-select pg_temp.check('finance still adds up, and batch statements still tie to the stock on the shelf',
+select pg_temp.check('finance still adds up (owed to the owner included), and batch statements still tie to the stock on the shelf',
   ((:'rv_fin'::jsonb -> 'end' ->> 'cash')::numeric + (:'rv_fin'::jsonb -> 'end' ->> 'receivables')::numeric
    + (:'rv_fin'::jsonb -> 'end' ->> 'inventory')::numeric + (:'rv_fin'::jsonb -> 'end' ->> 'on_the_way')::numeric)
   = ((:'rv_fin'::jsonb -> 'end' ->> 'tax_payable')::numeric + (:'rv_fin'::jsonb -> 'end' ->> 'owed_suppliers')::numeric
+     + (:'rv_fin'::jsonb -> 'end' ->> 'owed_owner')::numeric
      + (:'rv_fin'::jsonb -> 'end' ->> 'capital')::numeric + (:'rv_fin'::jsonb -> 'end' ->> 'retained')::numeric)
   and (select abs(sum(stock_cents) - (:'rv_fin'::jsonb -> 'end' ->> 'inventory')::numeric) <= count(*) from public.batch_statements()));
 reset role;
@@ -1243,7 +1277,7 @@ select public.delete_batch_payment((select id from public.batch_payments where b
 select public.delete_batch_order(:'rv_ln');
 reset role;
 reset role;
--- ───────── Reports: money odds, per-batch plan, opportunity cost, scorecard, risk ─────────
+-- ───────── Reports: money odds, per-batch plan, opportunity cost, scorecard, risk; owed to the owner, money places ─────────
 -- These wipe the test shop (pg_temp.clean_shop), so they run last, just before the results; the activity log's checks
 -- use the shop as the tests above leave it, so they come first.
 \ir audit_test.sql
@@ -1253,6 +1287,7 @@ reset role;
 \ir opportunity_test.sql
 \ir scorecard_test.sql
 \ir risk_test.sql
+\ir owner_money_test.sql
 \ir golden_test.sql
 reset role;
 select case when ok then 'ok   ' else 'FAIL ' end || name as result from results;

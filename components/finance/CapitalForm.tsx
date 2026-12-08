@@ -1,13 +1,16 @@
 "use client";
 
-// Owner: record money put into the business (not a sale, not profit).
+// Owner: record money put into the business (not a sale, not profit): to be paid back to the owner (ticked, the
+// default) or kept in the shop as owner capital, and where it was put (Cash, GCash, Maya or Bank).
 import { useState } from "react";
 import { addCapital, type RestockFormState } from "@/app/(staff)/restock/actions";
 import { Icon } from "@/components/Icon";
+import { WalletChoice } from "@/components/finance/MoneyForms";
 import { useFormAction } from "@/lib/use-form-action";
 
 export function CapitalForm({ today }: { today: string }) {
   const [open, setOpen] = useState(false);
+  const [payBack, setPayBack] = useState(true);
   const [state, onSubmit, pending] = useFormAction<RestockFormState>(addCapital, null);
   if (!open) {
     return (
@@ -39,6 +42,21 @@ export function CapitalForm({ today }: { today: string }) {
           </label>
           <input id="cap-date" name="put_in_on" type="date" className="input" defaultValue={today} max={today} required />
         </div>
+        <WalletChoice legend="Put into" className="span-all" />
+        <div className="field span-all">
+          <input type="hidden" name="pay_back" value={payBack ? "1" : "0"} />
+          <label className="check-row">
+            <input type="checkbox" className="check" checked={payBack} onChange={(e) => setPayBack(e.target.checked)} />
+            <span className="grow">
+              <span className="check-row__title">To be paid back to the owner</span>
+              <span className="t-sm muted">
+                {payBack
+                  ? "Owed to the owner: paid back before any profit payout. Untick to keep it in the shop as owner capital."
+                  : "Kept in the shop as owner capital: not paid back."}
+              </span>
+            </span>
+          </label>
+        </div>
         <div className="field span-all">
           <label className="field__label" htmlFor="cap-note">
             Note <span className="optional">(optional)</span>
@@ -46,7 +64,7 @@ export function CapitalForm({ today }: { today: string }) {
           <input id="cap-note" name="note" className="input" maxLength={200} placeholder="e.g. Cash for the December order" />
         </div>
       </div>
-      <p className="t-sm muted">Money the owners put into the business. It adds to cash and capital, never to sales or profit.</p>
+      <p className="t-sm muted">Money the owner puts into the business. It adds to cash, never to sales or profit.</p>
       {state?.error && (
         <p className="field__error" role="alert">
           <Icon name="alert" />

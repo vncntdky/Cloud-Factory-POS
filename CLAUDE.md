@@ -40,23 +40,44 @@ under Help & SOPs).
   (`arrive_batch` makes the restock movements). Nothing goes on the shelf, or into a batch, while it is on the way
   (trigger on `stock_movements`). `undo_batch_arrival` puts it back while nothing sold, was counted or is reserved.
   The arrival date can be any day from the order day to today.
-- **Supplier payments** (`batch_payments`: amount, day, source company | owner | investment) replace the old
-  "paid from company funds" flag. Owner's money and investment both count as owner capital.
+- **Supplier payments** (`batch_payments`: amount, day, source company | owner | investment, `wallet` = Paid from for
+  company money, `pay_back` for the owner's money) replace the old "paid from company funds" flag. The owner's money is
+  to be paid back (the default, set in Postgres) or kept in; only the owner changes that. Investment is always kept in.
+  A manager switches a payment only between the company fund and owner money to be paid back (`batch_pay` refuses the
+  rest, so two edits can't turn money owed to the owner into capital).
 - **Landed cost** per piece = its cost + the batch's restocking fees (shipping, tax, MOOE, other) ÷ pieces received.
 - **Finance** (`supabase/migrations/20261118000000_finance.sql`, `lib/finance.ts`, Sales → Finance):
   - Profit & loss is accrual; cash flow is cash; balance: cash + receivables + inventory + stock on the way =
-    tax payable + owed to suppliers + owner capital + profit kept. A batch's cost counts from its order day and
-    moves into inventory on its arrival day; company-fund payments leave cash on the day paid. DB tests check
-    the identity — keep them passing.
-  - **Owner capital** = capital entries + supplier payments with the owner's money or an investment (Batch 1
-    was paid by the owners).
-  - **Safe to distribute** = lower of profit kept and spare cash (cash − tax reserve − owed to suppliers −
-    inventory reserve).
-    `release_profits` / `update_fund_release` refuse more. Split owner : manager is a setting (2 : 1 now).
+    tax payable + owed to suppliers + owed to the owner + owner capital + profit kept. A batch's cost counts from its
+    order day and moves into inventory on its arrival day; company-fund payments leave cash on the day paid. DB tests
+    check the identity — keep them passing.
+  - **Owed to the owner** = owner money marked to be paid back (capital entries + owner's-money supplier payments)
+    − pay-backs. **Owner capital** = owner money kept in + investment (Batch 1's ₱5,039 is kept in).
+  - **The order of money** (`payout_limits`, the one helper `finance_now`, `period_report_at` and `risk_at` use):
+    tax → suppliers → inventory reserve → owed to the owner → payouts. Can pay back now = lower of owed and cash after
+    tax, suppliers and the reserve; 0 while a reserve decision is due. **Safe to distribute** = 0 while anything is owed
+    to the owner (pay the owner back first; to pay out profit while owed, the owner marks that money kept in), else the
+    lower of profit kept and the cash after tax, suppliers and the reserve. Spare cash (shown) = cash − tax reserve −
+    owed to suppliers − inventory reserve − owed to the owner.
+    `release_profits` / `update_fund_release` refuse more and say why. Split owner : manager is a setting (2 : 1 now).
   - Percentage tax estimate = `settings.tax_rate_bp` × net sales (owner sets it; default 3%, currently 0%).
   - Inventory reserve = what the owners decided to keep for the next restock (`fund_set_asides`); the next
-    order the company fund pays for (now or on pick-up) uses it up, then Finance asks again. Set it right after each
-    order is recorded: the next batch's Suggested, at least its Minimum.
+    order the company fund pays for (now or on pick-up), or owner money to be paid back pays for, uses it up, then
+    Finance asks again (`batch_company_cost`: only kept-in owner money and investment are not the company's). Set it
+    right after each order is recorded: the next batch's Suggested, at least its Minimum.
+- **Owed to the owner and money places** (`20261208000000_owner_pay_back_and_gcash.sql`, then `…01_owner_money_rpcs.sql`
+  and `…02_owner_money_reports.sql`: one change split in three only so each applies live in one call; `lib/wallets.ts`, Finance →
+  Overview → Owed to the owner, Where the money is; SOPs 18 and 19):
+  - Pay-backs (`owner_repayments`): `pay_back_owner` (today − 7 to today, ≤ Can pay back now), `update_owner_repayment`
+    (400 days), `delete_owner_repayment`, `set_owner_money_mark` — owner only. Trigger `owner_debt_guard`: the total
+    paid back by any day ≤ what was lent by that day. A pay-back is not an expense, payout or share; no interest.
+  - Places: `cash` (shown as Register), `gcash`, `maya`, `bank` (bank transfers and card). `wallet` (Paid from / Put
+    into) on company supplier payments, expenses, payouts, pay-backs and capital; money in goes by method (`wallet_of`).
+    A place = its last count + in − out − moved to cash since (`wallet_now`); the register = Finance's cash − the other
+    three. `wallet_check` refuses money out of GCash, Maya or the bank above its balance (one lock per place).
+  - `move_to_cash` / `delete_cash_move` (owner, manager; the fee is a `fees` expense from that place; today − 7 to
+    today). `count_money` / `delete_money_count` (`money_counts`): the register owner and manager, only checks; GCash,
+    Maya and the bank owner only, set the place from then on; the first count of a place is its opening count.
 - **Planning** (`supabase/migrations/20261130010000_batch_plan.sql`, `lib/batch-plan.ts`, Restock → Reorder → Next batch):
   plan **one batch at a time** until Batch 7 has sold out (the owner's decision, 30 Nov). `batch_plan()` sizes the next
   batch from the pods' and devices' steady pace, waiting buyers, the measured delivery (7 days until measured) and
@@ -90,8 +111,9 @@ under Help & SOPs).
     Analysis and oracle: `analysis/risk-and-opportunity.md` / `.py`.
 - **Activity log** (`20261201050000_activity_log.sql`, owner only, `/activity`): trigger `audit_row` on every table people act
   on → `audit_log`; read only through `audit_feed`. A new table where people act gets the same trigger.
-- Owner can edit every money record (expenses, capital, distributions, batch details, tax rate, split);
-  managers can edit expenses and batches; staff sell, reserve and collect.
+- Owner can edit every money record (expenses, capital, distributions, pay-backs, the owner-money mark, batch details,
+  tax rate, split); managers can edit expenses and batches, move money to cash and count the register; staff sell,
+  reserve and collect.
 
 ## Workflow
 
@@ -99,12 +121,13 @@ under Help & SOPs).
    (`.claude/agents/strategy-consultant.md`: answer first, MECE, 80/20, every number in pesos computed in code from
    the shop's own data). The owner asked for this. Its analyses go in `analysis/`.
 1. **Migration**: `supabase/migrations/YYYYMMDDHHMMSS_name.sql`, then add checks to `supabase/tests/pos_test.sql`
-   (the report checks live in files it includes at its end: `report_helpers.sql`, `money_test.sql`, `plan_test.sql`,
-   `opportunity_test.sql`, `scorecard_test.sql`, `risk_test.sql`, `golden_test.sql` on the anonymised 30 Nov shop in
-   `supabase/tests/fixtures/`; they wipe the test shop, so nothing runs after them).
+   (the report checks live in files it includes at its end: `audit_test.sql`, `report_helpers.sql`, `money_test.sql`,
+   `plan_test.sql`, `opportunity_test.sql`, `scorecard_test.sql`, `risk_test.sql`, `owner_money_test.sql`,
+   `golden_test.sql` on the anonymised 30 Nov shop in `supabase/tests/fixtures/`; they wipe the test shop, so nothing
+   runs after them).
 2. **Database tests** on a throwaway local Postgres 16 (needs the `postgresql` package; any data dir):
    `PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash supabase/tests/run.sh` → prints `failures | checks`
-   (640 checks, 0 failures at hand-off).
+   (780 checks, 0 failures at hand-off).
 3. **Apply live** with the Supabase connector's `apply_migration` (same SQL). Changes that delete or update
    data may ask the owner to confirm.
 4. **Live data checks** as the owner, read-only, in a transaction:

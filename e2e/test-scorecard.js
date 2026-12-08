@@ -408,6 +408,10 @@ const loadScorecard = () => {
         && made.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING);
     }));
   check("Safe to distribute ₱0, reserve ₱8,000, owner capital ₱5,039", /Safe to distribute now .*₱0/.test(cash) && /Inventory reserve .*₱8,000/.test(cash) && /Owner capital .*₱5,039/.test(cash));
+  // Nothing is owed to the owner in the golden shop (owed_owner_cents 0), so no "Owed to the owner now" line, and no
+  // "Paid back" step in the cash walk (repaid_cents 0).
+  check("…no Owed to the owner line while nothing is owed, and no Paid back step", !/Owed to the owner now/.test(cash)
+    && !(await bridges(section("Cash and payouts"))).flat().some((x) => /^Paid back /.test(x)), cash.slice(0, 300));
   const riskLine = flat(await section("Cash and payouts").locator(".sc-goline").innerText());
   check("one line to Risk: the top risk", /^Act now Top risk: the shelf may empty before Batch 4 arrives, about ₱1,305 expected Risk/.test(riskLine), riskLine);
   check("…linked to the register", (await section("Cash and payouts").locator(".sc-goline a").getAttribute("href")) === "/sales/risk#register");

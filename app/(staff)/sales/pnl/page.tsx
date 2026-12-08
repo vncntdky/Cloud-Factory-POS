@@ -3,9 +3,10 @@
 //   Overview       safe to distribute, key numbers, the cash bridge, next restock, distributions, who owes
 //   Profit & loss  accrual: counted when sold (cost = landed cost of the pieces sold)
 //   Cash flow      cash: counted when money moves
-//   Balance        what the business holds = what it owes + the owners' share; owner capital
+//   Balance        what the business holds = what it owes (tax, suppliers, the owner) + the owners' share; owner money
 //   Batches        each batch's running profit and loss line by line, the running total, expenses
-// The Overview also shows what the register should hold today (cash in, less everything paid out).
+// The Overview also shows Where the money is today (the register, GCash, Maya, the bank; Move to cash; counts) and
+// Owed to the owner (Pay back): supabase/migrations/20261208000000_owner_pay_back_and_gcash.sql.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
@@ -19,7 +20,9 @@ import { Topbar } from "@/components/Topbar";
 import { BatchSplit } from "@/components/finance/BatchSplit";
 import { BatchStatementLines } from "@/components/finance/BatchStatementLines";
 import { CapitalForm } from "@/components/finance/CapitalForm";
-import { EditCapital, EditRelease } from "@/components/finance/EditForms";
+import { EditCapital, EditPayBack, EditRelease } from "@/components/finance/EditForms";
+import { CountForm, MoveToCashForm, OwnerMarkButton, PayBackForm, type Balances } from "@/components/finance/MoneyForms";
+import { Status } from "@/components/reports/Status";
 import { CashBridge } from "@/components/finance/CashBridge";
 import { FinanceNav } from "@/components/finance/FinanceNav";
 import { Line } from "@/components/finance/Line";
@@ -29,7 +32,7 @@ import { SalesNav } from "@/components/sales/SalesNav";
 import { ExpenseForm, SplitForm } from "@/components/restock/PnlForms";
 import { ReleaseForm } from "@/components/restock/ReleaseForm";
 import { SetAsideForm } from "@/components/restock/SetAsideForm";
-import { deleteCapital, undoRelease } from "@/app/(staff)/restock/actions";
+import { deleteCapital, deleteCashMove, deleteCount, deletePayBack, undoRelease } from "@/app/(staff)/restock/actions";
 import { requireActiveStaff, type ServerSupabase } from "@/lib/auth";
 import { NEXT_BATCH_HREF, reserveFor, reserveForText, reserveTarget, type BatchPlan } from "@/lib/batch-plan";
 import { friendlyError } from "@/lib/db-errors";
@@ -37,15 +40,21 @@ import {
   balance,
   cashFlow,
   formatDay,
+  moneyPlaces,
   periodOptions,
+  placeBalances,
   profitAndLoss,
   receivablesAging,
+  type FinanceNow,
   type FinanceReport,
+  type MoneyCount,
 } from "@/lib/finance";
-import { PAYMENT_METHOD_LABELS, type SaleMethod } from "@/lib/format";
+import { PAYMENT_METHOD_LABELS, pesos, type SaleMethod } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { EXPENSE_CATEGORIES, shareLabel, splitProfit } from "@/lib/pnl";
+import { ownerMoneyChip } from "@/lib/supplier-payments";
 import { addDays, formatManilaDate, manilaToday } from "@/lib/time";
+import { fromWalletText, intoWalletText, isNonCash, isPlace, placeName, walletLabel, type NonCash, type Place, type Wallet } from "@/lib/wallets";
 import { batchStatement, batchTitle, loadBatchStatements, loadBatches, totals } from "../../restock/data";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +77,15 @@ type SP = {
   kept?: string;
   capital?: string;
   tax?: string;
+  /** Pay-backs to the owner: 1 | edited | undone | error. */
+  paidback?: string;
+  /** Move to cash: gcash | maya | bank (moved from there) | undone | error. */
+  moved?: string;
+  /** A count: register | gcash | maya | bank, with diff (counted − records), exp (records) and kind=opening; undone | error. */
+  counted?: string;
+  diff?: string;
+  exp?: string;
+  kind?: string;
 };
 
 type Funds = {
@@ -81,7 +99,36 @@ type Funds = {
   last_batch_cents: number | null;
 };
 
-type Release = { id: string; amount_cents: number; owner_cents: number; manager_cents: number; note: string | null; released_on: string };
+type Release = {
+  id: string;
+  amount_cents: number;
+  owner_cents: number;
+  manager_cents: number;
+  note: string | null;
+  released_on: string;
+  wallet?: Wallet;
+};
+type Repayment = { id: string; amount_cents: number; paid_on: string; note: string | null; wallet?: Wallet };
+type CashMove = {
+  id: string;
+  from_wallet: NonCash;
+  amount_cents: number;
+  moved_on: string;
+  note: string | null;
+  created_at: string;
+  /** The move's fee (a Payment fees expense); one row, or a list of one, from the embed. */
+  fee: { amount_cents: number } | { amount_cents: number }[] | null;
+};
+type CountRow = {
+  id: string;
+  place: Place;
+  kind?: "opening" | "count";
+  counted_cents: number;
+  expected_cents: number;
+  counted_on: string;
+  created_at: string;
+  note: string | null;
+};
 
 const pct = (x: number | null) => (x === null ? "–" : `${(x * 100).toFixed(1)}%`);
 const CATEGORY = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.id, c.label])) as Record<string, string>;
@@ -95,12 +142,35 @@ function Basis({ children }: { children: ReactNode }) {
   return <span className="chip fin-basis">{children}</span>;
 }
 
-function Notice({ children, danger }: { children: ReactNode; danger?: boolean }) {
+function Notice({
+  children,
+  danger,
+  info,
+  detail,
+  watch,
+}: {
+  children: ReactNode;
+  danger?: boolean;
+  /** Neither good nor bad news: something to look at. */
+  info?: boolean;
+  detail?: ReactNode;
+  /** Show a Watch status (with words) before the title. */
+  watch?: boolean;
+}) {
+  const tone = danger ? "notice--danger" : info || watch ? "notice--info" : "notice--success";
   return (
-    <div className={`notice ${danger ? "notice--danger" : "notice--success"}`} role={danger ? "alert" : "status"}>
-      <Icon name={danger ? "alert" : "check"} />
+    <div className={`notice ${tone}`} role={danger ? "alert" : "status"}>
+      <Icon name={danger || watch ? "alert" : info ? "info" : "check"} />
       <div>
-        <p className="notice__title">{children}</p>
+        <p className="notice__title">
+          {watch && (
+            <>
+              <Status rag="amber" />{" "}
+            </>
+          )}
+          {children}
+        </p>
+        {detail && <p>{detail}</p>}
       </div>
     </div>
   );
@@ -163,25 +233,67 @@ async function StatementsView({
 }) {
   // Finance is only for roles that see costs (the page checks), so the Next batch plan's amounts can show here: on the
   // Overview, for the line under the inventory reserve. Asked for with the other calls (about 0.2 s, in parallel).
-  const [{ report, error, value }, fundsRes, planRes, releasesRes, splitRes, capitalRes, ownerBatchesRes, batchNosRes] = await Promise.all([
+  const [
+    { report, error, value },
+    fundsRes,
+    planRes,
+    releasesRes,
+    splitRes,
+    capitalRes,
+    ownerBatchesRes,
+    batchNosRes,
+    repaymentsRes,
+    movesRes,
+    countsRes,
+  ] = await Promise.all([
     loadReport(supabase, sp.period, today),
     view === "overview" ? supabase.rpc("company_funds") : Promise.resolve({ data: null }),
     view === "overview" ? supabase.rpc("batch_plan") : Promise.resolve({ data: null, error: null }),
     view === "overview"
       ? supabase
           .from("fund_releases")
-          .select("id, amount_cents, owner_cents, manager_cents, note, released_on")
+          .select("id, amount_cents, owner_cents, manager_cents, note, released_on, wallet")
           .order("released_on", { ascending: false })
           .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] }),
     supabase.from("settings").select("split_owner_parts, split_manager_parts").maybeSingle(),
     view === "balance"
-      ? supabase.from("capital_contributions").select("id, amount_cents, note, put_in_on").order("put_in_on", { ascending: false })
+      ? supabase
+          .from("capital_contributions")
+          .select("id, amount_cents, note, put_in_on, pay_back, wallet")
+          .order("put_in_on", { ascending: false })
       : Promise.resolve({ data: [] }),
     view === "balance"
-      ? supabase.from("batch_payments").select("id, batch_id, amount_cents, paid_on, source, note").in("source", ["owner", "investment"]).order("paid_on")
+      ? supabase
+          .from("batch_payments")
+          .select("id, batch_id, amount_cents, paid_on, source, note, pay_back")
+          .in("source", ["owner", "investment"])
+          .order("paid_on")
       : Promise.resolve({ data: [] }),
     view === "balance" ? supabase.from("stock_batches").select("id, batch_no") : Promise.resolve({ data: [] }),
+    // Overview: pay-backs to the owner, the last moves to cash and the last counts (Where the money is).
+    view === "overview"
+      ? supabase
+          .from("owner_repayments")
+          .select("id, amount_cents, paid_on, wallet, note")
+          .order("paid_on", { ascending: false })
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
+    view === "overview"
+      ? supabase
+          .from("cash_moves")
+          .select("id, from_wallet, amount_cents, moved_on, note, created_at, fee:expenses(amount_cents)")
+          .order("moved_on", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(10)
+      : Promise.resolve({ data: [] }),
+    view === "overview"
+      ? supabase
+          .from("money_counts")
+          .select("id, place, kind, counted_cents, expected_cents, counted_on, created_at, note")
+          .order("created_at", { ascending: false })
+          .limit(10)
+      : Promise.resolve({ data: [] }),
   ]);
   if (error || !report) {
     return <Notice danger>Couldn&apos;t load the finances. {friendlyError(error)}</Notice>;
@@ -195,18 +307,25 @@ async function StatementsView({
   const batchNo = new Map(((batchNosRes.data ?? []) as { id: string; batch_no: number }[]).map((b) => [b.id, b.batch_no]));
   const now = report.now;
   const reg = now.register ?? null;
-  const elsewhere = reg ? Object.entries(reg.elsewhere_by_method ?? {}).filter(([, v]) => Number(v) !== 0) : [];
-  const paymentFees = Number(reg?.payment_fees ?? 0);
-  const shares = splitProfit(Math.max(0, Number(now.safe_to_distribute)), split.owner, split.manager);
+  const safe = Math.max(0, Number(now.safe_to_distribute));
+  const shares = splitProfit(safe, split.owner, split.manager);
   const toLabel = formatDay(report.to);
+  // Owed to the owner: tax → suppliers → inventory reserve → the owner → payouts (no payout while anything is owed).
+  const owed = Math.max(0, Number(now.owed_owner ?? 0));
+  const canPayBack = Math.max(0, Number(now.can_pay_back ?? 0));
+  const afterReserves = now.after_reserves === undefined || now.after_reserves === null ? null : Number(now.after_reserves);
+  const reserveDue = now.reserve_due === true;
+  const places = moneyPlaces(now);
+  const balances: Balances = placeBalances(now);
   const bridge = [
     { label: "Opening cash", cents: cf.opening, kind: "total" as const },
-    { label: "Owner capital", cents: cf.capitalCash, kind: "in" as const },
+    { label: "Owner money in", cents: cf.capitalCash, kind: "in" as const },
     { label: "Customer receipts", cents: cf.receipts, kind: "in" as const },
     { label: "Paid for stock", cents: cf.stockPaid, kind: "out" as const },
     { label: "Operating expenses", cents: cf.opex, kind: "out" as const },
     { label: "Taxes paid", cents: cf.taxPaid, kind: "out" as const },
     { label: "Owner draws", cents: cf.distributions, kind: "out" as const },
+    ...(cf.repaid !== 0 ? [{ label: "Paid back to the owner", cents: cf.repaid, kind: "out" as const }] : []),
     { label: "Closing cash", cents: cf.closing, kind: "total" as const },
   ];
 
@@ -230,22 +349,48 @@ async function StatementsView({
               variant="hero"
               wide
               label="Safe to distribute"
-              value={<Money cents={Math.max(0, Number(now.safe_to_distribute))} />}
+              value={<Money cents={safe} />}
               meta={
-                <>
-                  today · owner <Money cents={shares.owner} /> · manager <Money cents={shares.manager} />
-                </>
+                owed > 0 && safe === 0 ? (
+                  "today · the owner is paid back first"
+                ) : (
+                  <>
+                    today · owner <Money cents={shares.owner} /> · manager <Money cents={shares.manager} />
+                  </>
+                )
               }
               href="#distributions"
             />
-            {reg && (
+            <Kpi
+              wide
+              label="Should be in the register"
+              variant={places.register < 0 ? "alert" : undefined}
+              value={<Money cents={places.register} />}
+              meta={
+                <>
+                  cash in the drawer
+                  {places.rows.map((r) => (
+                    <span key={r.id}>
+                      {" "}
+                      · {walletLabel(r.id)} <Money cents={Number(r.place.cents)} />
+                    </span>
+                  ))}
+                </>
+              }
+              href="#register"
+            />
+            {owed > 0 && (
               <Kpi
                 wide
-                label="Should be in the register"
-                variant={Number(reg.expected) < 0 ? "alert" : undefined}
-                value={<Money cents={Number(reg.expected)} />}
-                meta="cash only, today · tap to see how"
-                href="#register"
+                variant="due"
+                label="Owed to the owner"
+                value={<Money cents={owed} />}
+                meta={
+                  <>
+                    can pay back now <Money cents={canPayBack} />
+                  </>
+                }
+                href="#owed"
               />
             )}
             <Kpi label="Net sales" value={<Money cents={pl.net} />} meta="after discounts" />
@@ -257,7 +402,7 @@ async function StatementsView({
               meta={pl.netMargin === null ? "no sales yet" : `${pct(pl.netMargin)} of net sales, after tax`}
               href={href2("pl", sp)}
             />
-            <Kpi label="Closing cash" value={<Money cents={cf.closing} />} meta="drawer, e-wallets and bank" href={href2("cash", sp)} />
+            <Kpi label="Closing cash" value={<Money cents={cf.closing} />} meta="register, GCash, Maya and bank" href={href2("cash", sp)} />
           </KpiGrid>
 
           <section className="card stack" aria-labelledby="bridge-t">
@@ -272,72 +417,34 @@ async function StatementsView({
               label={`Cash bridge: opening ${cf.opening / 100} pesos, closing ${cf.closing / 100} pesos`}
             />
             <p className="t-sm muted">
-              Counted when money moves. Owner capital includes stock the owners paid for themselves (a batch not paid from the
-              company funds).
+              Counted when money moves. Owner money in is cash the owners put in. Stock the owners paid the supplier for
+              themselves isn&apos;t cash, so it isn&apos;t here: it is owner money on Balance.
             </p>
           </section>
 
-          {reg && (
-            <section className="card stack" id="register" aria-labelledby="reg-t">
-              <div className="card__head">
-                <h2 className="card__title" id="reg-t">
-                  Should be in the register
-                </h2>
-                <Basis>Today</Basis>
-              </div>
-              <dl className="cost-list">
-                <Line label="Cash sales and collections" hint="everything paid in cash since opening" cents={Number(reg.cash_received)} />
-                {Number(reg.capital_cash) !== 0 && <Line label="Owner capital put in" cents={Number(reg.capital_cash)} />}
-                <Line label="Paid for stock" hint="to suppliers from the company fund: goods and restocking costs" cents={Number(reg.stock)} out />
-                <Line
-                  label="Expenses"
-                  hint={paymentFees !== 0 ? "without payment fees: those come off the e-wallet or bank" : undefined}
-                  cents={Number(reg.expenses)}
-                  out
-                />
-                {Number(reg.tax_paid) !== 0 && <Line label="Taxes paid" cents={Number(reg.tax_paid)} out />}
-                {Number(reg.distributions) !== 0 && <Line label="Owner distributions" cents={Number(reg.distributions)} out />}
-                <Line label="Should be in the register" cents={Number(reg.expected)} total />
-                {(elsewhere.length > 0 || paymentFees !== 0) && (
-                  <>
-                    {elsewhere.map(([m, v]) => (
-                      <Line
-                        key={m}
-                        label={`Received by ${PAYMENT_METHOD_LABELS[m as SaleMethod] ?? m}`}
-                        hint="since opening · it went there, not into the drawer"
-                        cents={Number(v)}
-                        sub
-                      />
-                    ))}
-                    {paymentFees !== 0 && <Line label="Payment fees" cents={paymentFees} out sub />}
-                    <Line label="All money" hint="drawer, e-wallets and bank · same as Closing cash" cents={Number(now.cash)} total />
-                  </>
-                )}
-              </dl>
-              {Number(reg.expected) < 0 && (
-                <p className="t-sm text-alert">
-                  More was paid out than cash came in, so some payments didn&apos;t come from the drawer. Your count is
-                  higher by those.
-                </p>
-              )}
-              <p className="t-sm muted">
-                This is the shop&apos;s paper cash since opening, wherever it is kept. The app takes every payment as cash from
-                the drawer, so when you count the drawer, your count is:
-              </p>
-              <ul className="t-sm muted fin-notes">
-                <li>Higher by anything you paid by GCash or bank: stock, restock costs, an expense, a tax or a distribution.</li>
-                <li>Higher by a starting float not recorded as owner capital.</li>
-                <li>Lower by cash taken out of the drawer to keep or deposit.</li>
-                <li>
-                  Lower by cash from the drawer paid to a supplier but not recorded yet. Record each payment on the batch&apos;s
-                  page (orders too), on the day it was paid.
-                </li>
-                <li>Lower by owner capital put in by GCash or bank.</li>
-              </ul>
-              <p className="t-sm muted">
-                For today only, see <Link href="/sales">Daily sales</Link>.
-              </p>
-            </section>
+          <WhereTheMoneyIs
+            places={places}
+            reg={reg}
+            cash={Number(now.cash)}
+            moves={(movesRes.data ?? []) as CashMove[]}
+            counts={(countsRes.data ?? []) as CountRow[]}
+            isOwner={isOwner}
+            today={today}
+            sp={sp}
+          />
+
+          {(owed > 0 || ((repaymentsRes.data ?? []) as Repayment[]).length > 0 || sp.paidback) && (
+            <OwedCard
+              owed={owed}
+              canPayBack={canPayBack}
+              afterReserves={afterReserves}
+              reserveDue={reserveDue}
+              repayments={(repaymentsRes.data ?? []) as Repayment[]}
+              balances={balances}
+              isOwner={isOwner}
+              today={today}
+              sp={sp}
+            />
           )}
 
           <div className="fin-grid">
@@ -356,8 +463,15 @@ async function StatementsView({
                   <Line label="Owed to suppliers" hint="orders and deliveries not paid yet" cents={Number(now.supplier_reserve)} out sub />
                 )}
                 <Line label="Inventory reserve" hint="kept for the next restock" cents={Number(now.inventory_reserve)} out sub />
+                {afterReserves !== null && <Line label="Cash after tax, suppliers and the reserve" cents={afterReserves} total />}
+                {owed > 0 && <Line label="Owed to the owner" hint="paid back first" cents={owed} out sub />}
                 <Line label="Spare cash" cents={Number(now.spare_cash)} total />
-                <Line label="Safe to distribute" hint="the lower of profit kept and spare cash" cents={Math.max(0, Number(now.safe_to_distribute))} total />
+                <Line
+                  label="Safe to distribute"
+                  hint={`the lower of profit kept and spare cash${owed > 0 ? "; ₱0 until the owner is paid back" : ""}`}
+                  cents={safe}
+                  total
+                />
               </dl>
               <p className="t-sm">
                 <Link href="/sales/risk#payout" className="tap-link" style={{ position: "relative", fontWeight: 600 }}>
@@ -366,14 +480,21 @@ async function StatementsView({
                 </Link>
               </p>
               {isOwner ? (
-                <ReleaseForm available={Math.max(0, Number(now.safe_to_distribute))} split={split} />
+                <ReleaseForm
+                  available={safe}
+                  split={split}
+                  owed={owed}
+                  canPayBack={canPayBack}
+                  reserveDue={reserveDue}
+                  balances={balances}
+                />
               ) : (
                 <p className="t-sm muted">Only the owner records distributions.</p>
               )}
               <ReleasedList
                 releases={(releasesRes.data ?? []) as Release[]}
                 isOwner={isOwner}
-                safe={Math.max(0, Number(now.safe_to_distribute))}
+                safe={safe}
                 split={split}
                 today={today}
               />
@@ -388,9 +509,11 @@ async function StatementsView({
                   <Basis>Today</Basis>
                 </div>
                 {sp.kept === "1" && <p className="t-sm notice-inline">Saved: the business keeps that for the next restock.</p>}
+                {/* Spare cash before this reserve, as the Distributions card counts it (after what is owed to the
+                    owner), so "Leaves ₱X of spare cash" is the Spare cash line there once it is kept. */}
                 <ReserveCard
                   funds={fundsRes.data as Funds | null}
-                  spare={Number(now.cash) - Number(now.tax_reserve) - Number(now.supplier_reserve ?? 0)}
+                  spare={Number(now.cash) - Number(now.tax_reserve) - Number(now.supplier_reserve ?? 0) - owed}
                   plan={planRes.error ? null : (planRes.data as BatchPlan | null)}
                 />
               </section>
@@ -452,8 +575,9 @@ async function StatementsView({
                 <SplitForm returnTo="/sales/pnl" owner={split.owner} manager={split.manager} />
               </div>
               <p className="t-sm muted">
-                Everything else is edited where it lives: distributions and the inventory reserve above, owner capital on
-                Balance, expenses under Restock → Expenses, and each batch&apos;s costs and details on its page.
+                Everything else is edited where it lives: distributions, pay-backs to the owner and the inventory reserve
+                above, owner money (to be paid back or kept in) on Balance, expenses under Restock → Expenses, and each
+                batch&apos;s costs and details on its page.
               </p>
             </section>
           )}
@@ -509,7 +633,7 @@ async function StatementsView({
           <CashBridge steps={bridge} label={`Cash bridge: opening ${cf.opening / 100} pesos, closing ${cf.closing / 100} pesos`} />
           <dl className="cost-list">
             <Line label="Opening cash" cents={cf.opening} total />
-            <Line label="Owner capital put in" cents={cf.capitalCash} />
+            <Line label="Owner money in" hint="capital put in, to be paid back or kept in" cents={cf.capitalCash} />
             <Line label="Customer receipts" cents={cf.receipts} />
             {Object.entries(cf.receiptsBy).map(([m, v]) => (
               <Line key={m} label={PAYMENT_METHOD_LABELS[m as SaleMethod] ?? m} cents={v} sub />
@@ -518,6 +642,7 @@ async function StatementsView({
             <Line label="Operating expenses" cents={cf.opex} out />
             <Line label="Taxes paid" cents={cf.taxPaid} out />
             <Line label="Owner distributions" cents={cf.distributions} out />
+            {cf.repaid !== 0 && <Line label="Paid back to the owner" hint="not an expense and not a payout" cents={cf.repaid} out />}
             <Line label="Closing cash" cents={cf.closing} total />
           </dl>
           <p className="t-sm muted">
@@ -527,7 +652,7 @@ async function StatementsView({
               <>
                 {" "}
                 Stock paid with the owners&apos; money or an investment (<Money cents={cf.stockPaidByOwners} />) isn&apos;t cash: it is
-                owner capital, on Balance.
+                owner money on Balance (owed to the owner, or kept in).
               </>
             )}
           </p>
@@ -540,6 +665,7 @@ async function StatementsView({
           {sp.capital === "removed" && <Notice>Capital entry removed.</Notice>}
           {sp.capital === "edited" && <Notice>Capital entry updated.</Notice>}
           {sp.capital === "error" && <Notice danger>Couldn&apos;t change that capital entry. Try again.</Notice>}
+          {sp.capital === "marked" && <Notice>Saved: owner money marked.</Notice>}
           <section className="card stack" aria-labelledby="bs-t">
             <div className="card__head">
               <h2 className="card__title" id="bs-t">
@@ -548,7 +674,7 @@ async function StatementsView({
               <Basis>As of {toLabel}</Basis>
             </div>
             <dl className="cost-list">
-              <Line label="Cash" hint="drawer, e-wallets and bank" cents={bs.cash} />
+              <Line label="Cash" hint="the register, GCash, Maya and the bank" cents={bs.cash} />
               <Line label="Receivables" hint="sales not paid yet" cents={bs.receivables} />
               <Line label="Inventory at cost" hint="pieces on the shelf at landed cost" cents={bs.inventory} />
               {bs.onTheWay !== 0 && <Line label="Stock on the way" hint="ordered, not arrived yet, at cost" cents={bs.onTheWay} />}
@@ -560,16 +686,13 @@ async function StatementsView({
               {bs.owedSuppliers !== 0 && (
                 <Line label="Owed to suppliers" hint="ordered or received, not paid yet" cents={bs.owedSuppliers} sub />
               )}
-              <Line label="Owner capital" cents={bs.capital} sub />
+              {bs.owedOwner !== 0 && <Line label="Owed to the owner" hint="owner money to be paid back" cents={bs.owedOwner} sub />}
+              <Line label="Owner capital" hint="kept in the shop" cents={bs.capital} sub />
               <Line label="Profit earned" cents={bs.profitEarned} sub />
               <Line label="Owner distributions" cents={bs.distributions} out sub />
-              <Line label="Owed + owners' share" cents={bs.taxPayable + bs.owedSuppliers + bs.ownersShare} total />
+              <Line label="Owed + owners' share" cents={bs.taxPayable + bs.owedSuppliers + bs.owedOwner + bs.ownersShare} total />
             </dl>
-            <p className="t-sm muted">
-              {bs.capital > 0
-                ? `The owners put in ₱${(bs.capital / 100).toLocaleString("en-PH")}; the business now holds ₱${(bs.assets / 100).toLocaleString("en-PH")}.`
-                : "Both totals always match: everything the business holds is either owed (tax, suppliers) or belongs to the owners."}
-            </p>
+            <p className="t-sm muted">{ownerMoneyText(bs)}</p>
           </section>
 
           {(report.suppliers ?? []).length > 0 && (
@@ -614,57 +737,107 @@ async function StatementsView({
           <section className="card stack" id="capital" aria-labelledby="cap-t">
             <div className="card__head">
               <h2 className="card__title" id="cap-t">
-                Owner capital
+                Owner money
               </h2>
               <span className="t-caption muted">
-                <Money cents={bs.capital} />
+                kept in <Money cents={bs.capital} /> · owed <Money cents={bs.owedOwner} />
               </span>
             </div>
             <ul className="list list--plain" role="list">
               {(
-                (ownerBatchesRes.data ?? []) as { id: string; batch_id: string; amount_cents: number; paid_on: string; source: string; note: string | null }[]
-              ).map((p) => (
-                <li key={p.id} className="list-row list-row--compact">
-                  <span className="list-row__main">
-                    <span className="list-row__title">
-                      <span>
-                        <Money cents={Number(p.amount_cents)} /> {p.source === "investment" ? "investment" : "owner's money"} for{" "}
-                        {batchNo.get(p.batch_id) ? `Batch ${batchNo.get(p.batch_id)}` : "a batch"}
+                (ownerBatchesRes.data ?? []) as {
+                  id: string;
+                  batch_id: string;
+                  amount_cents: number;
+                  paid_on: string;
+                  source: string;
+                  note: string | null;
+                  pay_back?: boolean;
+                }[]
+              ).map((p) => {
+                // No chip for owner money when the mark isn't there (a report from before pay-backs).
+                const chip = p.source === "investment" || p.pay_back !== undefined ? ownerMoneyChip(p.source, p.pay_back) : null;
+                return (
+                  <li key={p.id} className="list-row list-row--compact list-row--wrap">
+                    <span className="list-row__main">
+                      <span className="list-row__title">
+                        {/* Wraps rather than hide the batch on a narrow phone. */}
+                        <span style={{ whiteSpace: "normal" }}>
+                          <Money cents={Number(p.amount_cents)} /> {p.source === "investment" ? "investment" : "owner's money"} for{" "}
+                          {batchNo.get(p.batch_id) ? `Batch ${batchNo.get(p.batch_id)}` : "a batch"}
+                        </span>
+                      </span>
+                      {/* The mark goes on the meta line, so the amount and the batch keep the title's width on a phone. */}
+                      <span className="list-row__meta list-row__meta--wrap">
+                        {chip && (
+                          <>
+                            <span className={`chip ${p.source === "owner" && p.pay_back !== false ? "chip--warn" : "chip--neutral"}`}>{chip}</span>{" "}
+                          </>
+                        )}
+                        {formatManilaDate(p.paid_on)}
+                        {p.note && ` · ${p.note}`} · change it on the <Link href={`/restock/batches/${p.batch_id}#payments`}>batch page</Link>
                       </span>
                     </span>
-                    <span className="list-row__meta">
-                      {formatManilaDate(p.paid_on)}
-                      {p.note && ` · ${p.note}`} · change it on the <Link href={`/restock/batches/${p.batch_id}#payments`}>batch page</Link>
-                    </span>
-                  </span>
-                </li>
-              ))}
-              {((capitalRes.data ?? []) as { id: string; amount_cents: number; note: string | null; put_in_on: string }[]).map((c) => (
-                <li key={c.id} className="list-row list-row--compact list-row--wrap">
-                  <span className="list-row__main">
-                    <span className="list-row__title">
-                      <span>
-                        <Money cents={Number(c.amount_cents)} /> put in
+                    {isOwner && p.source === "owner" && p.pay_back !== undefined && (
+                      <OwnerMarkButton kind="batch_payment" id={p.id} payBack={p.pay_back} />
+                    )}
+                  </li>
+                );
+              })}
+              {(
+                (capitalRes.data ?? []) as {
+                  id: string;
+                  amount_cents: number;
+                  note: string | null;
+                  put_in_on: string;
+                  pay_back?: boolean;
+                  wallet?: Wallet;
+                }[]
+              ).map((c) => {
+                const chip = c.pay_back === undefined ? null : ownerMoneyChip("owner", c.pay_back);
+                return (
+                  <li key={c.id} className="list-row list-row--compact list-row--wrap">
+                    <span className="list-row__main">
+                      <span className="list-row__title">
+                        <span>
+                          <Money cents={Number(c.amount_cents)} /> put in
+                        </span>
+                      </span>
+                      <span className="list-row__meta list-row__meta--wrap">
+                        {chip && (
+                          <>
+                            <span className={`chip ${c.pay_back !== false ? "chip--warn" : "chip--neutral"}`}>{chip}</span>{" "}
+                          </>
+                        )}
+                        {formatManilaDate(c.put_in_on)}
+                        {intoWalletText(c.wallet) && ` · ${intoWalletText(c.wallet)}`}
+                        {c.note && ` · ${c.note}`}
                       </span>
                     </span>
-                    <span className="list-row__meta">
-                      {formatManilaDate(c.put_in_on)}
-                      {c.note && ` · ${c.note}`}
-                    </span>
-                  </span>
-                  {isOwner && <EditCapital entry={c} today={today} />}
-                  {isOwner && (
-                    <form action={deleteCapital}>
-                      <input type="hidden" name="id" value={c.id} />
-                      <button type="submit" className="icon-btn" aria-label="Remove this capital entry">
-                        <Icon name="trash" />
-                      </button>
-                    </form>
-                  )}
-                </li>
-              ))}
+                    {isOwner && <EditCapital entry={c} today={today} />}
+                    {isOwner && (
+                      <form action={deleteCapital}>
+                        <input type="hidden" name="id" value={c.id} />
+                        <button type="submit" className="icon-btn" aria-label="Remove this capital entry">
+                          <Icon name="trash" />
+                        </button>
+                      </form>
+                    )}
+                    {/* Last, on a line of its own. */}
+                    {isOwner && c.pay_back !== undefined && <OwnerMarkButton kind="capital" id={c.id} payBack={c.pay_back} />}
+                  </li>
+                );
+              })}
             </ul>
-            {isOwner ? <CapitalForm today={today} /> : <p className="t-sm muted">Only the owner records capital.</p>}
+            <p className="t-sm muted">
+              Owner money is paid back to the owner unless the owner marks it kept in. Investment is kept in. Payouts wait until
+              nothing is owed to the owner; to pay out profit while still owed, the owner can mark that money kept in instead.
+            </p>
+            {isOwner ? (
+              <CapitalForm today={today} />
+            ) : (
+              <p className="t-sm muted">Only the owner records owner money and marks it to be paid back or kept in.</p>
+            )}
           </section>
         </>
       )}
@@ -672,6 +845,448 @@ async function StatementsView({
         Split for distributions: owner {shareLabel(split.owner, parts)}, manager {shareLabel(split.manager, parts)}.
       </p>
     </>
+  );
+}
+
+/** "The owners put in ₱A: ₱R paid back, ₱O owed, to be paid back, ₱K kept in; the business now holds ₱X." */
+function ownerMoneyText(bs: ReturnType<typeof balance>) {
+  const put = bs.capitalCash + bs.capitalStock;
+  if (put <= 0) {
+    return "Both totals always match: everything the business holds is either owed (tax, suppliers, the owner) or belongs to the owners.";
+  }
+  const parts = [
+    bs.ownerRepaid !== 0 ? `${pesos(bs.ownerRepaid)} paid back` : null,
+    bs.owedOwner !== 0 ? `${pesos(bs.owedOwner)} owed, to be paid back` : null,
+    `${pesos(bs.capital)} kept in`,
+  ].filter(Boolean);
+  return `The owners put in ${pesos(put)}: ${parts.join(", ")}; the business now holds ${pesos(bs.assets)}.`;
+}
+
+/** A count against the records: "₱D short", "₱D over" or "matches". */
+function diffWords(diff: number) {
+  return diff === 0 ? "matches" : diff < 0 ? `${pesos(-diff)} short` : `${pesos(diff)} over`;
+}
+
+const num = (v: string | undefined) => {
+  const x = Number(v ?? "");
+  return Number.isFinite(x) ? x : 0;
+};
+
+/** The notice after Move to cash or a count (?moved=, ?counted=&diff=&exp=&kind=). */
+function MoneyNotices({ sp }: { sp: SP }) {
+  const out: ReactNode[] = [];
+  if (sp.moved && isNonCash(sp.moved)) {
+    out.push(
+      <Notice key="moved">
+        Move to cash recorded: the money is in the register now, out of {placeName(sp.moved)}.
+      </Notice>,
+    );
+  }
+  if (sp.moved === "undone") out.push(<Notice key="moved">Move to cash undone.</Notice>);
+  if (sp.moved === "error") out.push(<Notice key="moved" danger>Couldn&apos;t undo that move to cash. Try again.</Notice>);
+  if (sp.counted === "undone") out.push(<Notice key="counted">Count undone.</Notice>);
+  if (sp.counted === "error") out.push(<Notice key="counted" danger>Couldn&apos;t undo that count. Try again.</Notice>);
+  if (isPlace(sp.counted)) {
+    const p = sp.counted;
+    const diff = num(sp.diff);
+    const exp = num(sp.exp);
+    const counted = exp + diff;
+    const Name = placeName(p, true);
+    const name = placeName(p);
+    const label = walletLabel(p);
+    if (p === "register") {
+      out.push(
+        diff === 0 ? (
+          <Notice key="counted">Register counted: matches the records ({pesos(counted)}).</Notice>
+        ) : (
+          <Notice
+            key="counted"
+            watch
+            detail={
+              diff < 0
+                ? "Check for cash taken out of the drawer or a payment from it not recorded yet (the notes below). The count changes nothing in the records."
+                : "Check for a payment recorded as Cash that was paid from GCash, Maya or Bank, or a starting float not recorded. The count changes nothing in the records."
+            }
+          >
+            Register counted: {diffWords(diff)} of the records. The records say {pesos(exp)}; the drawer has {pesos(counted)}.
+          </Notice>
+        ),
+      );
+    } else if (sp.kind === "opening") {
+      out.push(
+        <Notice
+          key="counted"
+          detail={
+            diff === 0
+              ? "It matches the records."
+              : counted === 0
+                ? `The ${pesos(exp)} the records had in ${name} is taken as already moved to the drawer or spent.`
+                : diff < 0
+                  ? `The other ${pesos(-diff)} the records had in ${name} is taken as already moved to the drawer or spent.`
+                  : `The records had ${pesos(exp)} in ${name}; the extra ${pesos(diff)} comes off the register's figure until the next register count.`
+          }
+        >
+          {Name} set to {pesos(counted)} (opening count).
+        </Notice>,
+      );
+    } else if (diff < 0) {
+      out.push(
+        <Notice
+          key="counted"
+          info
+          detail={`If a fee or payment came out of ${name}, record it (Expenses or its batch, Paid from ${label}). If money was taken out as cash, record Move to cash.`}
+        >
+          {Name} is {pesos(-diff)} short of the records.
+        </Notice>,
+      );
+    } else if (diff > 0) {
+      out.push(
+        <Notice key="counted" watch>
+          {pesos(diff)} is in {name} that the records don&apos;t have: a {label} payment not entered yet?
+        </Notice>,
+      );
+    } else {
+      out.push(
+        <Notice key="counted">
+          {Name} counted: matches the records ({pesos(counted)}).
+        </Notice>,
+      );
+    }
+  }
+  return out.length > 0 ? <>{out}</> : null;
+}
+
+/**
+ * Where the money is, today: the Register (the drawer) and the places outside it (GCash always; Maya and the Bank once
+ * used), each worked out from its own last count; Move to cash (owner, manager); counts (the register: owner and
+ * manager; GCash, Maya and the bank: the owner); the last moves and counts with undo.
+ */
+function WhereTheMoneyIs({
+  places,
+  reg,
+  cash,
+  moves,
+  counts,
+  isOwner,
+  today,
+  sp,
+}: {
+  places: ReturnType<typeof moneyPlaces>;
+  reg: FinanceNow["register"] | null;
+  cash: number;
+  moves: CashMove[];
+  counts: CountRow[];
+  isOwner: boolean;
+  today: string;
+  sp: SP;
+}) {
+  const regCount = places.registerCount;
+  const after = (c: MoneyCount) => !regCount || Date.parse(c.at) > Date.parse(regCount.at);
+  // A GCash, Maya or bank count after the last register count that found a difference: the register's figure carries it.
+  const carried = places.rows.flatMap(({ id, place }) => {
+    const c = place.counted;
+    if (!c || (c.kind ?? "count") !== "count" || Number(c.cents) === Number(c.expected_cents) || !after(c)) return [];
+    return [{ id, count: c, diff: Number(c.cents) - Number(c.expected_cents) }];
+  });
+  const r = (k: keyof NonNullable<FinanceNow["register"]>) => Number(reg?.[k] ?? 0);
+  return (
+    <section className="card stack" id="register" aria-labelledby="reg-t">
+      <div className="card__head">
+        <h2 className="card__title" id="reg-t">
+          Where the money is
+        </h2>
+        <Basis>Today</Basis>
+      </div>
+      <MoneyNotices sp={sp} />
+
+      <div className="stack stack-2">
+        <dl className="cost-list">
+          <Line label="Register" hint="cash in the drawer: what it should hold today" cents={places.register} />
+        </dl>
+        {regCount && (
+          <p className="t-sm muted">
+            Last register count: <Money cents={Number(regCount.cents)} /> on {formatManilaDate(regCount.on)}, the records said{" "}
+            <Money cents={Number(regCount.expected_cents)} />: {diffWords(Number(regCount.cents) - Number(regCount.expected_cents))}.
+          </p>
+        )}
+        {carried.map((c) => (
+          <p key={c.id} className="t-sm muted">
+            The register&apos;s figure includes the {pesos(Math.abs(c.diff))} that the {walletLabel(c.id)} count of{" "}
+            {formatManilaDate(c.count.on)} found {c.diff < 0 ? "short" : "over"}, until the next register count.
+          </p>
+        ))}
+        {places.register < 0 && (
+          <p className="t-sm text-alert">
+            More was paid from the register than came into it, so some payments didn&apos;t come from the drawer: edit their
+            Paid from.
+          </p>
+        )}
+        <div>
+          <CountForm place="register" expected={places.register} />
+        </div>
+      </div>
+
+      {places.rows.map(({ id, place }) => {
+        const c = place.counted;
+        const since = c ? "since the count" : "since opening";
+        const by = Object.entries(place.in_by_method ?? {}).filter(([, v]) => Number(v) !== 0);
+        const byHint =
+          by.length > 1 || (by.length === 1 && by[0][0] !== id)
+            ? by.map(([m, v]) => `${m === "capital" ? "Owner money put in" : (PAYMENT_METHOD_LABELS[m as SaleMethod] ?? m)} ${pesos(Number(v))}`).join(" · ")
+            : undefined;
+        return (
+          <div key={id} className="stack stack-2">
+            <dl className="cost-list">
+              <Line
+                label={walletLabel(id)}
+                hint={
+                  c ? (
+                    <>
+                      counted <Money cents={Number(c.cents)} /> on {formatManilaDate(c.on)}
+                      {c.kind === "opening" ? " (opening count)" : ""}
+                    </>
+                  ) : (
+                    "not counted yet"
+                  )
+                }
+                cents={Number(place.cents)}
+              />
+              <Line label={`Received ${since}`} hint={byHint} cents={Number(place.in_cents)} sub />
+              {Number(place.out_cents) !== 0 && (
+                <Line label={`Paid from ${walletLabel(id)} ${since}`} hint="with fees" cents={Number(place.out_cents)} out sub />
+              )}
+              {Number(place.moved_cents) !== 0 && <Line label={`Moved to cash ${since}`} cents={Number(place.moved_cents)} out sub />}
+            </dl>
+            {Number(place.cents) < 0 && <p className="t-sm text-alert">{placeName(id, true)} reads below ₱0: the owner counts it.</p>}
+            {isOwner && (
+              <div>
+                <CountForm place={id} expected={Number(place.cents)} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {places.unused.length > 0 && (
+        <p className="t-sm muted">{places.unused.map((u) => walletLabel(u)).join(" and ")}: nothing received yet.</p>
+      )}
+
+      <dl className="cost-list">
+        <Line label="All money" hint="same as Closing cash" cents={cash} total />
+      </dl>
+
+      <MoveToCashForm places={places.rows.map(({ id, place }) => ({ id, cents: Number(place.cents) }))} today={today} />
+
+      {(moves.length > 0 || counts.length > 0) && (
+        <details className="chart__table">
+          <summary>Recent moves and counts</summary>
+          <div className="stack stack-2">
+            {moves.length > 0 && (
+              <ul className="list list--plain" role="list" aria-label="Moves to cash">
+                {moves.map((m) => {
+                  const fee = Number((Array.isArray(m.fee) ? m.fee[0] : m.fee)?.amount_cents ?? 0);
+                  return (
+                    <li key={m.id} className="list-row list-row--compact list-row--wrap">
+                      <span className="list-row__main">
+                        <span className="list-row__title">
+                          <span>
+                            <Money cents={Number(m.amount_cents)} /> moved to cash from {placeName(m.from_wallet)}
+                          </span>
+                        </span>
+                        <span className="list-row__meta">
+                          {formatManilaDate(m.moved_on)}
+                          {fee !== 0 && (
+                            <>
+                              {" "}
+                              · fee <Money cents={fee} />
+                            </>
+                          )}
+                          {m.note && ` · ${m.note}`}
+                        </span>
+                      </span>
+                      <form action={deleteCashMove}>
+                        <input type="hidden" name="id" value={m.id} />
+                        <button type="submit" className="icon-btn" aria-label="Undo this move to cash">
+                          <Icon name="undo" />
+                        </button>
+                      </form>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {counts.length > 0 && (
+              <ul className="list list--plain" role="list" aria-label="Counts">
+                {counts.map((c) => (
+                  <li key={c.id} className="list-row list-row--compact list-row--wrap">
+                    <span className="list-row__main">
+                      <span className="list-row__title">
+                        <span>
+                          {placeName(c.place, true)} counted <Money cents={Number(c.counted_cents)} />
+                          {/* A register count only checks the drawer: no opening count there. */}
+                          {c.kind === "opening" && c.place !== "register" ? " (opening count)" : ""}
+                        </span>
+                      </span>
+                      <span className="list-row__meta">
+                        {formatManilaDate(c.counted_on)} · the records said <Money cents={Number(c.expected_cents)} /> ·{" "}
+                        {diffWords(Number(c.counted_cents) - Number(c.expected_cents))}
+                        {c.note && ` · ${c.note}`}
+                      </span>
+                    </span>
+                    {(c.place === "register" || isOwner) && (
+                      <form action={deleteCount}>
+                        <input type="hidden" name="id" value={c.id} />
+                        <button type="submit" className="icon-btn" aria-label="Undo this count">
+                          <Icon name="undo" />
+                        </button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
+      )}
+
+      {reg && (
+        <details className="chart__table">
+          <summary>How the register figure is worked out</summary>
+          <dl className="cost-list">
+            <Line label="Cash sales and collections" hint="paid in cash since opening" cents={r("cash_received")} />
+            {r("capital_cash") !== 0 && <Line label="Owner money put into the register" cents={r("capital_cash")} />}
+            {r("moved_in") !== 0 && <Line label="Moved to cash" hint="from GCash, Maya or the bank" cents={r("moved_in")} />}
+            <Line label="Paid for stock" hint="to suppliers from the company fund, paid from the register" cents={r("stock")} out />
+            <Line label="Expenses" hint="paid from the register" cents={r("expenses")} out />
+            {r("tax_paid") !== 0 && <Line label="Taxes paid" cents={r("tax_paid")} out />}
+            {r("distributions") !== 0 && <Line label="Owner distributions" cents={r("distributions")} out />}
+            {r("repaid") !== 0 && <Line label="Paid back to the owner" cents={r("repaid")} out />}
+            {r("count_adjust") !== 0 && (
+              <Line label="GCash, Maya and bank counts" hint="what the counts found short (+) or over (−)" cents={r("count_adjust")} />
+            )}
+            <Line label="Should be in the register" cents={places.register} total />
+          </dl>
+        </details>
+      )}
+
+      <p className="t-sm muted">When you count the drawer, your count is:</p>
+      <ul className="t-sm muted fin-notes">
+        <li>Lower by cash taken out of the drawer and not recorded.</li>
+        <li>Lower by a payment from the drawer not recorded yet (record it on its batch, as an expense or a pay-back).</li>
+        <li>Higher by a starting float not recorded as owner money.</li>
+        <li>Off by anything recorded as Cash that was paid from GCash, Maya or Bank, or the other way round: edit its Paid from.</li>
+      </ul>
+      <p className="t-sm muted">
+        For today only, see <Link href="/sales">Daily sales</Link>.
+      </p>
+    </section>
+  );
+}
+
+/** Owed to the owner: what is owed, what can be paid back now (after tax, suppliers and the reserve), Pay back, pay-backs. */
+function OwedCard({
+  owed,
+  canPayBack,
+  afterReserves,
+  reserveDue,
+  repayments,
+  balances,
+  isOwner,
+  today,
+  sp,
+}: {
+  owed: number;
+  canPayBack: number;
+  afterReserves: number | null;
+  reserveDue: boolean;
+  repayments: Repayment[];
+  balances: Balances;
+  isOwner: boolean;
+  today: string;
+  sp: SP;
+}) {
+  const total = repayments.reduce((n, x) => n + Number(x.amount_cents), 0);
+  return (
+    <section className="card stack" id="owed" aria-labelledby="owed-t">
+      <div className="card__head">
+        <h2 className="card__title" id="owed-t">
+          Owed to the owner
+        </h2>
+        <Basis>Today</Basis>
+      </div>
+      {sp.paidback === "1" && <Notice>Pay-back recorded.</Notice>}
+      {sp.paidback === "edited" && <Notice>Pay-back updated.</Notice>}
+      {sp.paidback === "undone" && <Notice>Pay-back undone: that money is owed to the owner again.</Notice>}
+      {sp.paidback === "error" && <Notice danger>Couldn&apos;t change that pay-back. Try again.</Notice>}
+      <dl className="cost-list">
+        <Line label="Owed to the owner" hint="owner money to be paid back" cents={owed} />
+        {afterReserves !== null && <Line label="Cash after tax, suppliers and the reserve" cents={afterReserves} sub />}
+        <Line
+          label="Can pay back now"
+          hint={reserveDue && owed > 0 ? "₱0 while the next reserve is due" : "the lower of the two"}
+          cents={canPayBack}
+          total
+        />
+      </dl>
+      {owed > 0 && canPayBack === 0 && (
+        <p className="t-sm">
+          {reserveDue ? (
+            <>
+              Set the inventory reserve for the next order first (<a href="#next-restock">Inventory reserve</a>). Pay back
+              then opens once cash after tax, suppliers and that reserve is above ₱0.
+            </>
+          ) : (
+            "No cash is left after tax, suppliers and the inventory reserve yet."
+          )}
+        </p>
+      )}
+      {owed > 0 && (
+        <p className="t-sm muted">
+          Pay the owner back first: payouts wait until this is ₱0. To pay out profit while still owed, the owner can mark that
+          money kept in instead (<Link href="/sales/pnl?view=balance#capital">Balance → Owner money</Link>).
+        </p>
+      )}
+      {owed > 0 &&
+        (isOwner ? (
+          <PayBackForm canPayBack={canPayBack} owed={owed} today={today} balances={balances} />
+        ) : (
+          <p className="t-sm muted">Only the owner records a pay-back.</p>
+        ))}
+      {repayments.length > 0 && (
+        <div className="stack stack-2">
+          <h3 className="eyebrow">Paid back</h3>
+          <ul className="list list--plain" role="list">
+            {repayments.map((x) => (
+              <li key={x.id} className="list-row list-row--compact list-row--wrap">
+                <span className="list-row__main">
+                  <span className="list-row__title">
+                    <span>
+                      <Money cents={Number(x.amount_cents)} />
+                    </span>
+                  </span>
+                  <span className="list-row__meta">
+                    {formatManilaDate(x.paid_on)}
+                    {fromWalletText(x.wallet) && ` · ${fromWalletText(x.wallet)}`}
+                    {x.note && ` · ${x.note}`}
+                  </span>
+                </span>
+                {isOwner && <EditPayBack entry={x} max={Number(x.amount_cents) + canPayBack} today={today} balances={balances} />}
+                {isOwner && (
+                  <form action={deletePayBack}>
+                    <input type="hidden" name="id" value={x.id} />
+                    <button type="submit" className="icon-btn" aria-label="Undo this pay-back">
+                      <Icon name="undo" />
+                    </button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="t-sm muted">
+            So far paid back: <Money cents={total} />.
+          </p>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -747,6 +1362,7 @@ function ReleasedList({
                 </span>
                 <span className="list-row__meta">
                   {formatManilaDate(r.released_on)} · owner <Money cents={r.owner_cents} /> · manager <Money cents={r.manager_cents} />
+                  {fromWalletText(r.wallet) && ` · ${fromWalletText(r.wallet)}`}
                   {r.note && ` · ${r.note}`}
                 </span>
               </span>

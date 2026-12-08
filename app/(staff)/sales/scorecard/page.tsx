@@ -257,7 +257,7 @@ function Report({ sc }: { sc: Scorecard }) {
         <p className="t-sm muted">
           Collected: cash sales and payments from buyers. Owners in: money the owners put in, including stock they paid the
           supplier for. Stock: payments to suppliers, from the fund or by the owners. Expenses: running costs and tax paid
-          from the fund. Payouts: owner distributions.
+          from the fund. Payouts: owner distributions.{cash.steps.some((s) => s.label === "Paid back") && " Paid back: money paid back to the owner (not a payout)."}
         </p>
         {made && (
           <div className="stack stack-2">

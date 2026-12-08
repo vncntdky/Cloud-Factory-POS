@@ -74,11 +74,13 @@ select pg_temp.check('scorecard money: by hand, 5 pieces for ₱1,500 (the month
   and (:'p'::jsonb -> 'period' ->> 'days')::int = 21 and (:'p'::jsonb -> 'period' ->> 'prev_days')::int = 20
   -- per day open: ₱1,500 / 21 against ₱1,500 / 20 -> 5% less
   and (:'p'::jsonb -> 'change' ->> 'net_pct')::int = -5 and (:'p'::jsonb -> 'per_day' ->> 'net_cents')::int = 7143);
-select pg_temp.check('scorecard cash: start + in + capital - stock - costs - payouts + other = end (₱8,800 + ₱1,500 - ₱500 - ₱200 = ₱9,600)',
+select pg_temp.check('scorecard cash: start + in + capital - stock - costs - payouts - paid back + other = end (₱8,800 + ₱1,500 - ₱500 - ₱200 = ₱9,600)',
   (:'p'::jsonb -> 'cash' ->> 'start_cents')::numeric + (:'p'::jsonb -> 'cash' ->> 'in_cents')::numeric
   + (:'p'::jsonb -> 'cash' ->> 'capital_cents')::numeric - (:'p'::jsonb -> 'cash' ->> 'stock_cents')::numeric
   - (:'p'::jsonb -> 'cash' ->> 'costs_cents')::numeric - (:'p'::jsonb -> 'cash' ->> 'payouts_cents')::numeric
+  - (:'p'::jsonb -> 'cash' ->> 'repaid_cents')::numeric
   + (:'p'::jsonb -> 'cash' ->> 'other_cents')::numeric = (:'p'::jsonb -> 'cash' ->> 'end_cents')::numeric
+  and (:'p'::jsonb -> 'cash' ->> 'repaid_cents')::int = 0
   and (:'p'::jsonb -> 'cash' ->> 'start_cents')::int = 880000 and (:'p'::jsonb -> 'cash' ->> 'in_cents')::int = 150000
   and (:'p'::jsonb -> 'cash' ->> 'costs_cents')::int = 50000 and (:'p'::jsonb -> 'cash' ->> 'payouts_cents')::int = 20000
   and (:'p'::jsonb -> 'cash' ->> 'other_cents')::int = 0 and (:'p'::jsonb -> 'cash' ->> 'end_cents')::int = 960000);
@@ -119,21 +121,22 @@ select pg_temp.check('scorecard money: the report''s keys are the contract''s',
   and pg_temp.opp_keys(:'p'::jsonb -> 'ratios', 'margin_pct,prev_margin_pct,price_per_pc_cents,prev_price_per_pc_cents,cost_per_pc_cents,prev_cost_per_pc_cents')
   and pg_temp.opp_keys(:'p'::jsonb -> 'change', 'net_pct,pcs_pct,profit_pct,margin_pts')
   and pg_temp.opp_keys(:'p'::jsonb -> 'bridge', 'start_cents,volume_cents,price_cents,cost_cents,expenses_cents,end_cents')
-  and pg_temp.opp_keys(:'p'::jsonb -> 'cash', 'start_cents,in_cents,capital_cents,stock_cents,costs_cents,payouts_cents,other_cents,end_cents,owner_stock_cents,made_cents,made_status,why')
+  and pg_temp.opp_keys(:'p'::jsonb -> 'cash', 'start_cents,in_cents,capital_cents,stock_cents,costs_cents,payouts_cents,other_cents,end_cents,repaid_cents,owner_stock_cents,made_cents,made_status,why')
   and pg_temp.opp_keys(:'p'::jsonb -> 'cash' -> 'why', 'profit_cents,buyers_cents,stock_cents,supplier_cents,tax_cents')
   and pg_temp.opp_keys(:'p'::jsonb -> 'owed_days', 'at_end,at_prev_end,sales_a_day_cents,usual_days,status')
-  and pg_temp.opp_keys(:'p'::jsonb -> 'now', 'cash_cents,safe_cents,reserve_cents,spare_cents,on_the_way_cents,receivables_cents,profit_kept_cents,owner_capital_cents'));
+  and pg_temp.opp_keys(:'p'::jsonb -> 'now', 'cash_cents,safe_cents,reserve_cents,spare_cents,on_the_way_cents,receivables_cents,profit_kept_cents,owner_capital_cents,owed_owner_cents,can_pay_back_cents'));
 
 -- ───────── Cash from running the shop, and Owed in days of sales (7 Dec) ─────────
 -- True when a period report's cash adds up (also used by golden_test.sql): Cash from running the shop = in − stock −
--- owner stock − costs = the change in cash − the owners' money in (capital + owner stock) + payouts = the sum of why,
+-- owner stock − costs = the change in cash − the owners' money in (capital + owner stock) + payouts + paid back to the
+-- owner (8 Dec) = the sum of why,
 -- with why's profit = the period's net profit, nothing left over in the walk, and the status by the rule
 create function pg_temp.sc_made_adds_up(p jsonb) returns boolean language sql immutable as $$
   select (c ->> 'made_cents')::numeric = (c ->> 'in_cents')::numeric - (c ->> 'stock_cents')::numeric
                                          - (c ->> 'owner_stock_cents')::numeric - (c ->> 'costs_cents')::numeric
      and (c ->> 'made_cents')::numeric = (c ->> 'end_cents')::numeric - (c ->> 'start_cents')::numeric
                                          - ((c ->> 'capital_cents')::numeric + (c ->> 'owner_stock_cents')::numeric)
-                                         + (c ->> 'payouts_cents')::numeric
+                                         + (c ->> 'payouts_cents')::numeric + (c ->> 'repaid_cents')::numeric
      and (c ->> 'made_cents')::numeric = (c -> 'why' ->> 'profit_cents')::numeric + (c -> 'why' ->> 'buyers_cents')::numeric
                                          + (c -> 'why' ->> 'stock_cents')::numeric + (c -> 'why' ->> 'supplier_cents')::numeric
                                          + (c -> 'why' ->> 'tax_cents')::numeric
@@ -148,10 +151,11 @@ select pg_temp.check('scorecard cash from running the shop: ₱1,000 = in ₱1,5
   and (:'p'::jsonb -> 'cash' ->> 'made_cents')::int = 100000 and (:'p'::jsonb -> 'cash' ->> 'owner_stock_cents')::int = 0
   and :'p'::jsonb -> 'cash' -> 'why' = '{"profit_cents": 50000, "buyers_cents": 0, "stock_cents": 50000, "supplier_cents": 0, "tax_cents": 0}'::jsonb
   and :'p'::jsonb -> 'cash' ->> 'made_status' = 'green');
-select pg_temp.check('scorecard cash from running the shop = Finance''s own figures for the same days: Δcash − Δowner capital + payouts; why = the changes in what buyers owe, stock (shelf and on the way), owed to suppliers, tax to pay',
+select pg_temp.check('scorecard cash from running the shop = Finance''s own figures for the same days: Δcash − Δ(owner capital + owed to the owner) + payouts; why = the changes in what buyers owe, stock (shelf and on the way), owed to suppliers, tax to pay',
   (:'p'::jsonb -> 'cash' ->> 'made_cents')::numeric
     = ((:'fr'::jsonb -> 'end' ->> 'cash')::numeric - (:'fr'::jsonb -> 'start' ->> 'cash')::numeric)
-      - ((:'fr'::jsonb -> 'end' ->> 'capital')::numeric - (:'fr'::jsonb -> 'start' ->> 'capital')::numeric)
+      - ((:'fr'::jsonb -> 'end' ->> 'capital')::numeric + (:'fr'::jsonb -> 'end' ->> 'owed_owner')::numeric
+         - (:'fr'::jsonb -> 'start' ->> 'capital')::numeric - (:'fr'::jsonb -> 'start' ->> 'owed_owner')::numeric)
       + ((:'fr'::jsonb -> 'end' ->> 'distributions')::numeric - (:'fr'::jsonb -> 'start' ->> 'distributions')::numeric)
   and (:'p'::jsonb -> 'cash' -> 'why' ->> 'buyers_cents')::numeric
     = -((:'fr'::jsonb -> 'end' ->> 'receivables')::numeric - (:'fr'::jsonb -> 'start' ->> 'receivables')::numeric)
@@ -295,10 +299,11 @@ select pg_temp.check('scorecard shelf: the report''s keys are the contract''s',
 
 -- ───────── Finance still adds up; no names ─────────
 select public.finance_derive(public.finance_totals(public.manila_today())) as fin \gset
-select pg_temp.check('scorecard: the balance identity holds on this shop (cash + owed + stock + on the way = tax + suppliers + capital + kept)',
+select pg_temp.check('scorecard: the balance identity holds on this shop (cash + owed + stock + on the way = tax + suppliers + owed to the owner + capital + kept)',
   (:'fin'::jsonb ->> 'cash')::numeric + (:'fin'::jsonb ->> 'receivables')::numeric + (:'fin'::jsonb ->> 'inventory')::numeric
   + (:'fin'::jsonb ->> 'on_the_way')::numeric
   = (:'fin'::jsonb ->> 'tax_payable')::numeric + (:'fin'::jsonb ->> 'owed_suppliers')::numeric
+    + (:'fin'::jsonb ->> 'owed_owner')::numeric
     + (:'fin'::jsonb ->> 'capital')::numeric + (:'fin'::jsonb ->> 'retained')::numeric);
 :as_owner
 select public.period_report('quarter', 0)::text || public.shelf_report('quarter', 0)::text as r_now \gset

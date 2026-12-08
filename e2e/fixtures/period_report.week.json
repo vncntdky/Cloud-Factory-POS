@@ -16,8 +16,10 @@
         "spare_cents": -625000,
         "reserve_cents": 800000,
         "on_the_way_cents": 0,
+        "owed_owner_cents": 0,
         "profit_kept_cents": 889180,
         "receivables_cents": 995000,
+        "can_pay_back_cents": 0,
         "owner_capital_cents": 503900
     },
     "cash": {
@@ -36,6 +38,7 @@
         "other_cents": 0,
         "start_cents": 175000,
         "stock_cents": 0,
+        "repaid_cents": 0,
         "capital_cents": 0,
         "payouts_cents": 0,
         "owner_stock_cents": 0

@@ -12,6 +12,7 @@ import { can, roleLabel } from "@/lib/permissions";
 import { EXPENSE_CATEGORIES } from "@/lib/pnl";
 import { sourceLabel, type PaymentSource } from "@/lib/supplier-payments";
 import { formatManilaDate, formatManilaTime, isIsoDate, manilaToday } from "@/lib/time";
+import { walletLabel } from "@/lib/wallets";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,9 @@ const KINDS: Record<string, [string, string]> = {
   settings: ["Settings", "Settings"],
   profiles: ["Staff", "Staff"],
   risk_reviews: ["Risk reviews", "Risk review"],
+  owner_repayments: ["Pay-backs to the owner", "Pay-back to the owner"],
+  cash_moves: ["Moves to cash", "Move to cash"],
+  money_counts: ["Money counts", "Money count"],
 };
 
 type Rec = Record<string, unknown>;
@@ -55,8 +59,9 @@ type Feed = { rows: Row[]; more: boolean; people: { id: string; name: string }[]
 type SP = { from?: string; to?: string; kind?: string; who?: string };
 
 /** The fields shown for a row added, removed or there before the log, in this order. */
-const FACTS = ["kind", "delta", "qty", "total_cents", "amount_cents", "price_cents", "cost_cents", "payment_method", "source",
-  "category", "supplier", "name", "risk_id", "likelihood_pct", "note"];
+const FACTS = ["kind", "delta", "qty", "total_cents", "amount_cents", "place", "counted_cents", "expected_cents", "price_cents",
+  "cost_cents", "payment_method", "source", "from_wallet", "wallet", "pay_back", "category", "supplier", "name", "risk_id",
+  "likelihood_pct", "note"];
 
 /** What happened, in plain words: "Sale #12 · ₱350 · Cash · Buyer A", "Edited product · Pod · price ₱300 → ₱320". */
 function describe(r: Row) {
@@ -66,10 +71,15 @@ function describe(r: Row) {
     if (k.endsWith("_bp")) return `${Number(v) / 100}%`;
     if (k.endsWith("_pct")) return `${v}%`;
     if (k === "delta" || k === "qty") return `${k === "delta" && Number(v) > 0 ? "+" : ""}${v} pcs`;
+    // A register count only checks the drawer, so even its first one is just a count.
+    if (k === "kind" && r.tbl === "money_counts") return v === "opening" && (r.new ?? r.old)?.place !== "register" ? "Opening count" : "Count";
     if (k === "kind")
       return ({ opening: "Opening stock", restock: "Restock", count: "Count", waste: "Damaged / lost" } as Record<string, string>)[String(v)] ?? String(v);
     if (k === "payment_method") return paymentMethodLabel(String(v));
     if (k === "source") return sourceLabel(v as PaymentSource);
+    // Where money was paid from or put into, and the place counted: Register / GCash / Maya / Bank.
+    if (k === "wallet" || k === "from_wallet" || k === "place") return walletLabel(String(v));
+    if (k === "pay_back") return v === true || v === "true" ? "To be paid back" : "Kept in";
     if (k === "category") return EXPENSE_CATEGORIES.find((c) => c.id === v)?.label ?? String(v);
     if (k === "role") return roleLabel(String(v));
     if (typeof v === "boolean") return v ? "Yes" : "No";
@@ -84,7 +94,18 @@ function describe(r: Row) {
           // Not ids, people or times (voided_at, closed_at); reorder_at shows. A stock change's pieces need no name.
           .filter((k) => !/(^id|_id|_by|ed_at)$/.test(k))
           .map((k) => `${k === "delta" ? "" : `${k.replace(/_(cents|bp|pct)$/, "").replace(/_/g, " ")} `}${show(k, r.old?.[k])} → ${show(k, r.new?.[k])}`)
-      : FACTS.filter((k) => row[k] != null && row[k] !== "" && !(k === "name" && r.product)).map((k) => show(k, row[k]));
+      : FACTS.filter(
+          (k) =>
+            row[k] != null &&
+            row[k] !== "" &&
+            !(k === "name" && r.product) &&
+            // Cash from the register is the usual: only another place is worth saying.
+            !(k === "wallet" && row[k] === "cash") &&
+            // To be paid back or kept in only means something for the owner's money and capital.
+            !(k === "pay_back" && row.source !== "owner" && r.tbl !== "capital_contributions"),
+        ).map((k) =>
+          k === "counted_cents" ? `counted ${show(k, row[k])}` : k === "expected_cents" ? `the records said ${show(k, row[k])}` : k === "from_wallet" ? `from ${show(k, row[k])}` : show(k, row[k]),
+        );
   return [
     (r.op === "update" ? `Edited ${one.toLowerCase()}` : r.op === "delete" ? `Deleted ${one.toLowerCase()}` : one) + own,
     r.tbl !== "sales" && r.sale_no !== null && `Sale #${r.sale_no}`,
