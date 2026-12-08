@@ -290,12 +290,14 @@ export function rangeWords(p: BatchPlan, r: BatchRange): RangeWords {
     );
   const odds = ownerMoneyOdds(r);
   const needed = ownerMoneyNeeded(r);
-  const capital = "Owner money counts as owner capital.";
+  // Owner money is a loan by default: paid back to the owner before any payout, unless the owner marks it kept in.
+  const loan = "owner money ready on pick-up, paid back to the owner before any payout";
+  const capital = "The owner can mark it kept in the shop instead.";
   if (sg.pieces > 0) {
     const head = `The fund pays ${S} (${boxKit(sg)}) on pick-up 4 times in 5. That is below the Minimum, ${X} (${pcs(mn.pieces)}).`;
     const by = sg.next_order_by ? `by ${deadlineText(sg.next_order_by)}` : "soon after";
     const a = `order ${S} and order Batch ${n + 1} ${by}`;
-    const b = `order the Minimum with owner money ready on pick-up: ${odds}`;
+    const b = `order the Minimum with ${loan}: ${odds}`;
     return {
       status: r.status,
       rag: r.rag,
@@ -308,8 +310,8 @@ export function rangeWords(p: BatchPlan, r: BatchRange): RangeWords {
     status: r.status,
     rag: r.rag,
     head: `The fund can't pay for Batch ${n} on pick-up 4 times in 5. The Minimum is ${X} (${boxKit(mn)}).`,
-    choices: [`Order it only with owner money ready on pick-up: ${odds}. ${capital}`, "Or collect what's owed first."],
-    text: `The fund can't pay for Batch ${n} on pick-up 4 times in 5. The Minimum is ${X} (${boxKit(mn)}): order it only with owner money ready on pick-up (${odds}), or collect what's owed first.`,
+    choices: [`Order it only with ${loan}: ${odds}. ${capital}`, "Or collect what's owed first."],
+    text: `The fund can't pay for Batch ${n} on pick-up 4 times in 5. The Minimum is ${X} (${boxKit(mn)}): order it only with ${loan} (${odds}), or collect what's owed first.`,
   };
 }
 

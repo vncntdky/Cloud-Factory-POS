@@ -78,6 +78,7 @@ select pg_temp.check('risk: anon can''t run risk_report or review_risk; the inte
   and has_function_privilege('authenticated', 'public.risk_report()', 'execute')
   and has_function_privilege('authenticated', 'public.review_risk(text, int, text)', 'execute')
   and not has_function_privilege('authenticated', 'public.risk_at(timestamptz)', 'execute')
+  and not has_function_privilege('authenticated', 'public.risk_at_base(timestamptz)', 'execute')
   and not has_function_privilege('authenticated', 'public.risk_tri_cdf(float8, float8, float8, float8)', 'execute')
   and not has_function_privilege('authenticated', 'public.risk_tri_excess(float8, float8, float8, float8)', 'execute')
   and not has_table_privilege('authenticated', 'public.risk_reviews', 'select')
@@ -177,7 +178,7 @@ select pg_temp.check('risk: next_batch, pick-up, what-ifs and statuses have the 
 select pg_temp.check('risk: stock, payout, concentration and tax have the contract''s keys',
   pg_temp.rk_keys(:'rk'::jsonb -> 'stock') = 'days_left,delay_day_cents,empty_at,if_ordered_now,late_batches,order_by,order_by_status,pace,pods_on_hand'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'stock' -> 'if_ordered_now') = 'cents,empty_days,spread_cents,spread_empty_days'
-  and pg_temp.rk_keys(:'rk'::jsonb -> 'payout') = 'hold_cents,last_release,next_batch_cents,reserve_cents,reserve_for,running_costs_guess,running_costs_month_cents,safe_cents,status,suggested_cents'
+  and pg_temp.rk_keys(:'rk'::jsonb -> 'payout') = 'can_pay_back_cents,hold_cents,last_release,next_batch_cents,owed_owner_cents,reserve_cents,reserve_due,reserve_for,running_costs_guess,running_costs_month_cents,safe_cents,status,suggested_cents'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'payout' -> 'reserve_for') = 'batch_no,min_cents,suggested_cents'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'payout' -> 'last_release') = 'cents,on'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'payout' -> 'status') = 'reserve,suggested'

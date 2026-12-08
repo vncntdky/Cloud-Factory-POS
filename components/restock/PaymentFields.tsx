@@ -2,12 +2,67 @@
 
 // How a batch was paid: in full, part (a downpayment) or not yet, and whose money paid (company fund, owner's money,
 // investment). Used when ordering, when receiving a delivery and on Arrived (paid on pick-up). Sends pay = full |
-// part | none, pay_amount (pesos, for part) and pay_source.
+// part | none, pay_amount (pesos, for part) and pay_source; for the company fund pay_wallet (where it was paid from),
+// for the owner's money pay_back ("1" to be paid back, "0" kept in: the owner's form only; a manager's sends nothing and
+// the database marks it to be paid back).
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Money } from "@/components/Money";
+import { WalletChoice } from "@/components/finance/MoneyForms";
 import { toCents } from "@/lib/format";
 import { PAYMENT_SOURCES, type PaymentSource } from "@/lib/supplier-payments";
+
+/**
+ * Whose money paid, and what follows from it: the company fund says where it was paid from; the owner's money is to be
+ * paid back unless the owner unticks it (a manager sees how it stands, read only); an investment is kept in the shop.
+ * `payBack` is how an existing owner payment stands (new ones: to be paid back).
+ */
+export function SourceFollowUp({
+  source,
+  isOwner,
+  walletName,
+  wallet,
+  payBack = true,
+}: {
+  source: PaymentSource;
+  isOwner: boolean;
+  walletName: string;
+  wallet?: "cash" | "gcash" | "maya" | "bank";
+  payBack?: boolean;
+}) {
+  const [back, setBack] = useState(payBack);
+  if (source === "company")
+    return (
+      <>
+        <p className="field__hint">Comes out of the company fund (what sales brought in).</p>
+        <WalletChoice name={walletName} defaultValue={wallet ?? "cash"} />
+      </>
+    );
+  if (source === "investment") return <p className="field__hint">Counts as owner capital: kept in the shop, not paid back.</p>;
+  if (!isOwner)
+    return (
+      <p className="field__hint">
+        {payBack ? "To be paid back to the owner" : "Kept in the shop as owner capital"} (the owner can change this on Finance →
+        Balance).
+      </p>
+    );
+  return (
+    <>
+      <input type="hidden" name="pay_back" value={back ? "1" : "0"} />
+      <label className="check-row">
+        <input type="checkbox" className="check" checked={back} onChange={(e) => setBack(e.target.checked)} />
+        <span className="grow">
+          <span className="check-row__title">To be paid back to the owner</span>
+          <span className="t-sm muted">
+            {back
+              ? "Owed to the owner: paid back before any profit payout."
+              : "Kept in the shop as owner capital: not paid back."}
+          </span>
+        </span>
+      </label>
+    </>
+  );
+}
 
 type Pay = "full" | "part" | "none";
 export type PayMode = "order" | "receive" | "pickup";
@@ -35,12 +90,15 @@ export function PaymentFields({
   total,
   invalid,
   idPrefix = "pay",
+  isOwner = false,
 }: {
   mode: PayMode;
   /** What "in full" comes to (centavos), when known: the order's cost, or what's still owed on pick-up. */
   total: number | null;
   invalid?: string;
   idPrefix?: string;
+  /** The owner sees the "To be paid back to the owner" tick; a manager sees how it stands. */
+  isOwner?: boolean;
 }) {
   // On pick-up with pieces that have no cost, "the rest" can't be worked out: the amount paid is entered instead.
   const canFull = !(mode === "pickup" && total === null);
@@ -100,11 +158,7 @@ export function PaymentFields({
               </button>
             ))}
           </div>
-          <p className="field__hint">
-            {source === "company"
-              ? "Comes out of the company fund (what sales brought in)."
-              : "Counts as owner capital: money the owners put in, not taken from the company fund."}
-          </p>
+          <SourceFollowUp source={source} isOwner={isOwner} walletName="pay_wallet" />
         </fieldset>
       )}
 

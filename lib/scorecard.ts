@@ -26,14 +26,18 @@ export type PeriodReport = { run_at: string; period: Period;
   // stock_cents: stock paid from the company fund (and loose goods); owner_stock_cents: stock the owners paid the supplier
   // for. made_cents (Cash from running the shop) = in − stock − owner_stock − costs = the sum of why; made_status null for
   // a week, never red (20261207000000_scorecard_cash_and_owed_days.sql).
+  // repaid_cents: paid back to the owner in the period (20261208000000; absent in older reports): not in made.
   cash: { start_cents: number; in_cents: number; capital_cents: number; stock_cents: number; costs_cents: number; payouts_cents: number; other_cents: number; end_cents: number;
-    owner_stock_cents: number; made_cents: number; made_status: Rag;
+    repaid_cents?: number; owner_stock_cents: number; made_cents: number; made_status: Rag;
     why: { profit_cents: number; buyers_cents: number; stock_cents: number; supplier_cents: number; tax_cents: number } };
   // Owed in days of sales at the end of the period's last day (and of the period before), by payment date; null days
   // without sales. Status by Risk's rule.
   owed_days: { at_end: number | null; at_prev_end: number | null; sales_a_day_cents: number | null; usual_days: number; status: Rag };
+  // owed_owner_cents / can_pay_back_cents: today's, like safe_cents (absent in older reports). owner_capital_cents: kept in
+  // the shop, at the period's last day.
   now: { cash_cents: number; safe_cents: number; reserve_cents: number; spare_cents: number; on_the_way_cents: number;
-    receivables_cents: number; profit_kept_cents: number; owner_capital_cents: number } };
+    receivables_cents: number; profit_kept_cents: number; owner_capital_cents: number;
+    owed_owner_cents?: number; can_pay_back_cents?: number } };
 export type ShelfReport = { run_at: string; period: Period; min_rank_days: 3;
   daily: { day: string; on_shelf: number; full_shelf: number; pcs: number; net_cents: number }[];
   flavours: { product_id: string; product: string; line: string; pcs: number; net_cents: number; shelf_days: number;
@@ -703,18 +707,18 @@ function ownerStock(p: PeriodReport): number {
 /**
  * The cash walk's amounts in whole pesos that add up exactly (wholeWalk): the moves signed, + in and − out. Stock the
  * owners paid the supplier for shows on both sides, in Owners in and in Stock, so the end is unchanged and Collected −
- * Stock − Expenses is Cash from running the shop.
+ * Stock − Expenses is Cash from running the shop. Paid back to the owner is its own move (0 from an older report).
  */
 function cashWhole(p: PeriodReport) {
   const c = p.cash;
   const os = ownerStock(p);
   const w = wholeWalk(
     c.start_cents,
-    [c.in_cents, c.capital_cents + os, -(c.stock_cents + os), -c.costs_cents, -c.payouts_cents, c.other_cents],
+    [c.in_cents, c.capital_cents + os, -(c.stock_cents + os), -c.costs_cents, -c.payouts_cents, -(c.repaid_cents ?? 0), c.other_cents],
     c.end_cents,
   );
-  const [collected, capital, stock, costs, payouts, other] = w.moves;
-  return { start: w.start, end: w.end, collected, capital, stock, costs, payouts, other };
+  const [collected, capital, stock, costs, payouts, repaid, other] = w.moves;
+  return { start: w.start, end: w.end, collected, capital, stock, costs, payouts, repaid, other };
 }
 
 /** Where the cash went, in one sentence, naming only what moved (the walk's whole pesos, so the two agree). */
@@ -729,7 +733,7 @@ export function cashLead(p: PeriodReport): string {
     ins.push(`${peso0(w.capital)} was put in by the owners${stockPart}`);
   }
   const outs: string[] = [];
-  const outParts: [number, string][] = [[-w.stock, "stock"], [-w.costs, "expenses"], [-w.payouts, "payouts"]];
+  const outParts: [number, string][] = [[-w.stock, "stock"], [-w.costs, "expenses"], [-w.payouts, "payouts"], [-w.repaid, "pay the owner back"]];
   outParts.filter(([v]) => v !== 0).forEach(([v, x], i) => outs.push(`${peso0(v)} ${i === 0 ? "went " : ""}to ${x}`));
   const join = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
   const other = w.other !== 0 ? `${ins.length || outs.length ? "; " : ""}other changes ${w.other > 0 ? "+" : ""}${peso0(w.other)}` : "";
@@ -738,14 +742,15 @@ export function cashLead(p: PeriodReport): string {
   return `Cash went from ${peso0(w.start)} to ${peso0(w.end)}: ${join(ins)}${ins.length && outs.length ? "; " : ""}${join(outs)}${other}.`;
 }
 
-/** The cash walk: start, what came in and went out, end, in whole pesos that add up exactly (wholeWalk). Owners in and
- *  Other show only when they are not ₱0. */
+/** The cash walk: start, what came in and went out, end, in whole pesos that add up exactly (wholeWalk). Owners in, Paid
+ *  back (to the owner) and Other show only when they are not ₱0. */
 export function cashBridge(p: PeriodReport): { steps: BridgeStep[]; label: string } {
   const w = cashWhole(p);
   const out = (label: string, cents: number): BridgeStep => ({ label, cents: Math.abs(cents), kind: cents > 0 ? "in" : "out" });
   const steps: BridgeStep[] = [{ label: "Start", cents: w.start, kind: "total" }, move("Collected", w.collected)];
   if (w.capital !== 0) steps.push(move("Owners in", w.capital));
   steps.push(out("Stock", w.stock), out("Expenses", w.costs), out("Payouts", w.payouts));
+  if (w.repaid !== 0) steps.push(out("Paid back", w.repaid));
   if (w.other !== 0) steps.push(move("Other", w.other));
   steps.push({ label: "End", cents: w.end, kind: "total" });
   return { steps, label: `Cash: ${pesosSaid(w.start)} at the start, ${pesosSaid(w.end)} at the end` };
@@ -829,19 +834,32 @@ export function madeWhy(p: PeriodReport): string | null {
     : first;
 }
 
-/** Safe to distribute, the inventory reserve and owner capital (now). */
+/** Safe to distribute, the inventory reserve, what is owed to the owner (when anything is) and owner capital (now). The
+ *  owner is paid back before any payout, so Safe to distribute is ₱0 while anything is owed. */
 export function cashNowLines(p: PeriodReport): TreeLine[] {
   const n = p.now;
-  return [
+  const owed = n.owed_owner_cents ?? 0;
+  const lines: TreeLine[] = [
     {
       key: "safe",
       label: "Safe to distribute now",
-      hint: nobreak(`the lower of profit kept and spare cash (${peso0(n.spare_cents)} now), as on Finance`),
+      hint:
+        owed > 0
+          ? "₱0 until the owner is paid back, as on Finance"
+          : nobreak(`the lower of profit kept and spare cash (${peso0(n.spare_cents)} now), as on Finance`),
       cents: whole(n.safe_cents),
     },
     { key: "reserve", label: "Inventory reserve", hint: "kept back for the next order", cents: whole(n.reserve_cents) },
-    { key: "capital", label: "Owner capital", hint: "money and stock the owners put in", cents: whole(n.owner_capital_cents) },
   ];
+  if (owed > 0)
+    lines.push({
+      key: "owed",
+      label: "Owed to the owner now",
+      hint: nobreak(`to be paid back before any payout; ${peso0(n.can_pay_back_cents ?? 0)} can be paid back now`),
+      cents: whole(owed),
+    });
+  lines.push({ key: "capital", label: "Owner capital", hint: "money and stock the owners keep in the shop", cents: whole(n.owner_capital_cents) });
+  return lines;
 }
 
 const RISK_TITLES: Record<RiskId, (batch: string) => string> = {
@@ -959,8 +977,8 @@ export function howLines(s: ShelfReport): string[] {
     "Usual pace: pieces sold a day while there is stock, over the last 90 days. What each empty day costs, and why the shelf was empty, are on Opportunity cost.",
     "Still owed counts every sale not paid in full yet. Usual, Late and Very late come from how long the shop's own buyers took to pay in full (sales paid in full in the last 180 days): half within the usual days, Late once 4 in 5 had been paid, Very late once 19 in 20 had been paid and at least a week after Late (7 and 30 days until 10 are paid).",
     "Owed in days of sales: what buyers owed at the end of the period, counting each payment on the day it was made, divided by the sales a day over the 30 days to that day (since opening, in the shop's first 30 days). On track up to the usual days to collect, Watch up to 14 days, Act now above: the same rule as Risk, which shows it as of now.",
-    "Cash from running the shop: money collected, less stock paid to the supplier (from the fund or by the owners), expenses and tax paid; it is Collected − Stock − Expenses in the cash walk. Owner money and payouts are left out. A month or quarter is On track when it is ₱0 or more and at least the payouts made in it, otherwise Watch. Weeks have no colour: a week the supplier is paid is usually below ₱0.",
-    "Safe to distribute: the same figure as Finance, the lower of profit kept and spare cash (cash less tax, what is owed to suppliers and the inventory reserve). What to hold back before a payout is on Risk.",
+    "Cash from running the shop: money collected, less stock paid to the supplier (from the fund or by the owners), expenses and tax paid; it is Collected − Stock − Expenses in the cash chart above. Owner money put in, pay-backs to the owner and payouts are left out. A month or quarter is On track when it is ₱0 or more and at least the payouts made in it, otherwise Watch. Weeks have no colour: a week the supplier is paid is usually below ₱0.",
+    "Safe to distribute: the same figure as Finance, the lower of profit kept and spare cash (cash less tax, what is owed to suppliers and the inventory reserve), and ₱0 until the owner is paid back. What to hold back before a payout is on Risk.",
     `Products: each flavour by pieces sold a day while it was on the shelf, each line by net sales a day for each flavour on the shelf. Under ${s.min_rank_days} days on the shelf is too few to rank.`,
     "Bottom line: up to three things to act on, in this order: money for the next order, ordering, a late batch, profit, empty shelves, late payers, a payout.",
   ];

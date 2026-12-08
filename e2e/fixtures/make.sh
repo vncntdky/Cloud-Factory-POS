@@ -28,7 +28,8 @@
 #   audit_feed.json                    audit_feed(24 Nov, 1 Dec) as the owner: the Activity log after the backfill (kept
 #                                      for the expenses only: 24 Nov's) and a few actions through the app's own functions
 #                                      by the owner, the manager and the cashier, at fixed moments from 1 Dec 09:00 (a
-#                                      made-up buyer, "Buyer A"; ids of new rows are random)
+#                                      made-up buyer, "Buyer A"; ids of new rows are random), ending with a move to cash
+#                                      and two money counts
 # Each is written to a work folder next to them and moved into place when all are done, so a mock that is running
 # (it reads the fixtures on every call) never reads a half-written file.
 # Two kinds of values are swapped after the database answers, nothing else:
@@ -120,8 +121,9 @@ fixture risk_report.on-the-way "public.risk_at('2026-11-30 18:47:00+08'::timesta
 
 # The Activity log (owner): 'before' rows for the expenses, then a delivery (manager), a cash sale and a Not paid yet sale
 # collected (cashier), a void (manager), a price and low-stock level change, an expense added, one added and removed,
-# the tax rate, a staff role and a risk review (owner). Each action's row is then moved to a fixed moment, 9 minutes
-# apart from 1 Dec 09:00.
+# the tax rate, a staff role and a risk review (owner), a move to cash from GCash with its fee and a register count
+# (manager) and GCash's opening count at ₱0 (owner). Each action's row is then moved to a fixed moment, 9 minutes apart
+# from 1 Dec 09:00.
 psql -q -d "$db" -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
 set client_min_messages = warning;
 delete from public.audit_log;
@@ -143,6 +145,11 @@ select public.delete_expense(public.add_expense('{"category": "supplies", "amoun
 select public.set_tax_rate(300);
 update public.profiles set role = 'manager' where id = '22222222-2222-2222-2222-222222222222';
 select public.review_risk('R5', 20, 'Supplier said two weeks');
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select public.move_to_cash('gcash', 15000, 300, null, 'Partner outlet');
+select public.count_money('register', 150000, 'End of day');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select public.count_money('gcash', 0);
 reset role;
 update public.audit_log set at = timestamptz '2026-12-01 09:00+08' + (id - (select min(id) from public.audit_log where op <> 'before')) * interval '9 minutes'
  where op <> 'before';

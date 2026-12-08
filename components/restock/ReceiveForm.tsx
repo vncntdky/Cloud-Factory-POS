@@ -33,9 +33,12 @@ export function ReceiveForm({
   today,
   earliest,
   categories,
+  isOwner = false,
 }: {
   /** order: it waits on the way until Arrived; receive: it's here now. */
   mode: "order" | "receive";
+  /** The owner decides whether owner money paid for it is to be paid back. */
+  isOwner?: boolean;
   products: ReceiveProduct[];
   /** Start each product at its suggested order. */
   prefill: boolean;
@@ -250,7 +253,12 @@ export function ReceiveForm({
         <h2 className="card__title" id="pay-t">
           Payment
         </h2>
-        <PaymentFields mode={mode} total={summary.pieces > 0 && summary.costed ? summary.value + extras : null} invalid={state?.field} />
+        <PaymentFields
+          mode={mode}
+          total={summary.pieces > 0 && summary.costed ? summary.value + extras : null}
+          invalid={state?.field}
+          isOwner={isOwner}
+        />
       </section>
 
       {state?.error && (

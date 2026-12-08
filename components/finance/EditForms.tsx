@@ -1,7 +1,8 @@
 "use client";
 
 // Edit forms for money records, each folded behind an "Edit" button on its row:
-// expenses (owners and managers), capital put in and distributions (owner), batch details and dates.
+// expenses (owners and managers), capital put in, distributions and pay-backs to the owner (owner), batch details and
+// dates. Money records also say where the money was paid from (or, for capital, put into), once the record has one.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -10,17 +11,20 @@ import {
   updateBatchDetails,
   updateCapital,
   updateExpense,
+  updatePayBack,
   updateRelease,
   type RestockFormState,
 } from "@/app/(staff)/restock/actions";
 import { Icon } from "@/components/Icon";
 import { LinkPending } from "@/components/LinkPending";
 import { Money } from "@/components/Money";
+import { PlaceHint, WalletChoice, type Balances } from "@/components/finance/MoneyForms";
 import { centsToInput, toCents } from "@/lib/format";
 import { EXPENSE_CATEGORIES } from "@/lib/pnl";
 import { splitProfit } from "@/lib/pnl";
-import { formatManilaDate } from "@/lib/time";
+import { addDays, formatManilaDate } from "@/lib/time";
 import { useFormAction } from "@/lib/use-form-action";
+import type { Wallet } from "@/lib/wallets";
 
 function Shell({
   label,
@@ -127,6 +131,8 @@ export type EditableExpense = {
   amount_cents: number;
   spent_on: string;
   note: string | null;
+  /** Where it was paid from; without it (an older record) the form leaves it as it is. */
+  wallet?: Wallet;
 };
 
 /** batches: lets you move the expense to another batch or General; without it the batch stays. */
@@ -185,6 +191,7 @@ export function EditExpense({
       </div>
       <Peso id={`ee-amt-${k}`} name="amount" label="Amount" value={centsToInput(e.amount_cents)} invalid={state?.field === "amount"} />
       <DateField id={`ee-date-${k}`} name="spent_on" label="Paid on" value={e.spent_on} min={earliest} max={today} />
+      {e.wallet && <WalletChoice defaultValue={e.wallet} className="span-all" />}
       <Note id={`ee-note-${k}`} value={e.note} />
     </Shell>
   );
@@ -194,7 +201,7 @@ export function EditCapital({
   entry: c,
   today,
 }: {
-  entry: { id: string; amount_cents: number; put_in_on: string; note: string | null };
+  entry: { id: string; amount_cents: number; put_in_on: string; note: string | null; wallet?: Wallet };
   today: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -205,6 +212,7 @@ export function EditCapital({
     <Shell label="Edit capital" state={state} pending={pending} onSubmit={onSubmit} onCancel={() => setOpen(false)}>
       <Peso id={`ec-amt-${k}`} name="amount" label="Amount put in" value={centsToInput(Number(c.amount_cents))} invalid={state?.field === "amount"} />
       <DateField id={`ec-date-${k}`} name="put_in_on" label="Date" value={c.put_in_on} max={today} />
+      {c.wallet && <WalletChoice legend="Put into" defaultValue={c.wallet} className="span-all" />}
       <Note id={`ec-note-${k}`} value={c.note} />
     </Shell>
   );
@@ -217,7 +225,7 @@ export function EditRelease({
   today,
   earliest,
 }: {
-  release: { id: string; amount_cents: number; released_on: string; note: string | null };
+  release: { id: string; amount_cents: number; released_on: string; note: string | null; wallet?: Wallet };
   /** This distribution plus what's still safe to distribute. */
   max: number;
   split: { owner: number; manager: number };
@@ -256,7 +264,62 @@ export function EditRelease({
         </p>
       </div>
       <DateField id={`er-date-${k}`} name="released_on" label="Date paid out" value={r.released_on} min={earliest} max={today} />
+      {r.wallet && <WalletChoice defaultValue={r.wallet} className="span-all" />}
       <Note id={`er-note-${k}`} value={r.note} />
+    </Shell>
+  );
+}
+
+/** The owner: change a pay-back to the owner (up to `max`: this pay-back plus what can be paid back now). */
+export function EditPayBack({
+  entry: b,
+  max,
+  today,
+  balances,
+}: {
+  entry: { id: string; amount_cents: number; paid_on: string; note: string | null; wallet?: Wallet };
+  max: number;
+  today: string;
+  balances?: Balances;
+}) {
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState(centsToInput(b.amount_cents));
+  const [wallet, setWallet] = useState<Wallet>(b.wallet ?? "cash");
+  const [state, onSubmit, pending] = useFormAction<RestockFormState>(updatePayBack.bind(null, b.id), null);
+  if (!open) return <EditButton onClick={() => setOpen(true)} label="Edit this pay-back" />;
+  const k = b.id.slice(0, 8);
+  const cents = toCents(amount) ?? 0;
+  // This pay-back's own amount already left its place: only the rise is checked against what the place holds.
+  const was = (b.wallet ?? "cash") === wallet ? b.amount_cents : 0;
+  return (
+    <Shell label="Edit pay-back" state={state} pending={pending} onSubmit={onSubmit} onCancel={() => setOpen(false)}>
+      <div className="field">
+        <label className="field__label" htmlFor={`epb-amt-${k}`}>
+          Amount paid back
+        </label>
+        <div className="input-affix">
+          <span className="input-affix__prefix" aria-hidden="true">
+            ₱
+          </span>
+          <input
+            id={`epb-amt-${k}`}
+            name="amount"
+            className="input input--num"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            required
+            aria-invalid={state?.field === "amount" || undefined}
+          />
+        </div>
+        <p className="field__hint">
+          Up to <Money cents={max} />.
+        </p>
+        <PlaceHint wallet={wallet} cents={cents - was} balances={balances} />
+      </div>
+      <DateField id={`epb-date-${k}`} name="paid_on" label="Paid on" value={b.paid_on} min={addDays(today, -400)} max={today} />
+      {b.wallet && <WalletChoice value={wallet} onChange={setWallet} className="span-all" />}
+      <Note id={`epb-note-${k}`} value={b.note} />
     </Shell>
   );
 }

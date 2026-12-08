@@ -1,8 +1,8 @@
 # Finance guide
 
 How the money screens (Sales → Finance) work. Amounts are worked out live from sales, payments, stock,
-batches and what was paid to suppliers for them, expenses, owner capital and distributions. Pick **Since
-opening** or any month at the top.
+batches and what was paid to suppliers for them, expenses, owner money, pay-backs to the owner, moves to cash,
+counts and distributions. Pick **Since opening** or any month at the top.
 
 Owners and managers also have three report pages next to Overview: **Scorecard** (a week, month or quarter in six
 sections), **Opportunity cost** (what empty shelves cost, and why) and **Risk** (what could go wrong next, in pesos).
@@ -40,24 +40,27 @@ the 8% option) is recorded, add back that interest, wear or income tax (`analysi
 | Line | Source |
 |---|---|
 | Opening cash | Closing cash of the day before the period |
-| + Owner capital put in | Capital entries (Balance → Record capital put in) |
+| + Owner money in | Capital entries (Balance → Record capital put in), to be paid back or kept in |
 | + Customer receipts | Paid at the till, plus later collections, on the day collected |
 | − Paid for stock | Payments to suppliers from the company fund, on the day paid (goods and restocking costs, before or after the stock arrives) |
-| − Operating expenses | As in Profit & loss |
+| − Operating expenses | As in Profit & loss (a move to cash's fee is here, under payment fees) |
 | − Taxes paid | Expenses recorded as Taxes paid |
 | − Owner distributions | Distributions recorded by the owner |
+| − Paid back to the owner | Pay-backs recorded by the owner (shown only when there are any): not an expense, not a payout |
 | **Closing cash** | The result (the Overview draws it as a waterfall) |
 
-Stock paid with the owner's money or an investment isn't cash: it is owner capital, on Balance.
+Stock paid with the owner's money or an investment isn't cash: it is owner money on Balance (owed to the owner, or
+kept in). A move to cash doesn't change cash: the money only changes place (its fee does, as an expense).
 
 **Cash from running the shop** (operating cash flow, counting stock the owners paid as if the shop paid it; here also
 free cash flow, because the shop buys no equipment)
 = customer receipts − paid for stock, whoever paid (Paid for stock above, plus stock paid with the owner's money or an
-investment) − operating expenses − taxes paid. The same number = change in cash − owner capital put in (capital
-entries + stock the owners paid) + owner distributions. Owner money put in and payouts are left out; stock the owners
-paid counts as stock, so it makes this figure lower, never higher. The Scorecard shows it under Cash and payouts for a
-week, month or quarter: it is Collected − Stock − Expenses in the cash chart above it (there, Owners in and Stock both
-include stock the owners paid, so the chart still ends at the closing cash).
+investment) − operating expenses − taxes paid. The same number = change in cash − owner money put in (capital
+entries + stock the owners paid) + owner distributions + pay-backs to the owner. Owner money put in, pay-backs and
+payouts are left out; stock the owners paid counts as stock, so it makes this figure lower, never higher. The
+Scorecard shows it under Cash and payouts for a week, month or quarter: it is Collected − Stock − Expenses in the cash
+chart above it (there, Owners in and Stock both include stock the owners paid, so the chart still ends at the closing
+cash; Paid back is its own step, like Payouts, shown when the owner was paid back).
 
 - **Why it differs from net profit**, each part by its effect on cash, adding up exactly: net profit − more owed by
   buyers − more stock (on the shelf and on the way) + more owed to suppliers + more tax payable. The Scorecard says
@@ -75,34 +78,92 @@ include stock the owners paid, so the chart still ends at the closing cash).
 
 | What the business holds | | Owed + owners' share | |
 |---|---|---|---|
-| Cash | closing cash | Tax payable (est.) | tax estimated − taxes paid |
+| Cash | closing cash (the register, GCash, Maya and the bank) | Tax payable (est.) | tax estimated − taxes paid |
 | Receivables | net sales − collected | Owed to suppliers | every batch's cost − what was paid for it |
-| Inventory at cost | batches that arrived (goods + fees) − cost of goods sold ± count differences | Owner capital | cash put in + supplier payments with the owner's money or an investment |
-| Stock on the way | orders not arrived yet, at cost | Profit earned | all net profit to date |
-| Paid to suppliers ahead | only when a batch was paid more than it cost | Owner distributions | subtracted |
+| Inventory at cost | batches that arrived (goods + fees) − cost of goods sold ± count differences | Owed to the owner | owner money marked to be paid back − pay-backs (shown when not ₱0) |
+| Stock on the way | orders not arrived yet, at cost | Owner capital | owner money kept in the shop (capital entries and owner's-money supplier payments not to be paid back) + investment |
+| Paid to suppliers ahead | only when a batch was paid more than it cost | Profit earned | all net profit to date |
+| | | Owner distributions | subtracted |
 | **Total assets** | | **Owed + owners' share** | always equals total assets |
+
+Cash + receivables + inventory + stock on the way (+ paid ahead) = tax payable + owed to suppliers + owed to the
+owner + owner capital + profit kept. The database tests check it.
 
 A batch's cost in full (its pieces at cost + shipping, tax, MOOE, other) counts from the day it was ordered, as
 Stock on the way, and moves into Inventory the day it arrived. Each payment to the supplier counts on the day it
-was paid. Under the balance, **Orders and suppliers** lists every order still on the way or not fully paid.
+was paid. Under the balance, **Orders and suppliers** lists every order still on the way or not fully paid, and
+**Owner money** lists every piece of owner money with its mark (To be paid back, Kept in, or Investment · kept in).
+A line under the balance splits what the owners put in into paid back, owed and kept in.
 
-### In the register — Today (Overview)
+### Owed to the owner — Today (Overview)
 
-| Line | Source |
+Each piece of owner money (an owner's-money supplier payment, or a capital entry) is marked **To be paid back** (the
+default for new owner money) or **Kept in** the shop. Investment is always kept in. Only the owner changes the mark
+(Balance → Owner money → Mark kept in / Mark to be paid back, or the tick on the payment or capital form). The mark
+applies from the day the money was put in, so a change also changes the Balance of earlier days.
+
+| Line | How it's worked out |
 |---|---|
-| Cash sales and collections | Everything paid in cash since opening, at the till or collected later |
-| + Owner capital put in | Capital entries |
-| − Paid for stock | Supplier payments from the company fund |
-| − Expenses, taxes paid, owner distributions | As in Cash flow, without payment fees (they come off the e-wallet or bank) |
-| **Should be in the register** | Count the drawer against this |
-| Received by GCash, Maya, card, bank | Everything that came in that way since opening; it never reached the drawer |
+| Owed to the owner | Owner money marked to be paid back − pay-backs |
+| Cash after tax, suppliers and the reserve | Cash − tax reserve − owed to suppliers − inventory reserve |
+| **Can pay back now** | The lower of the two, at least ₱0; ₱0 while Finance asks for the next inventory reserve. Not limited by profit: a pay-back isn't profit |
 
-The app doesn't record which pocket paid for stock, fees or expenses, so it takes all of them as paid in
-cash from the drawer. Count the drawer and compare; the card lists the same reasons. Your count is higher by
-anything paid by GCash or bank (stock, restock costs, an expense, a tax or a distribution) and by a starting
-float not recorded as owner capital. It is lower by cash taken out to keep or deposit, by drawer cash paid
-to a supplier but not recorded yet (record each payment on its batch, the day it was paid), and by owner
-capital put in by GCash or bank. For one day only, use Sales → Daily sales.
+**Pay back** (owner only): the amount (at most Can pay back now), the day (today or up to 7 days back; an edit can go
+up to 400 days back), Paid from and a note. A pay-back lowers cash and Owed to the owner. It isn't an expense or a
+payout, isn't split with the manager, and has no interest. The total paid back by any day can never be more than what
+was lent by that day: the app refuses a pay-back dated before the money was lent, and refuses marking kept in,
+removing or moving to a later day owner money that was already paid back ("That would pay the owner back more than the
+owner lent by …").
+
+The owner decided (8 Dec): Batch 4's ₱1,244 (the owner's part of its pick-up on 7 Dec) is to be paid back; Batch 1's
+₱5,039 stays kept in. Then Owed to the owner is ₱1,244 and owner capital ₱5,039; Can pay back now is ₱0 until Batch
+5's reserve is set; Safe to distribute is ₱0 until the ₱1,244 is paid back.
+
+### Where the money is — Today (Overview)
+
+Four places: the **Register** (cash in the drawer), **GCash**, **Maya** and the **Bank** (bank transfers, also card
+payments). Money in by a payment method goes to its place (card and bank transfer → Bank). Every money-out says where
+it was **Paid from** (company-fund supplier payments, expenses, distributions, pay-backs); capital says where it was
+**Put into**. Payment fees start on GCash, everything else on Cash.
+
+| Line | How it's worked out |
+|---|---|
+| GCash, Maya, Bank (each) | Its last count + money in there since − money paid from it since − moves to cash since (the move's fee is an expense paid from that place). With no count yet: since opening |
+| **Register** (Should be in the register) | Finance's cash − GCash − Maya − Bank: what the drawer should hold |
+| All money | The four together: the same as Closing cash |
+
+Under "How the register figure is worked out", the register's own lines add up to it: cash sales and collections +
+owner money put into the register + moves to cash − stock paid from the register − expenses paid from the register −
+taxes paid − distributions and pay-backs from the register ± what GCash, Maya and bank counts found short (+) or over
+(−). Money received by GCash, Maya, card or bank, and fees paid from those places, show on each place's row
+(Received since …, Paid from … since).
+
+- **Move to cash** (owner, manager): money taken out of GCash, Maya or the bank as cash for the drawer (a partner
+  outlet, an ATM, or a swap with the owner's own cash). The place goes down by the amount + fee; the register goes up
+  by the amount. The fee is a Payment fees expense paid from that place (GCash: 2% at partner outlets, ₱13.80 on ₱690;
+  ₱0 for a swap or a free bank withdrawal). Dated today or up to 7 days back. To change one, undo it (its fee goes too)
+  and record it again.
+- **A money-out of GCash, Maya or the bank** above what that place holds in the records is refused ("GCash holds only
+  ₱X in the records…"). If it really holds more, the owner counts it first. A money-out from the register is never
+  checked against the drawer; the forms show "The register holds ₱X in the records" when it is more.
+- **Counts** are made now. A **register** count (owner, manager) only checks: it says matches, short or over and
+  changes nothing. A **GCash, Maya or bank** count (owner only) sets what that place holds from then on; the first
+  count of a place is its **opening count**. Enter the day's GCash, Maya and bank payments first, then count: a payment
+  made before the count but entered after it, the same day, counts twice.
+- **A count's difference moves into the register's figure.** A GCash count ₱10 short makes the register "expect" ₱10
+  more until it is explained; the Register line says so until the next register count. Short: record the fee or
+  payment that came out of it (Paid from that place), or a Move to cash. Over (Watch): a payment received there not
+  entered yet.
+- **A sale voided after a count**: a GCash, Maya or bank sale made before that place's last count and voided after it
+  lowers the register's figure, not the place's, until the place is counted again.
+- **When the drawer count is off**: lower by cash taken out of the drawer and not recorded, or by a payment from the
+  drawer not recorded yet (record it on its batch, as an expense or a pay-back); higher by a starting float not
+  recorded as owner money; off by anything recorded as Cash that was paid from GCash, Maya or Bank, or the other way
+  round (edit its Paid from). A register below ₱0 means some payments recorded from the register came from elsewhere.
+
+On 8 Dec the owner said GCash, Maya and the bank held no shop money. So GCash's opening count is ₱0 (the ₱690 the
+records had there is taken as already moved to the drawer or spent), and Maya and the bank have received nothing yet.
+For one day only, use Sales → Daily sales.
 
 ### Batches — Accrual, since opening
 
@@ -141,7 +202,7 @@ the 90 days to its last day, so the weeks don't add up exactly to the quarter.
 | A2 | Ordering on time would have saved | The Ordered late part (A3). Top end: plus No order day (A6) | ₱970; top end ₱2,430 |
 | A3 | Ordered late | Each empty minute gets the first reason that fits. This one: an order placed by the order-by day (the empty moment − the usual delivery days) would have had stock on the shelf | 2.03 days, ₱970 (Batch 3, 26–28 Nov) |
 | A4 | Supplier slower than usual | The order was in on time but hadn't arrived after the usual delivery days. An order's time is when it was saved, if saved on its order day; otherwise noon of its order day | 0.28 days, ₱135 |
-| A5 | Waiting for money | The company fund couldn't pay what was due when it was due | ₱0 |
+| A5 | Waiting for money | The company fund couldn't pay what was due when it was due (a pay-back to the owner counts as money out of the fund, like a payout) | ₱0 |
 | A6 | No order day | The batch has no order day, so A3 and A4 can't be told apart | 3.06 days, ₱1,461 (Batch 2, 6–9 Nov) |
 | A7 | Up to … if thin shelves lose sales too | The time the shelf was short of full (under 70% of the most flavours out at once) × the full-shelf pace, less what sold then, at least A1's pieces; × profit a piece. An upper bound, no colour | ₱14,609 |
 | A8 | Ordering only at sell-out costs | The usual delivery days × the usual pace × profit a piece: one delivery's worth of empty days | ₱3,344 a batch |
@@ -212,6 +273,9 @@ Watch).
   month of running costs (non-tax expenses a day × 30).
 - **Suggested payout** = the fund now − the hold, at least ₱0 and **never more than Safe to distribute**. Watch when
   Safe to distribute is higher: the app would allow a payout the next order needs.
+- **Pay the owner back first.** While anything is owed to the owner, Safe to distribute is ₱0, so Suggested payout is
+  ₱0 too, and Risk → Payout shows "Pay the owner back first" with what is owed and what can be paid back now (₱0 while
+  Finance asks for the next reserve).
 - **Reserve against the next batch**: the inventory reserve against the range of the batch Restock → Next batch plans
   (with a batch on the way, the one after it). On track at its Suggested or more and at least its Minimum, Watch below
   its Suggested, Act now below its Minimum; when the fund pays less than the Minimum (short), the Minimum is the amount
@@ -234,23 +298,30 @@ set R3 to 0% or 100%; the page shows 3% of net sales to date and a month.
   wait off the shelf, on the way, until someone taps **Arrived**. Stock already here can be received in one step
   (Receive batch).
 - **Paying suppliers.** Each payment for a batch is recorded with its day and whose money paid: **Company fund**
-  (comes out of cash), **Owner's money** or **Investment** (both owner capital). An order can be paid in full, with a
+  (comes out of cash, from the place under Paid from: Cash, GCash, Maya or Bank), **Owner's money** (to be paid back
+  to the owner unless the owner marks it kept in) or **Investment** (kept in). An order can be paid in full, with a
   downpayment, or on pick-up; what isn't paid yet is Owed to suppliers. Payments can be added, edited or removed
-  on the batch's page.
-- **Owner capital is never sales or profit.** Money the owners put in is recorded on Balance. Stock paid with the
-  owner's money or an investment (Batch 1) also counts as capital.
+  on the batch's page. Only the owner changes whether owner money is paid back. A manager can switch a payment only
+  between the company fund and owner money to be paid back; changing one to or from an investment, or from owner money
+  kept in, is the owner's.
+- **Owner money is never sales or profit.** It is owed to the owner (to be paid back) or kept in (owner capital).
+  Money the owners put in is recorded on Balance, with where it was put into. Stock paid with the owner's money or an
+  investment counts the same way (Batch 1's ₱5,039 is kept in).
 - **Tax is estimated, then settled.** The owner's rate × net sales is tax payable. Paying it = an expense
   under Taxes paid: it lowers tax payable and cash, not profit.
 - **Reserves come before any payout.** Tax reserve = tax not yet paid. What is still owed to suppliers is held
   back too. Inventory reserve = what the owners keep for the next restock; the next order's cost that the
-  company fund pays comes out of it, and Finance asks again. Set it right after each order is recorded: to the next
+  company fund pays (or owner money to be paid back pays) comes out of it, and Finance asks again. Set it right after each order is recorded: to the next
   batch's Suggested on Restock → Next batch, and at least its Minimum (on 1 Dec 07:02, after Batch 4: ₱6,071 for
   Batch 5, at least ₱4,997).
-- **Safe to distribute** = the lower of profit kept (profit earned − distributions) and spare cash (cash − tax
-  reserve − owed to suppliers − inventory reserve). The app refuses more, so capital or a supplier's money can't
-  be paid out as profit by mistake.
+- **Safe to distribute** = ₱0 while anything is owed to the owner; otherwise the lower of profit kept (profit earned −
+  distributions) and spare cash (cash − tax reserve − owed to suppliers − inventory reserve − owed to the owner). The
+  app refuses more, so capital, the owner's loan or a supplier's money can't be paid out as profit by mistake. A
+  refused payout says why: the owner can be paid back now (and how much), the next reserve must be set first, or no
+  cash is left after tax, suppliers and the reserve.
 - **Split.** Distributions are split owner : manager by the profit split (2 : 1 now). Only the owner records
-  distributions, capital, the tax rate and the split; managers see everything.
+  distributions, capital, pay-backs, owner-money marks, GCash, Maya and bank counts, the tax rate and the split;
+  managers see everything.
 - **Suggested payout never exceeds Safe to distribute.** Safe to distribute is the most the app allows; Suggested
   payout (Risk → Payout) is what the next order can spare. Pay out no more than the suggestion.
 - **Credit thresholds come from the shop's own payments.** Late and Very late are learned from credit sales paid in
@@ -278,21 +349,39 @@ set R3 to 0% or 100%; the page shows 3% of net sales to date and a month.
   - On 1 Dec (07:02), for Batch 5: Minimum ₱4,997 (24 pods + 4 devices), Suggested ₱6,071 (28 + 6), Maximum ₱12,811
     (55 + 17), On track. On 30 Nov at 18:45, for Batch 4: Minimum ₱6,810 (30 + 8), Suggested ₱5,402 (24 + 6),
     Maximum ₱15,195 (62 + 23), Act now.
-- **Owner money put in on pick-up is owner capital.** When the owner pays part of a batch on pick-up, record that part
-  as its own supplier payment with Owner's money (or record it as capital put in). It counts as owner capital, never as
-  a sale or profit, and is not paid back.
+- **The order of money, and paying the owner back** (8 Dec; this reverses the 26 Nov rule "owner money put in on
+  pick-up is owner capital … not paid back"):
+  - Cash goes, in this order, to: tax still to pay → owed to suppliers → the inventory reserve (the next order) →
+    **owed to the owner** → profit payouts (split owner : manager).
+  - **Pay the owner back first; payouts wait until Owed to the owner is ₱0.** To pay out profit while still owed, the
+    owner can mark that money Kept in instead.
+  - When the owner pays part of a batch on pick-up, record that part as its own supplier payment with Owner's money.
+    It is to be paid back unless the owner unticks To be paid back to the owner. It is never a sale or profit.
+  - Can pay back now = the lower of Owed to the owner and the cash after tax, owed to suppliers and the inventory
+    reserve, at least ₱0, and ₱0 while Finance asks for the next reserve. An order paid with owner money to be paid
+    back uses up the reserve too, so Finance asks again.
+  - A pay-back is owner only, lowers cash and Owed to the owner, and is never an expense, a payout or split. The total
+    paid back can never be more than what was lent by that day.
+  - No interest on owner loans. Revisit if a loan passes ₱10,000 or 60 days.
+  - Planning (Next batch, the fund on pick-up) doesn't take off what is owed to the owner: the next order comes first.
+    A pay-back lowers cash, so it lowers the fund by itself.
 
 ## What can be edited, and by whom
 
 | Record | Where | Who |
 |---|---|---|
 | Tax rate, profit split | Finance → Overview → Finance settings | Owner |
-| Distributions: amount, date, note (capped at safe to distribute) | Finance → Overview → Distributed → Edit | Owner |
-| Owner capital: amount, date, note | Finance → Balance → Edit | Owner |
-| Expenses: type, amount, date, note, batch | Restock → Expenses, or a batch page → Edit | Owner, manager |
+| Distributions: amount, date, Paid from, note (capped at safe to distribute) | Finance → Overview → Distributed → Edit | Owner |
+| Pay-backs to the owner: amount, day (up to 400 days back), Paid from, note; undo | Finance → Overview → Owed to the owner → Paid back | Owner |
+| Owner capital: amount, date, Put into, note | Finance → Balance → Owner money → Edit | Owner |
+| Owner money: to be paid back or kept in | Finance → Balance → Owner money → Mark kept in / Mark to be paid back (or the payment's Edit) | Owner |
+| Expenses: type, amount, date, Paid from, note, batch | Restock → Expenses, or a batch page → Edit | Owner, manager |
 | Batch supplier, order day, arrival day, note | Batch page → Edit supplier, dates or note (owner: also the batch's Report) | Owner, manager |
 | Batch restocking costs | Batch page → Edit restock costs | Owner, manager |
-| Payments to the supplier: amount, day, whose money, note | Batch page → Paid to the supplier | Owner, manager |
+| Payments to the supplier: amount, day, whose money, Paid from, note | Batch page → Paid to the supplier | Owner, manager |
+| Moves to cash (undo, then record again) | Finance → Overview → Where the money is → Recent moves and counts | Owner, manager |
+| Register counts (undo) | Finance → Overview → Where the money is → Recent moves and counts | Owner, manager |
+| GCash, Maya and bank counts (undo) | Finance → Overview → Where the money is → Recent moves and counts | Owner |
 | Arrived by mistake, cancelled order | Batch page → Not here yet? / Order cancelled? | Owner, manager |
 | Pieces and cost of each restock, count, loss | Batch or product page → Fix | Owner, manager |
 | Inventory reserve | Finance → Overview | Owner, manager |
@@ -302,10 +391,11 @@ set R3 to 0% or 100%; the page shows 3% of net sales to date and a month.
 
 With last month picked at the top of Finance, owner and manager together:
 
-1. Every expense entered, including payment fees and tax paid.
+1. Every expense entered, including payment fees and tax paid, each with its Paid from.
 2. Scorecard, Month → Last: read the bottom line. Opportunity cost, Month → Last: fix the largest reason.
 3. Profit & loss: net sales, gross margin, net profit vs the month before.
-4. Cash flow: where the cash went.
+4. Cash flow: where the cash went. Where the money is: count the register (owner or manager); the owner counts GCash,
+   Maya and the bank after entering their payments. Explain every short or over.
 5. Scorecard, Month → Last → Cash and payouts: Cash from running the shop should be at least the month's payouts
    (On track). Watch means the shop's own cash didn't cover its stock, expenses and payouts (it is below ₱0, or below
    the payouts). Read the sentence under it: more owed by buyers → collect (step 7); more stock or paid to the
@@ -316,8 +406,10 @@ With last month picked at the top of Finance, owner and manager together:
    the month's end (Scorecard → Collections) should be up to the usual days to collect.
 8. Restock → Next batch: read the range and its status, and order by the order-by day. The inventory reserve should
    hold the next batch's Suggested, at least its Minimum: set it right after each order is recorded.
-9. The owner records the distribution, no more than Suggested payout (Risk → Payout), which never exceeds Safe to
-   distribute.
+9. If anything is owed to the owner, the owner pays it back first, up to Can pay back now, before the next order is
+   recorded (Finance → Owed to the owner → Pay back). Payouts wait until it is ₱0.
+10. The owner records the distribution, no more than Suggested payout (Risk → Payout), which never exceeds Safe to
+    distribute.
 
 Each Monday the same two people spend about 10 minutes on Scorecard Week → Last, Opportunity cost Week → Last and the
 Risk register (SOP 13). Each quarter, with the accountant: Scorecard Quarter → Last (BIR 2551Q).

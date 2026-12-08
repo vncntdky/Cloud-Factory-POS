@@ -3,6 +3,7 @@
 import type { ServerSupabase } from "@/lib/auth";
 import type { BatchPlan } from "@/lib/batch-plan";
 import type { PaymentSource } from "@/lib/supplier-payments";
+import type { Wallet } from "@/lib/wallets";
 import { DEFAULT_PLAN, PACE_DAYS, leadTimes, planProduct, type Pace, type ProductPlan, type RestockPlan } from "@/lib/restock";
 
 export type RestockProduct = {
@@ -145,7 +146,11 @@ export type OrderLine = {
   unit_cost_cents: number | null;
 };
 
-/** Money paid to the supplier for a batch, and whose money it was. */
+/**
+ * Money paid to the supplier for a batch, and whose money it was. wallet: where the company fund paid it from (always
+ * cash for the owner's money and investment); pay_back: the owner's money is to be paid back to the owner (false = kept
+ * in the shop; always false for the fund and investment). Optional: absent before 20261208000000.
+ */
 export type BatchPayment = {
   id: string;
   batch_id: string;
@@ -153,6 +158,8 @@ export type BatchPayment = {
   paid_on: string;
   source: PaymentSource;
   note: string | null;
+  wallet?: Wallet;
+  pay_back?: boolean;
 };
 
 /** Days from ordered to arrived (0 = the same day); null without both dates. */
@@ -249,6 +256,8 @@ export type Expense = {
   category: string;
   amount_cents: number;
   note: string | null;
+  /** Where it was paid from (Cash = the register). Optional: absent before 20261208000000. */
+  wallet?: Wallet;
 };
 
 /** Every batch (newest first) with its rows; stock received outside a batch is the last entry (id null). */
@@ -263,12 +272,12 @@ export async function loadBatches(supabase: ServerSupabase) {
     supabase.rpc("batch_sales"),
     supabase
       .from("expenses")
-      .select("id, batch_id, spent_on, category, amount_cents, note")
+      .select("id, batch_id, spent_on, category, amount_cents, note, wallet")
       .order("spent_on", { ascending: false }),
     supabase.from("batch_order_lines").select("id, batch_id, product_id, qty, unit_cost_cents").order("created_at").order("id"),
     supabase
       .from("batch_payments")
-      .select("id, batch_id, amount_cents, paid_on, source, note")
+      .select("id, batch_id, amount_cents, paid_on, source, note, wallet, pay_back")
       .order("paid_on")
       .order("created_at"),
   ]);

@@ -1,4 +1,5 @@
-// End-to-end: the owner edits money records — distribution, capital, expense, batch details, tax rate, split.
+// End-to-end: the owner edits money records — distribution, capital, expense, batch details, tax rate, split. Each money
+// record's edit shows where the money came from or went (Paid from / Put into), as saved.
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -30,8 +31,10 @@ const last = async (rpc) => (await log()).filter((l) => l.rpc === rpc).at(-1)?.b
     await page.waitForURL(/released=1/, { waitUntil: "commit" });
     await page.getByRole("button", { name: "Edit this distribution" }).click();
     const f = page.locator("form[aria-label='Edit distribution']");
+    const checkedIn = async (form, legend) => (await form.getByRole("radiogroup", { name: legend }).locator("[aria-checked=true]").allInnerTexts()).join("");
+    check("edit distribution: Paid from shows where it was paid from (Cash)", (await checkedIn(f, "Paid from")) === "Cash");
     await f.locator("input[name=amount]").fill("800");
-    check("edit shows the new split", /Owner gets ₱533\.33, manager ₱266\.67/.test(await f.locator(".field__hint").innerText()));
+    check("edit shows the new split", /Owner gets ₱533\.33, manager ₱266\.67/.test(await f.locator(".field__hint").first().innerText()));
     await f.locator("input[name=released_on]").fill("2026-11-08");
     await f.locator("input[name=note]").fill("Week 1");
     await page.screenshot({ path: `${DIR}/shots/edit-release.png` });
@@ -39,7 +42,7 @@ const last = async (rpc) => (await log()).filter((l) => l.rpc === rpc).at(-1)?.b
     await page.waitForURL(/released=edited/, { waitUntil: "commit" });
     await page.getByText("Distribution updated.").waitFor();
     const b = await last("update_fund_release");
-    check("distribution edited: amount, date, note", b?.p_amount_cents === 80000 && b?.p_released_on === "2026-11-08" && b?.p_note === "Week 1", JSON.stringify(b));
+    check("distribution edited: amount, date, note, still from Cash", b?.p_amount_cents === 80000 && b?.p_released_on === "2026-11-08" && b?.p_note === "Week 1" && b?.p_wallet === "cash", JSON.stringify(b));
 
     // Finance settings: tax rate and split
     await page.locator("#settings").scrollIntoViewIfNeeded();
@@ -65,12 +68,17 @@ const last = async (rpc) => (await log()).filter((l) => l.rpc === rpc).at(-1)?.b
     await page.waitForURL(/capital=added/, { waitUntil: "commit" });
     await page.getByRole("button", { name: "Edit this capital entry" }).click();
     const c = page.locator("form[aria-label='Edit capital']");
+    check("edit capital: Put into shows where it went (Cash)", (await checkedIn(c, "Put into")) === "Cash");
     await c.locator("input[name=amount]").fill("6000");
     await c.locator("input[name=note]").fill("Corrected");
+    // It went into GCash after all.
+    await c.getByRole("radiogroup", { name: "Put into" }).getByRole("radio", { name: "GCash" }).click();
     await c.getByRole("button", { name: "Save changes" }).click();
     await page.waitForURL(/capital=edited/, { waitUntil: "commit" });
     await page.getByText("Capital entry updated.").waitFor();
-    check("capital edited", (await last("update_capital"))?.p_amount_cents === 600000 && /₱6,000 put in/.test(await page.locator("#capital").innerText()));
+    const uc = await last("update_capital");
+    check("capital edited: amount, note, into GCash", uc?.p_amount_cents === 600000 && uc?.p_wallet === "gcash" && /₱6,000 put in/.test(await page.locator("#capital").innerText())
+      && /into GCash · Corrected/.test(await page.locator("#capital").innerText()), JSON.stringify(uc));
   }
 
   // Expense: add then edit (owner and manager)
@@ -83,7 +91,10 @@ const last = async (rpc) => (await log()).filter((l) => l.rpc === rpc).at(-1)?.b
   await page.waitForURL(/expense=added/, { waitUntil: "commit" });
   await page.getByRole("button", { name: /Edit Nov rent expense/ }).click();
   const ef = page.locator("form[aria-label='Edit expense']");
+  const efFrom = async () => (await ef.getByRole("radiogroup", { name: "Paid from" }).locator("[aria-checked=true]").allInnerTexts()).join("");
+  check("edit expense: Paid from shows where it was paid from (Cash)", (await efFrom()) === "Cash");
   await ef.locator("select[name=category]").selectOption("fees");
+  check("…changing the type keeps where it was paid from", (await efFrom()) === "Cash");
   await ef.locator("input[name=amount]").fill("750");
   await ef.locator("select[name=batch_id]").selectOption(B1);
   await page.screenshot({ path: `${DIR}/shots/edit-expense.png` });
@@ -91,7 +102,7 @@ const last = async (rpc) => (await log()).filter((l) => l.rpc === rpc).at(-1)?.b
   await page.waitForURL(/expense=edited/, { waitUntil: "commit" });
   await page.getByText("Expense updated.").waitFor();
   const eb = await last("update_expense");
-  check("expense edited: type, amount, batch", eb?.p?.category === "fees" && eb?.p?.amount_cents === 75000 && eb?.p?.batch_id === B1, JSON.stringify(eb));
+  check("expense edited: type, amount, batch, still from Cash", eb?.p?.category === "fees" && eb?.p?.amount_cents === 75000 && eb?.p?.batch_id === B1 && eb?.p?.wallet === "cash", JSON.stringify(eb));
 
   // Batch details
   await page.goto(`${B}/restock/batches/${B1}`);

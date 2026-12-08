@@ -51,7 +51,24 @@ const reservations = [];
 const releases = [];
 const setAsides = [];
 const capital = [];
+// Owed to the owner and where the money is (supabase/migrations/20261208000000_owner_pay_back_and_gcash.sql): pay-backs
+// to the owner, moves to cash (the fee is a Payment fees expense paid from that place) and counts of the register, GCash,
+// Maya and the bank. Every money record says its place (wallet): cash (the register), gcash, maya or bank.
+const repayments = [];
+const cashMoves = [];
+const counts = [];
 let taxBp = 300;
+const PLACES = ["gcash", "maya", "bank"];
+const METHOD_WALLET = { cash: "cash", gcash: "gcash", maya: "maya", card: "bank", bank_transfer: "bank" };
+const fm = (c) => (c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const placeWord = (w) => (w === "gcash" ? "GCash" : w === "maya" ? "Maya" : "The bank");
+const sum = (list, f = (x) => x.amount_cents) => list.reduce((n, x) => n + f(x), 0);
+// Owner money to be paid back (lent) and paid back, by a day (default: all of it). Only payments Finance counts here
+// (the mock's own batches, and OWED=1's Batch 1 payment) and capital.
+const lentBy = (d = "9999") =>
+  sum(payments.filter((x) => x.pay_back && x.paid_on <= d && (x.seed || batches.some((b) => b.mock && b.id === x.batch_id))))
+  + sum(capital.filter((c) => c.pay_back && c.put_in_on <= d));
+const repaidBy = (d = "9999") => sum(repayments.filter((x) => x.paid_on <= d));
 function finTotals(upto) {
   // FIN=batches: Profit & loss worked out from the same rows as the batch statements, as the
   // database does, so the batches tie out to it. Default: a live-like shop with its own totals
@@ -63,9 +80,9 @@ function finTotals(upto) {
     const byCat = {};
     for (const e of opexRows) byCat[e.category] = (byCat[e.category] || 0) + e.amount_cents;
     const net = sum((r) => r.net_cents), owed = sum((r) => r.owed_cents);
-    return { gross: sum((r) => r.gross_cents), discounts: sum((r) => r.discount_cents), net, sales: 63, collected: net - owed, collected_by_method: { cash: net - owed }, cogs: sum((r) => r.cogs_goods_cents + r.cogs_fees_cents), cogs_uncosted: 0, count_diffs: sum((r) => r.count_diffs_cents), opex: opexRows.reduce((s, e) => s + e.amount_cents, 0), opex_by_category: byCat, tax_paid: 0, tax_rate_bp: taxBp, loose_goods: 0, ordered: sum((r) => r.goods_cents + r.fees_cents), arrived: sum((r) => r.goods_cents + r.fees_cents), paid_company: sum((r) => r.goods_cents + r.fees_cents), paid_owner: 0, paid_investment: 0, capital_cash: 0, distributions: 0 };
+    return { gross: sum((r) => r.gross_cents), discounts: sum((r) => r.discount_cents), net, sales: 63, collected: net - owed, collected_by_method: { cash: net - owed }, cogs: sum((r) => r.cogs_goods_cents + r.cogs_fees_cents), cogs_uncosted: 0, count_diffs: sum((r) => r.count_diffs_cents), opex: opexRows.reduce((s, e) => s + e.amount_cents, 0), opex_by_category: byCat, tax_paid: 0, tax_rate_bp: taxBp, loose_goods: 0, ordered: sum((r) => r.goods_cents + r.fees_cents), arrived: sum((r) => r.goods_cents + r.fees_cents), paid_company: sum((r) => r.goods_cents + r.fees_cents), paid_owner: 0, paid_investment: 0, capital_cash: 0, distributions: 0, owner_lent: 0, owner_repaid: 0 };
   }
-  if (upto === "before") return { gross: 0, discounts: 0, net: 0, sales: 0, collected: 0, collected_by_method: {}, cogs: 0, cogs_uncosted: 0, count_diffs: 0, opex: 0, opex_by_category: {}, tax_paid: 0, tax_rate_bp: taxBp, loose_goods: 0, ordered: 0, arrived: 0, paid_company: 0, paid_owner: 0, paid_investment: 0, capital_cash: 0, distributions: 0 };
+  if (upto === "before") return { gross: 0, discounts: 0, net: 0, sales: 0, collected: 0, collected_by_method: {}, cogs: 0, cogs_uncosted: 0, count_diffs: 0, opex: 0, opex_by_category: {}, tax_paid: 0, tax_rate_bp: taxBp, loose_goods: 0, ordered: 0, arrived: 0, paid_company: 0, paid_owner: 0, paid_investment: 0, capital_cash: 0, distributions: 0, owner_lent: 0, owner_repaid: 0 };
   const capCash = capital.reduce((s, c) => s + c.amount_cents, 0);
   const dist = releases.reduce((s, r) => s + r.amount_cents, 0);
   const added = expenses.filter((e) => e.category !== "tax");
@@ -77,16 +94,124 @@ function finTotals(upto) {
   const pay = (src) => payments.filter((x) => made.some((b) => b.id === x.batch_id) && x.source === src).reduce((n, x) => n + x.amount_cents, 0);
   const ordered = made.reduce((n, b) => n + cost(b), 0);
   const arrived = made.filter((b) => b.received_on).reduce((n, b) => n + cost(b), 0);
+  // OWED=1: ₱1,244 of Batch 1's cost was the owner's money, to be paid back (out of the company fund's ₱5,194).
+  const seed = sum(payments.filter((x) => x.seed));
   return { gross: 960000, discounts: 0, net: 960000, sales: 24, collected: 832000, collected_by_method: { cash: 772000, gcash: 60000 }, cogs: 480000, cogs_uncosted: 0, count_diffs: 0, opex: 94000 + added.reduce((s, e) => s + e.amount_cents, 0), opex_by_category: byCat, tax_paid: 0, tax_rate_bp: taxBp,
-    loose_goods: 0, ordered: 999400 + ordered, arrived: 999400 + arrived, paid_company: 519400 + pay("company"), paid_owner: 480000 + pay("owner"), paid_investment: pay("investment"), capital_cash: capCash, distributions: dist };
+    loose_goods: 0, ordered: 999400 + ordered, arrived: 999400 + arrived, paid_company: 519400 - seed + pay("company"), paid_owner: 480000 + seed + pay("owner"), paid_investment: pay("investment"), capital_cash: capCash, distributions: dist,
+    owner_lent: lentBy(), owner_repaid: repaidBy() };
 }
 function finDerive(t) {
   const tax = Math.round((t.net * t.tax_rate_bp) / 10000);
   const owners = t.paid_owner + t.paid_investment;
-  return { ...t, tax, net_profit: t.net - t.cogs + t.count_diffs - t.opex - tax, cash: t.capital_cash + t.collected - t.paid_company - t.loose_goods - t.opex - t.tax_paid - t.distributions, receivables: t.net - t.collected,
+  const lent = t.owner_lent ?? 0, repaid = t.owner_repaid ?? 0;
+  return { ...t, tax, net_profit: t.net - t.cogs + t.count_diffs - t.opex - tax, cash: t.capital_cash + t.collected - t.paid_company - t.loose_goods - t.opex - t.tax_paid - t.distributions - repaid, receivables: t.net - t.collected,
     inventory: t.arrived + t.loose_goods - t.cogs + t.count_diffs, on_the_way: t.ordered - t.arrived, owed_suppliers: t.ordered - t.paid_company - owners,
     suppliers_owed: t.suppliers_owed ?? Math.max(0, t.ordered - t.paid_company - owners), suppliers_ahead: t.suppliers_ahead ?? Math.max(0, -(t.ordered - t.paid_company - owners)),
-    capital: t.capital_cash + owners, tax_payable: tax - t.tax_paid, retained: t.net - t.cogs + t.count_diffs - t.opex - tax - t.distributions };
+    capital: t.capital_cash + owners - lent, owed_owner: lent - repaid, tax_payable: tax - t.tax_paid, retained: t.net - t.cogs + t.count_diffs - t.opex - tax - t.distributions };
+}
+// The order of money: tax → suppliers → the inventory reserve → owed to the owner → payouts (payout_limits).
+// RESERVE_DUE=1: Finance asks for the next reserve until one is kept in this run (the mock's stand-in for
+// reserve_decision_due_at; company_funds' needs_decision stays as it was).
+function payoutLimits(end, kept) {
+  const due = process.env.RESERVE_DUE === "1" && setAsides.length === 0;
+  const tax = Math.max(0, end.tax_payable), sup = end.suppliers_owed, owed = end.owed_owner ?? 0;
+  const after = end.cash - tax - sup - kept;
+  return { tax_reserve: tax, supplier_reserve: sup, inventory_reserve: kept, reserve_due: due, owed_owner: owed, after_reserves: after,
+    can_pay_back: due ? 0 : Math.max(0, Math.min(owed, after)), spare_cash: after - owed, safe: owed > 0 ? 0 : Math.max(0, Math.min(end.retained, after)) };
+}
+// Every money record by place, as wallet_moves: {place, k, d (day), t (entered), cents (+ in, − out), dir (in | out | move)}.
+// The mock's base money (sales, Batch 1's stock, the base expenses) is in the register, except the GCash receipts.
+function walletMoves(end) {
+  const made = (id) => batches.some((b) => b.mock && b.id === id);
+  const baseDay = new Date(Date.now() + 8 * 3600000 - day).toISOString().slice(0, 10);
+  const out = [];
+  for (const [m, c] of Object.entries(end.collected_by_method || {}))
+    if (m !== "cash" && c) out.push({ place: METHOD_WALLET[m] || "gcash", k: m, d: baseDay, t: ago(1), cents: c, dir: "in" });
+  for (const c of capital) out.push({ place: c.wallet || "cash", k: "capital", d: c.put_in_on, t: c.created_at, cents: c.amount_cents, dir: "in" });
+  for (const x of payments.filter((x) => x.source === "company" && made(x.batch_id)))
+    out.push({ place: x.wallet || "cash", k: "supplier", d: x.paid_on, t: x.created_at, cents: -x.amount_cents, dir: "out" });
+  for (const e of expenses.filter((e) => e.category !== "tax"))
+    out.push({ place: e.wallet || "cash", k: e.category === "fees" ? "fees" : "expense", d: e.spent_on, t: e.created_at, cents: -e.amount_cents, dir: "out" });
+  for (const r of releases) out.push({ place: r.wallet || "cash", k: "payout", d: r.released_on, t: r.created_at, cents: -r.amount_cents, dir: "out" });
+  for (const r of repayments) out.push({ place: r.wallet, k: "pay_back", d: r.paid_on, t: r.created_at, cents: -r.amount_cents, dir: "out" });
+  for (const m of cashMoves) {
+    out.push({ place: m.from_wallet, k: "move", d: m.moved_on, t: m.created_at, cents: -m.amount_cents, dir: "move" });
+    out.push({ place: "cash", k: "move", d: m.moved_on, t: m.created_at, cents: m.amount_cents, dir: "move" });
+  }
+  return out;
+}
+const lastCount = (place) =>
+  counts.filter((c) => c.place === place).sort((a, b) => b.counted_on.localeCompare(a.counted_on) || b.created_at.localeCompare(a.created_at))[0] ?? null;
+const afterCount = (c, d, t) => !c || d > c.counted_on || (d === c.counted_on && t > c.created_at);
+// GCash, Maya and the bank today, each from its own last count (wallet_now).
+function walletsNow(end) {
+  const mv = walletMoves(end);
+  const places = {};
+  for (const p of PLACES) {
+    const c = lastCount(p);
+    const af = mv.filter((m) => m.place === p && afterCount(c, m.d, m.t));
+    const by = {};
+    for (const m of af.filter((m) => m.dir === "in")) by[m.k] = (by[m.k] || 0) + m.cents;
+    places[p] = { cents: (c ? c.counted_cents : 0) + sum(af, (m) => m.cents),
+      counted: c ? { cents: c.counted_cents, expected_cents: c.expected_cents, on: c.counted_on, at: c.created_at, kind: c.kind } : null,
+      in_cents: sum(af.filter((m) => m.dir === "in"), (m) => m.cents), in_by_method: Object.fromEntries(Object.entries(by).filter(([, v]) => v !== 0)),
+      out_cents: -sum(af.filter((m) => m.dir === "out"), (m) => m.cents), moved_cents: -sum(af.filter((m) => m.dir === "move"), (m) => m.cents),
+      used: !!c || mv.some((m) => m.place === p) };
+  }
+  const rc = lastCount("register");
+  return { places, noncash_cents: sum(PLACES, (p) => places[p].cents),
+    register_count: rc ? { cents: rc.counted_cents, expected_cents: rc.expected_cents, on: rc.counted_on, at: rc.created_at } : null, mv };
+}
+// finance_now: today's limits (the order of money), where the money is and what the register should hold.
+function financeNow() {
+  const end = finDerive(finTotals("end"));
+  const kept = setAsides.length ? setAsides.at(-1).amount_cents : 0;
+  const l = payoutLimits(end, kept);
+  const { mv, ...wallets } = walletsNow(end);
+  const cashOf = (k) => sum(mv.filter((m) => m.place === "cash" && k.includes(m.k)), (m) => m.cents);
+  const nonCash = mv.filter((m) => m.place !== "cash");
+  const elsewhere = Object.fromEntries(Object.entries(end.collected_by_method || {}).filter(([m, c]) => m !== "cash" && c));
+  return { end, now: { cash: end.cash, retained: end.retained, tax_reserve: l.tax_reserve, supplier_reserve: l.supplier_reserve, inventory_reserve: l.inventory_reserve,
+    spare_cash: l.spare_cash, safe_to_distribute: l.safe, owed_owner: l.owed_owner, after_reserves: l.after_reserves, can_pay_back: l.can_pay_back, reserve_due: l.reserve_due,
+    wallets,
+    register: { cash_received: end.collected_by_method.cash ?? 0, capital_cash: cashOf(["capital"]),
+      // the base stock and expenses were paid from the register
+      stock: end.paid_company + end.loose_goods + sum(nonCash.filter((m) => m.k === "supplier"), (m) => m.cents),
+      expenses: end.opex + sum(nonCash.filter((m) => m.k === "expense" || m.k === "fees"), (m) => m.cents),
+      tax_paid: end.tax_paid, distributions: -cashOf(["payout"]), repaid: -cashOf(["pay_back"]), moved_in: cashOf(["move"]),
+      count_adjust: sum(nonCash, (m) => m.cents) - wallets.noncash_cents,
+      payment_fees: -sum(nonCash.filter((m) => m.k === "fees"), (m) => m.cents),
+      elsewhere: sum(Object.values(elsewhere), (c) => c), elsewhere_by_method: elsewhere,
+      expected: end.cash - wallets.noncash_cents } } };
+}
+// Money out of GCash, Maya or the bank above what it holds in the records is refused (wallet_check). was: what the record
+// being changed already takes out of that place after its last count.
+function walletCheck(w, on, created, cents, was = 0) {
+  if (!["cash", ...PLACES].includes(w)) return { code: "22023", message: "Pick where the money came from: Cash, GCash, Maya or Bank" };
+  if (w === "cash") return null;
+  if (!afterCount(lastCount(w), on, created) || cents <= was) return null;
+  const have = walletsNow(finDerive(finTotals("end"))).places[w].cents + was;
+  if (cents > have)
+    return { code: "22023", message: `${placeWord(w)} holds only ₱${fm(Math.max(have, 0))} in the records. If it really holds more, the owner counts it first (Finance → Where the money is).` };
+  return null;
+}
+// Never more paid back by a day than lent by that day (owner_debt_guard).
+function debtGuard() {
+  for (const d of [...new Set(repayments.map((x) => x.paid_on))].sort()) {
+    const lent = lentBy(d), repaid = repaidBy(d);
+    if (repaid > lent)
+      return { code: "22023", message: `That would pay the owner back more than the owner lent by ${dayMon(d)}: lent ₱${fm(lent)}, paid back ₱${fm(repaid)}. Change the pay-back first.` };
+  }
+  return null;
+}
+// A payout above the limit, refused by its cause (payout_refuse).
+function payoutRefuse(now, limit) {
+  if (now.owed_owner > 0) {
+    if (now.can_pay_back > 0) return { code: "22023", message: `Nothing is safe to distribute until the owner is paid back (₱${fm(now.can_pay_back)} can be paid back now)` };
+    if (now.reserve_due) return { code: "22023", message: "Nothing is safe to distribute: set the next reserve, then pay the owner back" };
+    return { code: "22023", message: "Nothing is safe to distribute until the owner is paid back; no cash is left after tax, suppliers and the reserve yet" };
+  }
+  return { code: "22023", message: `Only ₱${fm(Math.max(limit, 0))} is safe to distribute (the lower of profit kept and spare cash)` };
 }
 // A batch's cost in full: its pieces (ordered while on the way, received once here) + restocking fees.
 function batchCost(b) {
@@ -101,11 +226,37 @@ function paidOn(id) {
 }
 const today8 = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 const dayMon = (iso) => `${Number(iso.slice(8, 10))} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(iso.slice(5, 7)) - 1]}`;
-// Paid with an order, a delivery or on pick-up: {amount_cents: number | "rest", source}.
+// A payment's place and pay-back mark, as batch_pay: the company fund's money says where it came from (left out: as it
+// was, else Cash); the owner's money and an investment are Cash. The owner's money is to be paid back unless the owner
+// says otherwise (left out: as it was, else yes); an investment never. Only the owner changes the mark from that, or
+// changes a payment to or from an investment or from owner money kept in (a manager switches only between the company
+// fund and owner money to be paid back). Returns {wallet, pay_back} or a refusal {code, message}.
+function payMark(source, wallet, payBack, old) {
+  if (wallet != null && !["cash", ...PLACES].includes(wallet)) return { code: "22023", message: "Pick where the money came from: Cash, GCash, Maya or Bank" };
+  const w = source !== "company" ? "cash" : wallet ?? (old?.source === "company" ? old.wallet : null) ?? "cash";
+  if (source === "investment" && payBack) return { code: "22023", message: "An investment is always kept in the shop" };
+  const def = source !== "owner" ? false : old?.source === "owner" ? !!old.pay_back : true;
+  const back = source === "owner" ? payBack ?? def : false;
+  const switched = old && source !== old.source
+    && (source === "investment" || old.source === "investment" || (old.source === "owner" && !old.pay_back));
+  if (role !== "owner" && (back !== def || switched))
+    return { code: "42501", message: "Only the owner decides whether the owner's money is paid back" };
+  return { wallet: w, pay_back: back };
+}
+// Paid with an order, a delivery or on pick-up: {amount_cents: number | "rest", source, wallet, pay_back}. Returns a
+// refusal ({code, message}) or null.
 function payNow(b, pay, on) {
-  if (!pay) return;
+  if (!pay) return null;
   const amount = pay.amount_cents === "rest" ? Math.max(0, batchCost(b) - paidOn(b.id)) : Number(pay.amount_cents || 0);
-  if (amount > 0) payments.push({ id: crypto.randomUUID(), batch_id: b.id, amount_cents: amount, paid_on: on, source: pay.source || "company", note: null, created_at: new Date().toISOString() });
+  if (amount <= 0) return null;
+  const source = pay.source || "company";
+  const m = payMark(source, pay.wallet || null, pay.pay_back === undefined || pay.pay_back === null || pay.pay_back === "" ? null : pay.pay_back === true || pay.pay_back === "true");
+  if (m.code) return m;
+  const created = new Date().toISOString();
+  const bad = walletCheck(m.wallet, on, created, amount, 0);
+  if (bad) return bad;
+  payments.push({ id: crypto.randomUUID(), batch_id: b.id, amount_cents: amount, paid_on: on, source, note: null, created_at: created, wallet: m.wallet, pay_back: m.pay_back });
+  return null;
 }
 const MINT = "00000000-0000-4000-8000-000000000010";
 const LYCHEE = "00000000-0000-4000-8000-000000000013";
@@ -142,9 +293,15 @@ if (process.env.NOBATCH === "1") {
 }
 const expenses = [];
 const split = { split_owner_parts: 2, split_manager_parts: 1 };
-// Every batch already here was paid in full from the company fund on the day it arrived.
-for (const b of batches) payments.push({ id: crypto.randomUUID(), batch_id: b.id, amount_cents: batchCost(b), paid_on: b.received_on, source: "company", note: null, created_at: b.created_at });
-// ORDER=1: Batch 2 ordered 3 days ago from Vape Hub, ₱1,000 down with the owner's money, not here yet.
+// Every batch already here was paid in full from the company fund (from the register) on the day it arrived.
+// OWED=1: ₱1,244 of Batch 1's was the owner's money instead, to be paid back (Owed to the owner ₱1,244).
+for (const b of batches) {
+  const owed = process.env.OWED === "1" && b.id === batches[0].id ? 124400 : 0;
+  payments.push({ id: crypto.randomUUID(), batch_id: b.id, amount_cents: batchCost(b) - owed, paid_on: b.received_on, source: "company", note: null, created_at: b.created_at, wallet: "cash", pay_back: false });
+  if (owed) payments.push({ id: "0b0b0b0b-0000-4000-8000-000000000001", batch_id: b.id, amount_cents: owed, paid_on: b.received_on, source: "owner", note: null, created_at: b.created_at, wallet: "cash", pay_back: true, seed: true });
+}
+// ORDER=1: Batch 2 ordered 3 days ago from Vape Hub, ₱1,000 down with the owner's money (to be paid back: Owed to the
+// owner ₱1,000), not here yet.
 const B_ORDER = "bbbbbbbb-0000-4000-8000-0000000000f2";
 if (process.env.ORDER === "1") {
   batches.push({ id: B_ORDER, batch_no: batches.length + 1, supplier: "Vape Hub", ordered_on: new Date(Date.now() + 8 * 3600000 - 3 * day).toISOString().slice(0, 10), received_on: null, note: null, created_at: ago(3), shipping_cents: 20000, tax_cents: 0, mooe_cents: 0, other_cents: 0, other_label: null, mock: true });
@@ -152,7 +309,7 @@ if (process.env.ORDER === "1") {
     { id: "0c0c0c0c-0000-4000-8000-000000000001", batch_id: B_ORDER, product_id: products[0].id, qty: 10, unit_cost_cents: 21000, created_at: ago(3) },
     { id: "0c0c0c0c-0000-4000-8000-000000000002", batch_id: B_ORDER, product_id: products[6].id, qty: 6, unit_cost_cents: 21000, created_at: ago(3) },
   );
-  payments.push({ id: crypto.randomUUID(), batch_id: B_ORDER, amount_cents: 100000, paid_on: batches.at(-1).ordered_on, source: "owner", note: null, created_at: ago(3) });
+  payments.push({ id: crypto.randomUUID(), batch_id: B_ORDER, amount_cents: 100000, paid_on: batches.at(-1).ordered_on, source: "owner", note: null, created_at: ago(3), wallet: "cash", pay_back: true });
 }
 // Sales page: money collected today on earlier Not paid yet sales (sale_payments, with its sale; made-up buyers), newest
 // first, and sales_summary's totals of them by method (nothing sold today): ₱800 cash, ₱200 GCash.
@@ -205,7 +362,7 @@ http
       const p = url.pathname;
       const one = (req.headers.accept || "").includes("vnd.pgrst.object");
       const rows = (list) => send(res, 200, one ? list[0] ?? null : list);
-      if (p === "/__log") return send(res, 200, { log, products, settings, batches, orderLines, payments, reviews });
+      if (p === "/__log") return send(res, 200, { log, products, settings, batches, orderLines, payments, reviews, expenses, capital, releases, repayments, cashMoves, counts });
       if (p === "/auth/v1/user") return send(res, 200, USER);
 
       if (p.startsWith("/rest/v1/rpc/")) {
@@ -331,9 +488,22 @@ http
             const kept = d ? d.amount_cents : 0;
             return send(res, 200, { gross_cents: 1400000, discount_cents: 40000, net_cents: 1360000, owed_cents: 68000, collected_cents: 1292000, collected_by_method: { cash: 900000, gcash: 392000 }, goods_cents: 495000, goods_uncosted: 0, restock_fees_cents: 0, expenses_cents: 0, released_cents: rel, owner_released_cents: releases.reduce((n, r) => n + r.owner_cents, 0), manager_released_cents: releases.reduce((n, r) => n + r.manager_cents, 0), balance_cents: balance, set_aside_cents: kept, set_aside_used_cents: 0, kept_cents: kept, set_aside_at: d ? d.created_at : null, set_aside_note: d ? d.note : null, needs_decision: !d, last_batch_no: 2, last_batch_cents: 495000, available_cents: Math.max(0, balance - kept) });
           }
+        // A refusal as PostgREST sends it: 42501 → 403, P0002 → 404, else 400.
+        const refuse = (e) => send(res, e.code === "42501" ? 403 : e.code === "P0002" ? 404 : 400, { code: e.code, message: e.message });
+        const nowIso = () => new Date().toISOString();
+        const isPlace = (w) => ["cash", ...PLACES].includes(w);
         if (fn === "release_profits") {
-          const m = Math.round(body.p_amount_cents / 3);
-          releases.unshift({ id: crypto.randomUUID(), amount_cents: body.p_amount_cents, owner_cents: body.p_amount_cents - m, manager_cents: m, note: body.p_note || null, released_on: new Date().toISOString().slice(0, 10) });
+          // Like the database: owner only; at most Safe to distribute (refused by its cause); from a place that holds it.
+          if (role !== "owner") return refuse({ code: "42501", message: "Only the owner can release profits" });
+          const w = body.p_wallet ?? "cash";
+          if (!isPlace(w)) return refuse({ code: "22023", message: "Pick where the money came from: Cash, GCash, Maya or Bank" });
+          const { now } = financeNow();
+          if (body.p_amount_cents > now.safe_to_distribute) return refuse(payoutRefuse(now, now.safe_to_distribute));
+          const t = nowIso();
+          const bad = walletCheck(w, today8(), t, body.p_amount_cents);
+          if (bad) return refuse(bad);
+          const m = Math.round((body.p_amount_cents * split.split_manager_parts) / (split.split_owner_parts + split.split_manager_parts));
+          releases.unshift({ id: crypto.randomUUID(), amount_cents: body.p_amount_cents, owner_cents: body.p_amount_cents - m, manager_cents: m, note: body.p_note || null, released_on: today8(), wallet: w, created_at: t });
           return send(res, 200, releases[0].id);
         }
         if (fn === "delete_fund_release") {
@@ -352,7 +522,17 @@ http
               batchRows.push({ batch_id: id, product_id: it.product_id, received: it.qty, sold: 0, sales_cents: 0, cost_cents: 0, uncosted: 0, owed_cents: 0, received_cost_cents: it.qty * (it.unit_cost_cents ?? 21000), received_uncosted: 0, first_in: new Date().toISOString(), first_sold_at: null, last_sold_at: null });
             } else orderLines.push({ id: crypto.randomUUID(), batch_id: id, product_id: it.product_id, qty: it.qty, unit_cost_cents: it.unit_cost_cents, created_at: new Date().toISOString() });
           }
-          payNow(b, body.p.payment ?? (here ? { amount_cents: "rest", source: "company" } : null), here ? b.received_on : b.ordered_on);
+          const bad = payNow(b, body.p.payment ?? (here ? { amount_cents: "rest", source: "company" } : null), here ? b.received_on : b.ordered_on);
+          if (bad) {
+            // All or nothing, as the database: the batch and its pieces go again.
+            batches.splice(batches.indexOf(b), 1);
+            for (let k = orderLines.length - 1; k >= 0; k--) if (orderLines[k].batch_id === id) orderLines.splice(k, 1);
+            for (let k = batchRows.length - 1; k >= 0; k--) if (batchRows[k].batch_id === id) {
+              products.find((q) => q.id === batchRows[k].product_id).on_hand -= batchRows[k].received;
+              batchRows.splice(k, 1);
+            }
+            return refuse(bad);
+          }
           return send(res, 200, id);
         }
         if (fn === "arrive_batch") {
@@ -364,12 +544,19 @@ http
           if (b.ordered_on && on < b.ordered_on) return send(res, 400, { code: "22023", message: `Batch ${b.batch_no} was ordered on ${dayMon(b.ordered_on)}, so it can't arrive before that. Pick that day or later.` });
           const came = orderLines.filter((l) => l.batch_id === b.id).map((l) => ({ l, qty: (body.p.items || []).find((i) => i.line_id === l.id)?.qty ?? l.qty }));
           if (!came.some((c) => c.qty > 0)) return send(res, 400, { code: "22023", message: "Enter the pieces that came for at least one product" });
+          if (body.p.payment && (body.p.payment.source || "company") === "company" && body.p.payment.wallet && body.p.payment.wallet !== "cash") {
+            // A pick-up payment from GCash, Maya or the bank must fit what it holds (checked before anything changes).
+            const amt = body.p.payment.amount_cents === "rest" ? null : Number(body.p.payment.amount_cents || 0);
+            const bad = amt ? walletCheck(body.p.payment.wallet, on, nowIso(), amt) : null;
+            if (bad) return refuse(bad);
+          }
           b.received_on = on;
           for (const { l, qty } of came.filter((c) => c.qty > 0)) {
             products.find((q) => q.id === l.product_id).on_hand += qty;
             batchRows.push({ batch_id: b.id, product_id: l.product_id, received: qty, sold: 0, sales_cents: 0, cost_cents: 0, uncosted: 0, owed_cents: 0, received_cost_cents: qty * (l.unit_cost_cents ?? 0), received_uncosted: 0, adjusted: 0, first_in: new Date().toISOString(), first_sold_at: null, last_sold_at: null });
           }
-          payNow(b, body.p.payment, on);
+          const bad = payNow(b, body.p.payment, on);
+          if (bad) return refuse(bad);
           return send(res, 204);
         }
         if (fn === "undo_batch_arrival") {
@@ -401,13 +588,35 @@ http
           const left = batchCost(b) - paidOn(b.id) + (existing ? existing.amount_cents : 0);
           if (body.p.amount_cents > left)
             return send(res, 400, { code: "22023", message: left <= 0 ? `Batch ${b.batch_no} is already paid in full` : `Only ₱${(left / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })} is still to pay for Batch ${b.batch_no}` });
-          if (existing) Object.assign(existing, { amount_cents: body.p.amount_cents, paid_on: body.p.paid_on, source: body.p.source, note: body.p.note || null });
-          else payments.push({ id: crypto.randomUUID(), batch_id: b.id, amount_cents: body.p.amount_cents, paid_on: body.p.paid_on, source: body.p.source, note: body.p.note || null, created_at: new Date().toISOString() });
+          // Where the money came from and whether the owner's money is paid back (batch_pay), then what the place holds.
+          const pb = body.p.pay_back === undefined || body.p.pay_back === null || body.p.pay_back === "" ? null : body.p.pay_back === true || body.p.pay_back === "true";
+          const mk = payMark(body.p.source, body.p.wallet || null, pb, existing);
+          if (mk.code) return refuse(mk);
+          const created = existing ? existing.created_at : nowIso();
+          const was = existing && existing.source === "company" && existing.wallet === mk.wallet && afterCount(lastCount(mk.wallet), existing.paid_on, existing.created_at) ? existing.amount_cents : 0;
+          const bad = walletCheck(mk.wallet, body.p.paid_on, created, body.p.amount_cents, was);
+          if (bad) return refuse(bad);
+          const before = existing ? { ...existing } : null;
+          if (existing) Object.assign(existing, { amount_cents: body.p.amount_cents, paid_on: body.p.paid_on, source: body.p.source, note: body.p.note || null, wallet: mk.wallet, pay_back: mk.pay_back });
+          else payments.push({ id: crypto.randomUUID(), batch_id: b.id, amount_cents: body.p.amount_cents, paid_on: body.p.paid_on, source: body.p.source, note: body.p.note || null, created_at: created, wallet: mk.wallet, pay_back: mk.pay_back });
+          const guard = debtGuard();
+          if (guard) {
+            if (existing) Object.assign(existing, before);
+            else payments.pop();
+            return refuse(guard);
+          }
           return send(res, existing ? 204 : 200, existing ? undefined : payments.at(-1).id);
         }
         if (fn === "delete_batch_payment") {
           const k = payments.findIndex((x) => x.id === body.p_id);
-          if (k >= 0) payments.splice(k, 1);
+          if (k >= 0) {
+            const [gone] = payments.splice(k, 1);
+            const guard = debtGuard();
+            if (guard) {
+              payments.splice(k, 0, gone);
+              return refuse(guard);
+            }
+          }
           return send(res, 204);
         }
         if (fn === "batch_existing_stock") {
@@ -417,21 +626,177 @@ http
           return send(res, 200, id);
         }
         if (fn === "add_expense") {
-          expenses.unshift({ id: crypto.randomUUID(), batch_id: body.p.batch_id || null, spent_on: body.p.spent_on, category: body.p.category, amount_cents: body.p.amount_cents, note: body.p.note || null });
+          // Paid from: left out = GCash for payment fees, else Cash; money out of GCash, Maya or the bank must fit.
+          const w = body.p.wallet || (body.p.category === "fees" ? "gcash" : "cash");
+          const on = body.p.spent_on || today8();
+          const t = nowIso();
+          const bad = walletCheck(w, on, t, body.p.amount_cents);
+          if (bad) return refuse(bad);
+          expenses.unshift({ id: crypto.randomUUID(), batch_id: body.p.batch_id || null, spent_on: on, category: body.p.category, amount_cents: body.p.amount_cents, note: body.p.note || null, wallet: w, created_at: t });
           return send(res, 200, expenses[0].id);
         }
         if (fn === "update_expense") {
           const e = expenses.find((x) => x.id === body.p_id);
-          Object.assign(e, { batch_id: body.p.batch_id || null, spent_on: body.p.spent_on, category: body.p.category, amount_cents: body.p.amount_cents, note: body.p.note || null });
+          if (!e) return refuse({ code: "P0002", message: "That expense no longer exists" });
+          const w = body.p.wallet || e.wallet || "cash";
+          const was = e.wallet === w && afterCount(lastCount(w), e.spent_on, e.created_at) ? e.amount_cents : 0;
+          const bad = walletCheck(w, body.p.spent_on, e.created_at, body.p.amount_cents, was);
+          if (bad) return refuse(bad);
+          Object.assign(e, { batch_id: body.p.batch_id || null, spent_on: body.p.spent_on, category: body.p.category, amount_cents: body.p.amount_cents, note: body.p.note || null, wallet: w });
           return send(res, 204);
         }
         if (fn === "update_capital") {
-          Object.assign(capital.find((x) => x.id === body.p_id), { amount_cents: body.p_amount_cents, note: body.p_note || null, put_in_on: body.p_put_in_on });
+          // p_pay_back and p_wallet left out (null) = as they were; the debt guard refuses a change that leaves more paid back than lent.
+          if (role !== "owner") return refuse({ code: "42501", message: "Only the owner can record capital" });
+          const c = capital.find((x) => x.id === body.p_id);
+          if (!c) return refuse({ code: "P0002", message: "That entry no longer exists" });
+          if (body.p_wallet != null && !isPlace(body.p_wallet)) return refuse({ code: "22023", message: "Pick where the money came from: Cash, GCash, Maya or Bank" });
+          const before = { ...c };
+          Object.assign(c, { amount_cents: body.p_amount_cents, note: body.p_note || null, put_in_on: body.p_put_in_on, pay_back: body.p_pay_back ?? c.pay_back, wallet: body.p_wallet ?? c.wallet });
+          const guard = debtGuard();
+          if (guard) {
+            Object.assign(c, before);
+            return refuse(guard);
+          }
           return send(res, 204);
         }
         if (fn === "update_fund_release") {
-          const m = Math.round(body.p_amount_cents / 3);
-          Object.assign(releases.find((x) => x.id === body.p_id), { amount_cents: body.p_amount_cents, owner_cents: body.p_amount_cents - m, manager_cents: m, note: body.p_note || null, released_on: body.p_released_on });
+          // Like the database: may grow by at most today's limit (refused by its cause); p_wallet left out = as it was.
+          if (role !== "owner") return refuse({ code: "42501", message: "Only the owner can release profits" });
+          const r = releases.find((x) => x.id === body.p_id);
+          if (!r) return refuse({ code: "P0002", message: "That distribution no longer exists" });
+          const w = body.p_wallet ?? r.wallet ?? "cash";
+          if (!isPlace(w)) return refuse({ code: "22023", message: "Pick where the money came from: Cash, GCash, Maya or Bank" });
+          const { now } = financeNow();
+          if (body.p_amount_cents > r.amount_cents + now.safe_to_distribute) return refuse(payoutRefuse(now, r.amount_cents + now.safe_to_distribute));
+          const was = r.wallet === w && afterCount(lastCount(w), r.released_on, r.created_at) ? r.amount_cents : 0;
+          const bad = walletCheck(w, body.p_released_on, r.created_at, body.p_amount_cents, was);
+          if (bad) return refuse(bad);
+          const m = Math.round((body.p_amount_cents * split.split_manager_parts) / (split.split_owner_parts + split.split_manager_parts));
+          Object.assign(r, { amount_cents: body.p_amount_cents, owner_cents: body.p_amount_cents - m, manager_cents: m, note: body.p_note || null, released_on: body.p_released_on, wallet: w });
+          return send(res, 204);
+        }
+        if (fn === "pay_back_owner" || fn === "update_owner_repayment") {
+          // Owner only. At most what is owed and what can be paid back now (none while Finance asks for the next reserve);
+          // from a place that holds it; never more paid back by a day than lent by then. A new one: the last 7 days.
+          if (role !== "owner") return refuse({ code: "42501", message: "Only the owner records a pay-back" });
+          const amount = Number(body.p_amount_cents);
+          if (!(amount >= 1 && amount <= 100000000000)) return refuse({ code: "22023", message: "Enter an amount from ₱0.01" });
+          const old = fn === "update_owner_repayment" ? repayments.find((x) => x.id === body.p_id) : null;
+          if (fn === "update_owner_repayment" && !old) return refuse({ code: "P0002", message: "That pay-back no longer exists" });
+          const on = body.p_paid_on || today8();
+          const back = old ? 400 : 7;
+          const minDay = new Date(Date.parse(today8() + "T00:00:00Z") - back * day).toISOString().slice(0, 10);
+          if (on > today8() || on < minDay) return refuse({ code: "22023", message: `The date must be in the last ${back} days` });
+          const w = body.p_wallet ?? old?.wallet ?? "cash";
+          if (!isPlace(w)) return refuse({ code: "22023", message: "Pick where the money came from: Cash, GCash, Maya or Bank" });
+          const was = old ? old.amount_cents : 0;
+          if (!old || amount > was) {
+            const { now } = financeNow();
+            if (!old && now.owed_owner <= 0) return refuse({ code: "22023", message: "Nothing is owed to the owner" });
+            if (now.reserve_due)
+              return refuse({ code: "22023", message: "Set the inventory reserve for the next order first (Finance → Inventory reserve). A pay-back waits for it." });
+            if (amount > was + now.owed_owner) return refuse({ code: "22023", message: `Only ₱${fm(was + now.owed_owner)} is owed to the owner` });
+            if (amount > was + now.can_pay_back)
+              return refuse({ code: "22023", message: `Only ₱${fm(was + now.can_pay_back)} can be paid back now (cash after tax, suppliers and the inventory reserve)` });
+          }
+          const t = old ? old.created_at : nowIso();
+          const bad = walletCheck(w, on, t, amount, old && old.wallet === w && afterCount(lastCount(w), old.paid_on, old.created_at) ? was : 0);
+          if (bad) return refuse(bad);
+          const before = old ? { ...old } : null;
+          if (old) Object.assign(old, { amount_cents: amount, paid_on: on, wallet: w, note: body.p_note || null });
+          else repayments.push({ id: crypto.randomUUID(), amount_cents: amount, paid_on: on, wallet: w, note: body.p_note || null, created_at: t });
+          const guard = debtGuard();
+          if (guard) {
+            if (old) Object.assign(old, before);
+            else repayments.pop();
+            return refuse(guard);
+          }
+          return old ? send(res, 204) : send(res, 200, repayments.at(-1).id);
+        }
+        if (fn === "delete_owner_repayment") {
+          if (role !== "owner") return refuse({ code: "42501", message: "Only the owner records a pay-back" });
+          const k = repayments.findIndex((x) => x.id === body.p_id);
+          if (k < 0) return refuse({ code: "P0002", message: "That pay-back no longer exists" });
+          repayments.splice(k, 1);
+          return send(res, 204);
+        }
+        if (fn === "set_owner_money_mark") {
+          // The owner: owner money on a supplier payment or a capital entry, paid back or kept in.
+          if (role !== "owner") return refuse({ code: "42501", message: "Only the owner decides whether the owner's money is paid back" });
+          if (body.p_pay_back === null || body.p_pay_back === undefined) return refuse({ code: "22023", message: "Pick whether the owner's money is paid back or kept in the shop" });
+          let rec;
+          if (body.p_kind === "batch_payment") {
+            rec = payments.find((x) => x.id === body.p_id);
+            if (!rec) return refuse({ code: "P0002", message: "That payment no longer exists" });
+            if (rec.source === "investment") return refuse({ code: "22023", message: "An investment is always kept in the shop" });
+            if (rec.source !== "owner") return refuse({ code: "22023", message: "Only the owner's money can be paid back" });
+          } else if (body.p_kind === "capital") {
+            rec = capital.find((x) => x.id === body.p_id);
+            if (!rec) return refuse({ code: "P0002", message: "That entry no longer exists" });
+          } else return refuse({ code: "22023", message: "Pick a supplier payment or capital entry" });
+          const was = rec.pay_back;
+          rec.pay_back = !!body.p_pay_back;
+          const guard = debtGuard();
+          if (guard) {
+            rec.pay_back = was;
+            return refuse(guard);
+          }
+          return send(res, 204);
+        }
+        if (fn === "move_to_cash") {
+          // Owners and managers: GCash, Maya or the bank − (amount + fee), the register + amount; the fee is a Payment fees
+          // expense paid from that place. The day: the last 7 days.
+          if (role === "cashier") return refuse({ code: "42501", message: "Only owners and managers can record a move to cash" });
+          if (!PLACES.includes(body.p_from)) return refuse({ code: "22023", message: "Pick where the money comes from: GCash, Maya or Bank" });
+          const amount = Number(body.p_amount_cents), fee = Number(body.p_fee_cents || 0);
+          if (!(amount >= 1 && amount <= 100000000000)) return refuse({ code: "22023", message: "Enter an amount from ₱0.01" });
+          if (!(fee >= 0 && fee <= 100000000)) return refuse({ code: "22023", message: "Enter a fee from ₱0 to ₱1,000,000" });
+          const on = body.p_on || today8();
+          const minDay = new Date(Date.parse(today8() + "T00:00:00Z") - 7 * day).toISOString().slice(0, 10);
+          if (on > today8() || on < minDay) return refuse({ code: "22023", message: "The date must be in the last 7 days" });
+          const t = nowIso();
+          const bad = walletCheck(body.p_from, on, t, amount + fee);
+          if (bad) return refuse(bad);
+          let feeId = null;
+          if (fee > 0) {
+            feeId = crypto.randomUUID();
+            expenses.unshift({ id: feeId, batch_id: null, spent_on: on, category: "fees", amount_cents: fee, note: `${body.p_from === "gcash" ? "GCash" : body.p_from === "maya" ? "Maya" : "Bank"} to cash fee`, wallet: body.p_from, created_at: t });
+          }
+          cashMoves.push({ id: crypto.randomUUID(), from_wallet: body.p_from, amount_cents: amount, fee_expense_id: feeId, moved_on: on, note: body.p_note || null, created_at: t });
+          return send(res, 200, cashMoves.at(-1).id);
+        }
+        if (fn === "delete_cash_move") {
+          if (role === "cashier") return refuse({ code: "42501", message: "Only owners and managers can record a move to cash" });
+          const k = cashMoves.findIndex((x) => x.id === body.p_id);
+          if (k < 0) return refuse({ code: "P0002", message: "That move no longer exists" });
+          const [m] = cashMoves.splice(k, 1);
+          const e = expenses.findIndex((x) => x.id === m.fee_expense_id);
+          if (e >= 0) expenses.splice(e, 1);
+          return send(res, 204);
+        }
+        if (fn === "count_money") {
+          // The register (owners and managers: a check, it posts nothing) or GCash, Maya, the bank (the owner: it sets that
+          // place). The first count of a place is its opening count.
+          if (role === "cashier") return refuse({ code: "42501", message: "Only owners and managers can count money" });
+          const place = body.p_place;
+          if (place !== "register" && !PLACES.includes(place)) return refuse({ code: "22023", message: "Pick what you counted: the register, GCash, Maya or Bank" });
+          if (place !== "register" && role !== "owner") return refuse({ code: "42501", message: "Only the owner counts GCash, Maya and the bank" });
+          const counted = Number(body.p_counted_cents);
+          if (!(counted >= 0 && counted <= 100000000000)) return refuse({ code: "22023", message: "Enter what you counted, ₱0 or more" });
+          const { end, now } = financeNow();
+          const expected = place === "register" ? end.cash - now.wallets.noncash_cents : now.wallets.places[place].cents;
+          const kind = counts.some((c) => c.place === place) ? "count" : "opening";
+          const id = crypto.randomUUID();
+          counts.push({ id, place, kind, counted_cents: counted, expected_cents: expected, counted_on: today8(), note: body.p_note || null, created_at: nowIso() });
+          return send(res, 200, { id, kind, expected_cents: expected, difference_cents: counted - expected });
+        }
+        if (fn === "delete_money_count") {
+          if (role === "cashier") return refuse({ code: "42501", message: "Only owners and managers can count money" });
+          const k = counts.findIndex((x) => x.id === body.p_id);
+          if (k < 0) return refuse({ code: "P0002", message: "That count no longer exists" });
+          if (counts[k].place !== "register" && role !== "owner") return refuse({ code: "42501", message: "Only the owner counts GCash, Maya and the bank" });
+          counts.splice(k, 1);
           return send(res, 204);
         }
         if (fn === "update_batch_details") {
@@ -527,27 +892,32 @@ http
         }
         if (fn === "finance_report") {
           const start = finDerive(finTotals(body.p_from <= "2026-10-27" ? "before" : "before"));
-          const end = finDerive(finTotals("end"));
-          const kept = setAsides.length ? setAsides.at(-1).amount_cents : 0;
-          const taxRes = Math.max(0, end.tax_payable);
-          const owedSup = Math.max(0, end.suppliers_owed);
-          const spare = end.cash - taxRes - owedSup - kept;
+          // finance_now: the order of money, where the money is (wallets) and what the register should hold.
+          const { end, now } = financeNow();
           const suppliers = batches
             .filter((b) => !b.received_on || batchCost(b) !== paidOn(b.id))
             .map((b) => ({ batch_id: b.id, batch_no: b.batch_no, cost_cents: batchCost(b), paid_cents: paidOn(b.id), owed_cents: batchCost(b) - paidOn(b.id), on_the_way: !b.received_on, ordered_on: b.ordered_on || b.received_on, received_on: b.received_on || null }));
-          return send(res, 200, { from: body.p_from, to: body.p_to, start, end, first_day: "2026-10-27", suppliers,
-            now: { cash: end.cash, retained: end.retained, tax_reserve: taxRes, supplier_reserve: owedSup, inventory_reserve: kept, spare_cash: spare, safe_to_distribute: Math.max(0, Math.min(end.retained, spare)),
-              register: { cash_received: end.collected_by_method.cash, capital_cash: end.capital_cash, stock: end.paid_company + end.loose_goods, expenses: end.opex - (end.opex_by_category.fees || 0), payment_fees: end.opex_by_category.fees || 0, tax_paid: end.tax_paid, distributions: end.distributions,
-                elsewhere: end.collected - end.collected_by_method.cash, elsewhere_by_method: end.collected - end.collected_by_method.cash ? { gcash: end.collected - end.collected_by_method.cash } : {}, expected: end.cash - (end.collected - end.collected_by_method.cash) + (end.opex_by_category.fees || 0) } },
+          return send(res, 200, { from: body.p_from, to: body.p_to, start, end, first_day: "2026-10-27", suppliers, now,
             receivables: [{ sale_id: "66666666-0000-4000-8000-000000000001", customer_name: "BUYER A", cents: 96000, days: 7 }, { sale_id: "66666666-0000-4000-8000-000000000002", customer_name: "BUYER B", cents: 32000, days: 6 }] });
         }
         if (fn === "add_capital") {
-          capital.push({ id: crypto.randomUUID(), amount_cents: body.p_amount_cents, note: body.p_note || null, put_in_on: body.p_put_in_on || new Date().toISOString().slice(0, 10) });
+          // Owner only; to be paid back unless the owner keeps it in; which place it went into.
+          if (role !== "owner") return refuse({ code: "42501", message: "Only the owner can record capital" });
+          const w = body.p_wallet ?? "cash";
+          if (!isPlace(w)) return refuse({ code: "22023", message: "Pick where the money came from: Cash, GCash, Maya or Bank" });
+          capital.push({ id: crypto.randomUUID(), amount_cents: body.p_amount_cents, note: body.p_note || null, put_in_on: body.p_put_in_on || today8(), pay_back: body.p_pay_back ?? true, wallet: w, created_at: nowIso() });
           return send(res, 200, capital.at(-1).id);
         }
         if (fn === "delete_capital") {
           const i = capital.findIndex((c) => c.id === body.p_id);
-          if (i >= 0) capital.splice(i, 1);
+          if (i >= 0) {
+            const [gone] = capital.splice(i, 1);
+            const guard = debtGuard();
+            if (guard) {
+              capital.splice(i, 0, gone);
+              return refuse(guard);
+            }
+          }
           return send(res, 204);
         }
         if (fn === "set_tax_rate") {
@@ -573,7 +943,17 @@ http
           return rows(salePays.filter((x) => inRange(x.business_date, from ?? "", to ?? "9999") && (role !== "cashier" || x.sales.business_date === today8())));
         }
         if (table === "fund_releases") return rows(releases);
-        if (table === "capital_contributions") return rows(capital);
+        if (table === "capital_contributions") return rows([...capital].sort((a, b) => b.put_in_on.localeCompare(a.put_in_on)));
+        // Pay-backs to the owner, newest first; moves to cash with their fee (expenses embedded, to-one) and counts, the
+        // last 10 of each.
+        const newest = (d) => (a, b) => b[d].localeCompare(a[d]) || b.created_at.localeCompare(a.created_at);
+        if (table === "owner_repayments") return rows([...repayments].sort(newest("paid_on")));
+        if (table === "cash_moves")
+          return rows([...cashMoves].sort(newest("moved_on")).slice(0, 10).map((m) => {
+            const e = expenses.find((x) => x.id === m.fee_expense_id);
+            return { ...m, fee: e ? { amount_cents: e.amount_cents } : null };
+          }));
+        if (table === "money_counts") return rows([...counts].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10));
         if (table === "reservations") {
           const q = url.searchParams;
           const eq = (k) => (q.get(k) || "").replace(/^eq\./, "");
@@ -603,7 +983,7 @@ http
         if (table === "batch_order_lines") return rows(orderLines);
         if (table === "batch_payments") {
           const src = (url.searchParams.get("source") || "").replace(/^in\.\(|\)$/g, "").split(",").filter(Boolean);
-          return rows(payments.filter((x) => !src.length || src.includes(x.source)).sort((a, b) => a.paid_on.localeCompare(b.paid_on)));
+          return rows(payments.filter((x) => !src.length || src.includes(x.source)).sort((a, b) => a.paid_on.localeCompare(b.paid_on)).map(({ seed, ...x }) => x));
         }
         if (table === "products") {
           const idEq = url.searchParams.get("id");

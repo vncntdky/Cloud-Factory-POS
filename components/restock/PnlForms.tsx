@@ -6,8 +6,10 @@
 import { useState } from "react";
 import { addExpense, saveSplit, type RestockFormState as PnlFormState } from "@/app/(staff)/restock/actions";
 import { Icon } from "@/components/Icon";
+import { WalletChoice } from "@/components/finance/MoneyForms";
 import { EXPENSE_CATEGORIES } from "@/lib/pnl";
 import { useFormAction } from "@/lib/use-form-action";
+import type { Wallet } from "@/lib/wallets";
 
 function FormError({ state }: { state: PnlFormState }) {
   if (!state?.error) return null;
@@ -37,6 +39,10 @@ export function ExpenseForm({
 }) {
   const [open, setOpen] = useState(false);
   const [state, onSubmit, pending] = useFormAction<PnlFormState>(addExpense, null);
+  const [category, setCategory] = useState("salary");
+  // Paid from follows the category (Payment fees come off GCash) until someone picks.
+  const [picked, setPicked] = useState<Wallet | null>(null);
+  const wallet: Wallet = picked ?? (category === "fees" ? "gcash" : "cash");
   if (!open) {
     return (
       <div>
@@ -87,7 +93,14 @@ export function ExpenseForm({
             For
           </label>
           <div className="select-wrap">
-            <select id="exp-category" name="category" className="select" defaultValue="salary" aria-invalid={bad("category")}>
+            <select
+              id="exp-category"
+              name="category"
+              className="select"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              aria-invalid={bad("category")}
+            >
               {EXPENSE_CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.id === "other" ? "Other" : c.label}
@@ -136,6 +149,7 @@ export function ExpenseForm({
           </label>
           <input id="exp-note" name="note" className="input" maxLength={200} placeholder="Who, which period, receipt no.…" />
         </div>
+        <WalletChoice value={wallet} onChange={setPicked} className="span-all" />
       </div>
       <FormError state={state} />
       <div className="btn-row">

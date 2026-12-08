@@ -300,18 +300,84 @@ the bottom. Commits on `main` hold the code for each step.
     ₱5,039 + ₱1,244), so Finance's cash is ₱0, the same as the register. GCash: ₱690 has come in by GCash since opening;
     the app keeps one fund, so this assumes no company money is left in GCash (if some is, the owner's part is that
     much more).
+34. **Owed to the owner, Pay back, and where the money is** (8 Dec, owner's ask: "add owes and needs to pay out. And a
+    payout button to the owner", and "this function should be true to Bank transfers and other none cash payments so
+    that we can move it out to cash"). It reverses the 26 Nov rule that owner money is capital and never paid back.
+    Design and review: `analysis/owner-pay-back-and-gcash.md` (the consultant's answer), then a build spec, a critique
+    and the owner's answers.
+    - **Owed to the owner**: each piece of owner money (an owner's-money supplier payment, or a capital entry) is marked
+      **To be paid back** (the default for new owner money, set in the database so a manager's entry is always to be paid
+      back) or **Kept in** (owner capital). Investment is always kept in. Only the owner changes the mark (Finance →
+      Balance → Owner money → Mark kept in / Mark to be paid back, or the tick when adding capital or on a supplier
+      payment's Edit); the mark applies from the day the money was put in. A manager can switch a supplier payment only
+      between the company fund and owner money to be paid back: changing one to or from an investment, or from owner
+      money kept in, is the owner's, so two edits through the company fund can't turn money owed into capital or back
+      (removing a payment and adding it again still can; the Activity log shows it). The balance becomes cash + receivables + inventory + stock on the way = tax payable + owed to suppliers + owed
+      to the owner + owner capital + profit kept.
+    - **The order of money**: tax → suppliers → the inventory reserve → owed to the owner → payouts. **Can pay back now**
+      = the lower of what is owed and the cash after tax, suppliers and the reserve; ₱0 while Finance asks for the next
+      reserve. **Pay the owner back first: Safe to distribute is ₱0 until Owed to the owner is ₱0** (to pay out profit
+      while still owed, the owner marks that money Kept in). A payout refusal says which of the three is in the way.
+      Risk → Payout shows "Pay the owner back first". Owner money to be paid back now uses up the inventory reserve
+      (only kept-in owner money and investment are "not the company's"), so Finance asks again.
+    - **Pay back** (owner only, Finance → Overview → Owed to the owner): amount (up to Can pay back now), day (today or
+      up to 7 days back; an edit up to 400 days), Paid from, note; edit and undo under Paid back. Not an expense, not a
+      payout, not split, no interest. The total paid back by any day can't pass what was lent by that day (a guard on
+      every change to pay-backs, owner payments and capital).
+    - **Where the money is** (Finance → Overview): four places, the **Register** (cash in the drawer), **GCash**,
+      **Maya** and the **Bank** (bank transfers and card payments). Money in goes to its payment method's place. Every
+      money-out says where it was **Paid from** (company-fund supplier payments, expenses, payouts, pay-backs; payment
+      fees start on GCash, the rest on Cash); capital says **Put into**. A place = its last count + money in since − paid
+      from it since − moved to cash since; the register = Finance's cash − the other three. A money-out of GCash, Maya or
+      the bank above what it holds in the records is refused (one lock per place).
+    - **Move to cash** (owner, manager): money taken out of GCash, Maya or the bank as cash for the drawer, with its fee
+      (a Payment fees expense from that place; GCash 2% at partner outlets). Today or up to 7 days back; undo and record
+      again to change it.
+    - **Counts**: the register (owner, manager) only checks and says matches, short or over; GCash, Maya and the bank
+      (owner only) set what the place holds from then on, and the first count is its opening count. A count's difference
+      moves into the register's figure until the next register count. Enter the day's GCash, Maya and bank payments
+      first, then count.
+    - `20261208000000_owner_pay_back_and_gcash.sql`, `20261208000001_owner_money_rpcs.sql` and
+      `20261208000002_owner_money_reports.sql` (one change, split in three only so each applies live in one call; the
+      largest earlier one was 70 KB): `pay_back` and `wallet` on `batch_payments` and
+      `capital_contributions`, `wallet` on expenses and payouts; tables `owner_repayments`, `cash_moves`, `money_counts`
+      (with the Activity log trigger; the log names them Pay-backs to the owner, Moves to cash, Money counts); trigger
+      `owner_debt_guard`; helpers `payout_limits` (the one place the order of money is worked out), `batch_company_cost`,
+      `wallet_of`, `wallet_now`, `wallet_check`; RPCs `pay_back_owner`, `update_owner_repayment`,
+      `delete_owner_repayment`, `set_owner_money_mark` (owner), `move_to_cash`, `delete_cash_move` (owner, manager),
+      `count_money`, `delete_money_count` (register: owner, manager; the others: owner); money-out RPCs take a place.
+      `finance_now` gains the places, Owed to the owner and Can pay back now; `period_report_at` gains Paid back,
+      `owed_owner_cents` and `can_pay_back_cents` (Cash from running the shop leaves pay-backs out, like payouts);
+      `risk_at` becomes a wrapper with the strict payout. Planning is unchanged: a pay-back lowers cash, so it lowers the
+      fund. Database 0 | 780 (was 640; new `owner_money_test.sql`, and changed checks in `pos_test.sql` and the report
+      tests, where Safe to distribute follows the strict rule).
+    - Help: golden rules (four ways money leaves, with Paid from; the new rule "Pay the owner back first"), who does
+      what, SOPs 3, 4, 11–16 (SOP 16 is now "Owner money, tax rate and profit split"), new **SOP 18 "Pay the owner back
+      (owner)"** and **SOP 19 "Money outside the drawer: move to cash and count"** (owner and manager; GCash, Maya and
+      bank counts owner only), 8 new words, 8 new problems, Planning. Every "owner money counts as owner capital" line
+      is gone. The Finance guide has the new sections (Owed to the owner, Where the money is, the order of money).
+    - **The owner's answers (8 Dec)**: Batch 4's ₱1,244 (the owner's part of its 7 Dec pick-up) is to be paid back;
+      Batch 1's ₱5,039 stays kept in. GCash, Maya and the bank held no shop money, so the GCash opening count is ₱0.
+      Pay back is owner only. Move to cash covers bank transfers and other non-cash money, not only GCash.
+    - **Live steps** (with the owner's go-ahead, after `apply_migration`): mark Batch 4's ₱1,244 owner payment of 7 Dec
+      to be paid back (`set_owner_money_mark`), then the GCash opening count of ₱0 (`count_money`); the owner counts the
+      register in the app. Expected then: owed to the owner ₱1,244, owner capital ₱5,039, inventory reserve kept ₱986,
+      spare cash −₱2,230 (with cash at ₱0; spare cash moves with any cash taken since), Can pay back now ₱0 (Batch 5's
+      reserve is due), Safe to distribute ₱0. Replace these with the figures read live after the step.
 
 ## Decisions the owner made
 
 - Funds show gross sales, net sales and "floating" (unpaid and non-cash money).
 - Batch goods and restocking fees are paid from the company funds; Batch 1 is the exception (owner-paid).
-- Owner and manager shares are profit only; no capital is returned. Split 2 : 1.
+- Owner and manager shares are profit only; capital kept in is not returned. Split 2 : 1. (8 Dec) Owner money marked
+  to be paid back comes back only as a pay-back, never as a share.
 - Instead of a fixed reserve, the owners set an inventory reserve for each next restock.
 - Only owners and managers see costs, the dashboard and Finance; staff sell, reserve and collect.
 - Restocking: plan for a 5–7 day delivery gap (the app's plan is 7 days delivery + 3 buffer, 14 days cover).
 - (26 Nov) Stock is recorded when it is ordered; money paid at order time leaves the books that day. Each payment
   says whose money paid: company fund, owner's money or investment. Owner's money and investment both count as
   owner capital (never paid back, never profit). An order is paid in full, with a downpayment, or cash on pick-up.
+  (Reversed 8 Dec for the owner's money: see below.)
 - (26 Nov) The arrival date can be changed any time. Batch 3 (entered 25 Nov, paid in full from the company fund)
   hadn't arrived: it waits on the way until Arrived.
 - (26 Nov) The reorder plan counts what is on the way and shows how long orders take to arrive.
@@ -321,6 +387,14 @@ the bottom. Commits on `main` hold the code for each step.
   consultant's metrics, thresholds and actions. Collections use the "v3" rule: Late after 11 days, Very late after 18
   (on 30 Nov), learned from paid-in-full sales.
 - (30 Nov) The owner asked for a minimum and a maximum amount on each per-batch restock (see item 30).
+- (8 Dec) The owner's money is paid back unless the owner marks it kept in (new owner money starts as to be paid back);
+  investment is always kept in. Batch 4's ₱1,244 is to be paid back; Batch 1's ₱5,039 stays kept in (see item 34).
+- (8 Dec) The order of money: tax → suppliers → the inventory reserve → owed to the owner → payouts. Pay the owner back
+  first: no payout while anything is owed (to pay out profit while still owed, the owner marks that money kept in).
+  Only the owner pays back and changes the mark. No interest on the owner's money.
+- (8 Dec) Money is in four places: the register, GCash, Maya and the bank (bank transfers and card). Owners and
+  managers move money to cash and count the register; only the owner counts GCash, Maya and the bank. GCash, Maya and
+  the bank held no shop money on 8 Dec.
 
 ## Live state at hand-off (11 Nov 2026)
 
@@ -343,13 +417,30 @@ the bottom. Commits on `main` hold the code for each step.
 
 ## Open items
 
-- Not built yet (need a workflow decided): monthly close, nightly drawer count, cash split by drawer /
-  e-wallet / bank, accountant export, VAT (only above ₱3M yearly sales).
+- Not built yet (need a workflow decided): monthly close, a nightly drawer-count routine (the count itself is built:
+  Finance → Where the money is), accountant export, VAT (only above ₱3M yearly sales).
 - Adding pieces to a batch after it arrived (Add a product to this batch, Fix) changes its cost, so the batch then
   shows money to pay the supplier until a payment is recorded (or more paid than it cost, if pieces were removed).
 - Editing or undoing a recorded customer payment (suggested next).
-- The register figure takes every payment as cash from the drawer. Recording how each payment was made
-  (cash, GCash, bank) and cash taken out to deposit would make it exact; a nightly drawer count would too.
+- **Cash put from the drawer into GCash or the bank** (a deposit) has no record yet: only Move to cash, the other way.
+  Until it has one, the owner counts that place after a deposit; the count's difference moves into the register's
+  figure, which sets both right.
+- **Watch on Owed to the owner** (phase 2 of item 34): Watch when a loan is more than 30 days old, more than one
+  batch's Suggested, or the owner lent at two pick-ups in a row. Ready to add as an owner status in the `risk_at`
+  wrapper (oldest unpaid loan first in, first out against pay-backs; the Suggested from Risk's payout; the last two
+  batches by order day each with owner money to be paid back). Nothing depends on it.
+- **A pay-back isn't held back for running costs**: Risk's Suggested payout keeps a month of running costs, Can pay
+  back now keeps only tax, suppliers and the reserve. Tiny today (₱740 of expenses since opening). Fix when it matters:
+  show Risk's hold as advice on the Owed card, or cap Can pay back now at the fund now − the hold.
+- **"Owner pays the rest" on the pick-up form**: when the fund is short on pick-up, SOP 3 records it as two payments
+  (company fund, then the owner's money). A split on the form would save a step.
+- **An outside-loan record** (lender, interest, due day) before any money from outside the owners. Investment stays
+  kept in. No interest on the owner's money; revisit if Owed to the owner passes ₱10,000 or is owed for 60 days.
+- **Set Batch 5's reserve** on Finance: Can pay back now stays ₱0 until it is set. Tell the manager the new rule (debt
+  before profit) before the next payout. Ask the owner whether GCash lands in a personal wallet; if so, a separate shop
+  wallet, or at least a weekly count.
+- Help's pictures were regenerated on 8 Dec (finance, distribute, order-payment). No handbook picture shows Where the
+  money is or Owed to the owner yet; add one with `e2e/shots-*.js` if the owner wants it.
 - A recorded loss isn't used up first in, first out: after the product is restocked, the lost pieces can
   show as "left" in the next batch. Deleting a product also removes what was paid for it from Finance.
 - Distributions recorded before a split change keep their old shares unless edited.

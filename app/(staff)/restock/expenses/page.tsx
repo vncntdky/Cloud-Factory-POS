@@ -18,6 +18,7 @@ import { isUuid } from "@/lib/ids";
 import { can } from "@/lib/permissions";
 import { EXPENSE_CATEGORIES } from "@/lib/pnl";
 import { addDays, formatManilaDate, manilaToday } from "@/lib/time";
+import { fromWalletText } from "@/lib/wallets";
 import { batchTitle, type Batch, type Expense } from "../data";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const [expRes, batchRes] = await Promise.all([
     supabase
       .from("expenses")
-      .select("id, batch_id, spent_on, category, amount_cents, note")
+      .select("id, batch_id, spent_on, category, amount_cents, note, wallet")
       .order("spent_on", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase.from("stock_batches").select("id, batch_no, supplier").order("batch_no", { ascending: false }),
@@ -192,6 +193,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                         </span>
                         <span className="list-row__meta">
                           {formatManilaDate(e.spent_on)}
+                          {fromWalletText(e.wallet) && ` · ${fromWalletText(e.wallet)}`}
                           {e.note && ` · ${e.note}`}
                         </span>
                       </span>

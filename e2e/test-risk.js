@@ -191,6 +191,11 @@ const log = async () => (await fetch(`${MOCK}/__log`)).json();
         && t1.includes("Reserve against the next batch Batch 4's Minimum is ₱6,810; the fund holds ₱1,750 of it now ₱8,000 On track") && t1.includes("Last payout: ₱4,232 on Wed 25 Nov."),
       t1.slice(t1.indexOf("Hold for the next batch"), t1.indexOf("Hold for the next batch") + 300));
   }
+  // Payout: Safe to distribute is what Finance allows (the strict order: the owner is paid back before any payout);
+  // nothing is owed to the owner in the golden shop, so no "Pay the owner back first" row.
+  check("payout: Safe to distribute says what Finance allows, once the owner is paid back; no Pay the owner back first row",
+    t1.includes("Safe to distribute what Finance allows: spare cash after the reserve, once the owner is paid back ₱0") && !t1.includes("Pay the owner back first"),
+    t1.slice(t1.indexOf("Safe to distribute what"), t1.indexOf("Safe to distribute what") + 120));
   check("supplier, lines and tax", /One supplier's share of goods bought/.test(t1) && /BLXCK Signature 88000/.test(t1) && /At 3%: ₱872 on sales so far, about ₱642 a month/.test(t1));
   check(`a week without a delivery: 7 empty days at about ₱478, ${WK}${OTW ? "" : " (as on Opportunity cost)"}`,
     t1.includes(`A week without a delivery 7 empty days at about ₱478 ${WK}`), t1.slice(t1.indexOf("A week without"), t1.indexOf("A week without") + 70));

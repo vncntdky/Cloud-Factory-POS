@@ -335,6 +335,26 @@ select pg_temp.check('opportunity: a batch on the way 2 days past its due day ma
   public.opportunity_at(pg_temp.opp_at(:'d0', 18.5), 'month', 0) -> 'status' ->> 'supplier' = 'red'
   and :'r'::jsonb -> 'status' ->> 'supplier' = 'green');
 
+-- N4r (8 Dec): N4 with the ₱4,000 capital to be paid back, ₱1,500 of it paid back to the owner on day 6, and ₱1,000 more
+-- capital on day 8. The fund: ₱4,000 (day 0), ₱6,000 (day 4), ₱4,500 (day 6), ₱5,500 (day 8), against ₱5,000 paid on
+-- day 9. A pay-back leaves the fund like a payout: enough only from day 8, so 1 day ordered late (N4: day 4, 5 days).
+-- The 2 empty days so far split as in N4 (each minute asks whether an order 7 days before it could have been paid: ₱4,000
+-- on day 3.5, ₱6,000 on day 4.5, before the pay-back).
+select pg_temp.opp_load(:'d0', '{"products": [["P1", true]], "capital": [[400000, 0], [100000, 8]],
+  "sales": [["s1", 1, "unpaid", 200000, "P1", "completed"], ["s2", 10, "unpaid", 200000, "P1", "completed"]],
+  "payments": [["s1", 200000, 4]], "batches": [[1, null, 0, 0], [2, 9, null, 9]], "lines": [[2, "P1", 5, 100000]],
+  "moves": [["P1", "opening", 2, 1, 0, 100000, null], ["P1", "sale", -1, null, 1, null, "s1"], ["P1", "sale", -1, null, 10, null, "s2"]],
+  "bpay": [[1, 200000, 0, "owner", 0], [2, 500000, 9, "company", 9]]}');
+update public.capital_contributions set pay_back = true where amount_cents = 400000;
+insert into public.owner_repayments (amount_cents, paid_on, created_at)
+values (150000, (pg_temp.opp_at(:'d0', 6) at time zone 'Asia/Manila')::date, pg_temp.opp_at(:'d0', 6));
+select public.opportunity_at(pg_temp.opp_at(:'d0', 12), 'month', 0) as r \gset
+select pg_temp.opp_check('opportunity N4r: a pay-back to the owner leaves the fund like a payout: enough from day 8, 1 day late; waiting for money 1, ordered late 1 so far',
+  pg_temp.opp_stretch(:'r', 0), jsonb_build_object('money', 1, 'late', 1, 'is_open', true, 'batch_no', 2,
+    'money_enough_at', pg_temp.opp_at(:'d0', 8), 'days_late', 1, 'due_at', pg_temp.opp_at(:'d0', 16)));
+select pg_temp.check('opportunity N4r: the causes'' days add up to the empty days',
+  abs((select sum((v ->> 'days')::numeric) from jsonb_each(:'r'::jsonb -> 'causes') c(k, v)) - (:'r'::jsonb -> 'shelf' ->> 'empty_days')::numeric) <= 0.02);
+
 -- ───────── The five carried rule fixes (scorecard README, Status 30 Nov) ─────────
 -- Fix 1: Batch 2 entered on day 15, after it came (day 14 18:00), with a payment dated its order day (= its arrival
 -- day) entered with it: paid on pick-up at the arrival (step 1), not paid ahead at noon of the order day. The fund held

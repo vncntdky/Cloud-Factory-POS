@@ -42,6 +42,14 @@ const loadedImg = (img) =>
     const words = (await page.locator("#words-t").locator("xpath=..").textContent()) ?? "";
     const rangeWords = ["Minimum (order range)", "Maximum (order range)", "Suggested (order range)"].filter((w) => words.includes(w)).length;
     check(`${label}: order range words ${ROLE === "cashier" ? "hidden from staff" : "listed"}`, rangeWords === (ROLE === "cashier" ? 0 : 3), String(rangeWords));
+    // The owner-money and money-place words are for owners and managers only.
+    const moneyWords = ["Owed to the owner", "Can pay back now", "Pay-back", "Paid from / Put into", "Where the money is", "Move to cash", "Count (register, GCash, Maya, Bank)", "To be paid back / Kept in"]
+      .filter((w) => words.includes(w)).length;
+    check(`${label}: owner-money and money-place words ${ROLE === "cashier" ? "hidden from staff" : "listed"}`, moneyWords === (ROLE === "cashier" ? 0 : 8), String(moneyWords));
+    if (ROLE !== "cashier") {
+      check(`${label}: the mark applies from the day the money was put in; Safe to distribute waits for the owner`,
+        words.includes("The mark applies from the day the money was put in") && words.includes("₱0 while anything is owed to the owner: the owner is paid back first"));
+    }
     if (ROLE !== "cashier") {
       // The ordering pictures are there and load.
       await page.locator("details#order-arrived summary").click();
@@ -60,18 +68,39 @@ const loadedImg = (img) =>
     await page.locator("#sop-8[open]").waitFor();
     check(`${label}: picture links to its SOP, opened`, true);
     const sops = await page.locator("details[id^=sop-]").count();
-    check(`${label}: SOPs listed (${sops})`, ROLE === "cashier" ? sops === 5 : sops === 17);
+    check(`${label}: SOPs listed (${sops})`, ROLE === "cashier" ? sops === 5 : sops === 19);
     if (ROLE !== "cashier") {
       // Owner-only procedures are listed for managers too, marked Owner (the distributions picture links to SOP 15).
       const chip = (await page.locator("#sop-15 .cat__meta").innerText()).trim();
       check(`${label}: owner-only SOPs listed and marked Owner`, chip === "Owner" && (await page.locator("#sop-16, #sop-17").count()) === 2, chip);
+      // SOP 18 (pay the owner back) is the owner's; SOP 19 (money outside the drawer) is for owners and managers.
+      const chip18 = (await page.locator("#sop-18 .cat__meta").innerText()).trim();
+      const chip19 = (await page.locator("#sop-19 .cat__meta").innerText()).trim();
+      check(`${label}: SOP 18 marked Owner, SOP 19 Owner & manager`, chip18 === "Owner" && chip19 === "Owner & manager", `${chip18} | ${chip19}`);
+      const sop18 = ((await page.locator("#sop-18").textContent()) ?? "").replace(/\s+/g, " ");
+      check(`${label}: SOP 18 pays back up to Can pay back now, after the reserve, from a place`,
+        ["Pay the owner back (owner)", "Can pay back now", "set it first (SOP 14)", "Tap Pay back ₱X", "up to 7 days back", "Paid from (Cash, GCash, Maya or Bank)", "No interest"].every((w) => sop18.includes(w)));
+      const sop19 = ((await page.locator("#sop-19").textContent()) ?? "").replace(/\s+/g, " ");
+      check(`${label}: SOP 19 moves money to cash and counts the register, GCash, Maya and the bank`,
+        ["Money outside the drawer: move to cash and count", "Move to cash", "Move ₱X to cash", "Count the register", "Count GCash", "(owner)",
+          "Enter the day's GCash, Maya and bank payments first", "opening count", "A sale voided after a count"].every((w) => sop19.includes(w)) && !sop19.includes("Cash out GCash"));
+      // SOP 15: the strict order, pay the owner back first.
+      const sop15 = ((await page.locator("#sop-15").textContent()) ?? "").replace(/\s+/g, " ");
+      check(`${label}: SOP 15 pays the owner back first, then profit`,
+        sop15.includes("pay the owner back first (SOP 18). Nothing is safe to distribute until it is ₱0") && sop15.includes("Owner money comes back only as a pay-back (SOP 18)"));
     }
+    // The golden rules (everyone): four ways money leaves, with where it was paid from, and the owner paid back first.
+    const rules = ((await page.locator("#rules-t").locator("xpath=..").textContent()) ?? "").replace(/\s+/g, " ");
+    check(`${label}: golden rules: four ways out with Paid from, and pay the owner back first`,
+      rules.includes("Money only leaves the business four ways") && rules.includes("Pay the owner back first: payouts wait until Owed to the owner is ₱0"));
     check(`${label}: who-does-what table only for managers`, (await page.locator("#who-t").count()) === (ROLE === "cashier" ? 0 : 1));
     if (ROLE !== "cashier") {
       // SOP 14: the card's range, and one rule for the reserve: set right after the order is recorded, never after the pick-up.
+      // Owner money ready on pick-up is paid back to the owner (no longer "counts as owner capital").
       const sop14 = (await page.locator("#sop-14").textContent()) ?? "";
       check(`${label}: SOP 14 reads the range and sets the reserve right after the order`,
-        ["Minimum", "Maximum", "Suggested", "owner capital", "right after the order"].every((w) => sop14.includes(w)) && !sop14.includes("after the pick-up"));
+        ["Minimum", "Maximum", "Suggested", "paid back to the owner before any payout", "right after the order"].every((w) => sop14.includes(w))
+          && !sop14.includes("after the pick-up") && !sop14.includes("counts as owner capital"));
       check(`${label}: SOP 14's check ends on Risk → Payout's reserve On track, and the Finance card's line is quoted`,
         sop14.includes("Risk → Payout shows Reserve against the next batch On track") && sop14.includes("“Batch 5: Suggested ₱6,071, at least ₱4,997.”"));
       // Statuses by their words, never colour names (the On track chip is not green); the box's chip says what it rates.
@@ -146,6 +175,11 @@ const loadedImg = (img) =>
       check(`${label}: risk topic: the reserve against the range (Suggested, Minimum), set on Finance`,
         riskTopic.includes("Reserve against the next batch compares the inventory reserve with the range of the batch Next batch plans")
           && riskTopic.includes("Act now below its Minimum") && riskTopic.includes("Set it on Finance → Inventory reserve (SOP 14)"));
+      check(`${label}: risk topic: Safe to distribute waits while the owner is owed (Pay the owner back first)`,
+        riskTopic.includes("it is ₱0 until Owed to the owner is ₱0") && riskTopic.includes("Risk → Payout then shows Pay the owner back first"));
+      // Below the Minimum, owner money ready on pick-up is paid back, no longer "counts as owner capital".
+      check(`${label}: plan topic: owner money on pick-up is paid back unless kept in`,
+        flat.includes("Owner money is paid back to the owner before any payout, unless the owner marks it kept in the shop.") && !flat.includes("Owner money counts as owner capital"));
     } else {
       // Staff asking for Planning get the handbook.
       await page.goto(`${B}/help?tab=planning`);
