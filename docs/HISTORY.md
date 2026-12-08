@@ -359,11 +359,15 @@ the bottom. Commits on `main` hold the code for each step.
     - **The owner's answers (8 Dec)**: Batch 4's ₱1,244 (the owner's part of its 7 Dec pick-up) is to be paid back;
       Batch 1's ₱5,039 stays kept in. GCash, Maya and the bank held no shop money, so the GCash opening count is ₱0.
       Pay back is owner only. Move to cash covers bank transfers and other non-cash money, not only GCash.
-    - **Live steps** (with the owner's go-ahead, after `apply_migration`): mark Batch 4's ₱1,244 owner payment of 7 Dec
-      to be paid back (`set_owner_money_mark`), then the GCash opening count of ₱0 (`count_money`); the owner counts the
-      register in the app. Expected then: owed to the owner ₱1,244, owner capital ₱5,039, inventory reserve kept ₱986,
-      spare cash −₱2,230 (with cash at ₱0; spare cash moves with any cash taken since), Can pay back now ₱0 (Batch 5's
-      reserve is due), Safe to distribute ₱0. Replace these with the figures read live after the step.
+    - **Live steps, done 8 Dec 6:45 pm Manila**: the three files applied with `apply_migration` (live names
+      owner_pay_back_and_gcash, owner_money_rpcs, owner_money_reports); every new or changed function, table, constraint,
+      trigger and policy matches the tested copy (md5 fingerprints). Then, as the owner: Batch 4's ₱1,244 owner payment
+      of 7 Dec marked to be paid back (`set_owner_money_mark`) and the GCash opening count of ₱0 (`count_money`; the
+      records had ₱690, so the register's figure now includes it). Read live right after: cash ₱1,380 (today's cash
+      sales), owed to the owner ₱1,244, owner capital ₱5,039, profit kept ₱11,067.60, inventory reserve kept ₱986 (Batch
+      5's reserve is due), cash after tax, suppliers and the reserve ₱394, spare cash −₱850, Can pay back now ₱0, Safe to
+      distribute ₱0, the register should hold ₱1,380, GCash ₱0. Balance ₱17,350.60 = ₱17,350.60. The owner counts the
+      register in the app.
 
 ## Decisions the owner made
 

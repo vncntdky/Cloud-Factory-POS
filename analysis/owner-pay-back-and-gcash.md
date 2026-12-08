@@ -328,7 +328,7 @@ days.
 
 ## 10. Built (8 Dec)
 
-Built in `supabase/migrations/20261208000000_owner_pay_back_and_gcash.sql` (database checks 0 | 771), Finance →
+Built in `supabase/migrations/20261208000000_owner_pay_back_and_gcash.sql` with `…01_owner_money_rpcs.sql` and `…02_owner_money_reports.sql` (database checks 0 | 780), Finance →
 Overview (Owed to the owner, Where the money is), Help SOPs 18 and 19, and the Finance guide. Where the build differs from
 §9:
 
