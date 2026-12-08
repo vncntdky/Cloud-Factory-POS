@@ -1222,7 +1222,7 @@ function OwedCard({
         {afterReserves !== null && <Line label="Cash after tax, suppliers and the reserve" cents={afterReserves} sub />}
         <Line
           label="Can pay back now"
-          hint={reserveDue && owed > 0 ? "₱0 until the next reserve is set" : "the lower of the two"}
+          hint={reserveDue && owed > 0 ? "₱0 while the next reserve is due" : "the lower of the two"}
           cents={canPayBack}
           total
         />
@@ -1231,8 +1231,8 @@ function OwedCard({
         <p className="t-sm">
           {reserveDue ? (
             <>
-              Set the inventory reserve for the next order first (<a href="#next-restock">Inventory reserve</a>), then pay the
-              owner back.
+              Set the inventory reserve for the next order first (<a href="#next-restock">Inventory reserve</a>). Pay back
+              then opens once cash after tax, suppliers and that reserve is above ₱0.
             </>
           ) : (
             "No cash is left after tax, suppliers and the inventory reserve yet."

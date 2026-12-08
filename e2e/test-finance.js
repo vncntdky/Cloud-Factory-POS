@@ -76,10 +76,10 @@ const txt = (s) => s.replace(/\s+/g, " ");
       k.length === 7 && /SAFE TO DISTRIBUTE ₱0 today · the owner is paid back first/i.test(k[0]) && /SHOULD BE IN THE REGISTER ₱2,830 cash in the drawer · GCash ₱600/i.test(k[1])
         && /OWED TO THE OWNER ₱1,244 can pay back now ₱0/i.test(k[2]) && /CLOSING CASH ₱3,430/i.test(k[6]), k.join(" | "));
     let owedCard = await cardText("owed");
-    check("owed card: ₱1,244 owed, ₱3,142 after tax, suppliers and the reserve, ₱0 until the next reserve is set, and why",
+    check("owed card: ₱1,244 owed, ₱3,142 after tax, suppliers and the reserve, ₱0 while the next reserve is due, and why",
       /Owed to the owner owner money to be paid back ₱1,244/.test(owedCard) && /Cash after tax, suppliers and the reserve ₱3,142/.test(owedCard)
-        && /Can pay back now ₱0 until the next reserve is set ₱0/.test(owedCard)
-        && /Set the inventory reserve for the next order first \(Inventory reserve\), then pay the owner back\./.test(owedCard)
+        && /Can pay back now ₱0 while the next reserve is due ₱0/.test(owedCard)
+        && /Set the inventory reserve for the next order first \(Inventory reserve\)\. Pay back then opens once cash after tax, suppliers and that reserve is above ₱0\./.test(owedCard)
         && /Pay the owner back first: payouts wait until this is ₱0\./.test(owedCard), owedCard);
     check("owed card: the reason links to the Inventory reserve", (await page.locator("#owed").getByRole("link", { name: "Inventory reserve" }).getAttribute("href")) === "#next-restock");
     const dist = await cardText("distributions");
