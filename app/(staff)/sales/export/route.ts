@@ -20,6 +20,7 @@ type Row = {
   total_cents: number;
   customer_name: string | null;
   balance_cents: number;
+  reseller: boolean;
   sale_items: { name: string; quantity: number; unit_price_cents: number; line_total_cents: number }[];
 };
 
@@ -38,6 +39,8 @@ const HEADER = [
   "reference",
   "buyer",
   "still owed (₱)",
+  // Last, so spreadsheets made before 12 Dec keep their columns.
+  "reseller",
 ];
 
 /** Quote when needed; neutralise text that a spreadsheet would run as a formula. */
@@ -75,7 +78,7 @@ export async function GET(request: NextRequest) {
     supabase
       .from("sales")
       .select(
-        "id, sale_number, business_date, status, created_at, payment_method, reference, discount_cents, total_cents, customer_name, balance_cents, sale_items(name, quantity, unit_price_cents, line_total_cents)",
+        "id, sale_number, business_date, status, created_at, payment_method, reference, discount_cents, total_cents, customer_name, balance_cents, reseller, sale_items(name, quantity, unit_price_cents, line_total_cents)",
       )
       .gte("business_date", from)
       .lte("business_date", to)
@@ -104,6 +107,7 @@ export async function GET(request: NextRequest) {
           cell(r.reference ?? ""),
           cell(r.customer_name ?? ""),
           pesoNumber(r.balance_cents),
+          cell(r.reseller ? "yes" : ""),
         ].join(","),
       );
     }

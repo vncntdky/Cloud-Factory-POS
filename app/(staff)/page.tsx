@@ -86,6 +86,7 @@ export default async function SellPage({ searchParams }: { searchParams: Promise
             discountLimitCents={can(profile, "unlimitedDiscount") ? null : (s?.staff_discount_limit_cents ?? 0)}
             allowNegative={s?.allow_negative_stock ?? false}
             canEditProducts={canEditProducts}
+            canResell={can(profile, "resellerPrices")}
             buyerNames={[...buyerNames.values()].sort((a, b) => a.localeCompare(b))}
           />
         )}

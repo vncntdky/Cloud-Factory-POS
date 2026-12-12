@@ -9,7 +9,8 @@ restock's minimum and maximum). Keep this file short. No personal data: buyers a
 - **Who runs it:** an owner and a manager, who split profit 2 : 1, plus staff at the till.
 - **Model:**
   - One supplier. Each batch has been one line of 10 flavours × 3 each (30 pods), with 10 devices in Batches 3 and 4.
-  - Everything sells at list price. About three quarters of sales are on credit, collected in a median of 9 days.
+  - Everything sold at list price until 12 Dec. Since then, resellers buy at prices typed per order
+    (`analysis/resellers.md`). About three quarters of sales are on credit, collected in a median of 9 days.
   - Batches are paid on pick-up. Batch 1 was paid with the owner's money; Batches 2 and 3 from the company fund.
 - **Lines** (price / cost): XBLACK MAX pods ₱320 / ₱160; Black TEO and BLXCK Signature pods ₱340 / ₱165; the XBLACK
   device ₱350 / ₱200.
@@ -158,3 +159,7 @@ P20,635 holding Batch 5's Suggested (P21,067 if nothing held). Sell-out about 24
   golden test's moment).
 - `batch-order-range.md`, `.py`, `_metrics.json`: each batch's minimum and maximum (1 Dec 03:38, 953 checks; its
   `range_calc()` is the SQL function).
+- `resellers.md`, `.py`, `.json`: reseller prices (12 Dec 14:10, 14 checks against the live app): break-even at
+  landed cost (₱151.07 a V2 pod to ₱196.07 a device), order resellers' pieces on top of the next batch, reseller
+  orders left out of the plan's pace, and the guardrails (owner or manager only, ₱1 up to the regular price, no
+  discount, name required; pay at checkout is the owner's call).

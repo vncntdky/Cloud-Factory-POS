@@ -12,7 +12,7 @@ NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=sb
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 npx next start -p 3100 -H 127.0.0.1 &
 
 # 2. For each suite: start a FRESH mock (suites change its state), then run the suite
-node e2e/mock-restock.js &   # ROLE=owner|manager|cashier, NOBATCH=1, SHOTS=1, OPP=empty, PLAN=otw|nomoney, SC=quarter|nosales, ORDER=1, OWED=1, RESERVE_DUE=1 as the suite needs
+node e2e/mock-restock.js &   # ROLE=owner|manager|cashier, NOBATCH=1, SHOTS=1, OPP=empty, PLAN=otw|nomoney, SC=quarter|nosales, ORDER=1, OWED=1, RESERVE_DUE=1, RESELLER=1 as the suite needs
 node e2e/test-finance.js     # ROLE=owner|manager
 kill %2
 ```
@@ -38,6 +38,10 @@ from an investment, or from owner money kept in). `/__log` also lists
 - `RESERVE_DUE=1`: Finance asks for the next reserve until one is kept in the run, so the owner can't be paid back yet
   (Can pay back now ₱0). The mock's stand-in for the database's rule.
 - `ORDER=1`: Batch 2's ₱1,000 downpayment is the owner's money, to be paid back.
+- `RESELLER=1`: today's Sales has #8 (cash, Mint × 2 at ₱350) and #9 (GCash, at reseller prices to "Reseller A": Mint 3 @
+  ₱280, Mango 2 @ ₱200); `sales_summary` and Finance's totals count them (Reseller orders: 1 order, 5 pcs, ₱1,240, cost
+  ₱1,100), and `complete_sale` totals each item at its `price_cents` (₱350 when none). Without it `sales_summary` still has
+  `reseller` (all 0), and `complete_sale` always echoes `reseller`.
 
 The report RPCs (`opportunity_report`, `risk_report`, `period_report`, `shelf_report`, `batch_plan`) answer from
 `e2e/fixtures/<function>[.variant].json`, read on every call. `opportunity_report` follows the period asked for: Month
@@ -88,6 +92,7 @@ JSON shape changes, run `make.sh` again and update the figures the suites expect
 | test-risk.js (Sales → Finance → Risk: the register, money for the next batch, credit, payout, whose Safe to distribute line names the owner's pay-back and, with nothing owed, no "Pay the owner back first" row; the owner's Save likelihood, recorded in /__log `reviews`) | mock-restock.js; with PLAN=otw it serves state B's risk_report (Batch 4 on the way, the reserve for Batch 5) | ROLE=owner / manager / cashier |
 | test-scorecard.js (Sales → Finance → Scorecard: the six sections, the profit bridge and the changes against October, links to Opportunity cost and Risk; both bridges a row a step, every step shown at 360 px with nothing to scroll; Owed in days of sales and Cash from running the shop with the reasons sentence, no chip on a week; with nothing owed to the owner, no Owed to the owner line and no Paid back step) | mock-restock.js; SC=quarter for the Quarter, with no period before it; SC=nosales for This month with nothing sold yet (mock and suite) | ROLE=owner / manager / cashier |
 | test-activity.js (the Activity log: the owner's side menu and Settings & staff link, every row in plain words, including a move to cash with its fee and the money counts, Kind and Person filters, 360 px; manager and cashier can't open it; a cashier's Sales page keeps collections on earlier days' sales by method) | mock-restock.js | ROLE=owner / manager / cashier (same on all) |
+| test-reseller.js (Reseller price: the switch at checkout, each line's price copied, its errors and hints, the footer, the request sent; the Sales tab's chip and tile, the receipt; Finance → Profit & loss's Reseller orders; 360 px light and dark; staff have no switch) | mock-restock.js with RESELLER=1 | ROLE=owner / manager / cashier (same on all) |
 | test-dash.js (dashboard) | mock-dash.js | ROLE=cashier for the staff check |
 | test-delete.js (owner deletes) | mock-delete.js | MODE=product / sale, ROLE=manager |
 

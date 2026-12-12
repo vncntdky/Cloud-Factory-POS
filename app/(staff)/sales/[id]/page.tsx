@@ -31,6 +31,8 @@ type Sale = {
   void_reason: string | null;
   customer_name: string | null;
   balance_cents: number;
+  /** Sold at reseller prices: each line's unit price is what the reseller paid. */
+  reseller: boolean;
   cashier: { full_name: string } | null;
   voider: { full_name: string } | null;
   sale_items: { id: string; name: string; unit_price_cents: number; quantity: number; line_total_cents: number }[];
@@ -51,7 +53,7 @@ export default async function SalePage({
     supabase
       .from("sales")
       .select(
-        "id, sale_number, business_date, status, subtotal_cents, discount_cents, total_cents, payment_method, tendered_cents, change_cents, reference, created_at, voided_at, void_reason, customer_name, balance_cents, cashier:profiles!sales_created_by_fkey(full_name), voider:profiles!sales_voided_by_fkey(full_name), sale_items(id, name, unit_price_cents, quantity, line_total_cents), sale_payments(id, amount_cents, payment_method, reference, created_at)",
+        "id, sale_number, business_date, status, subtotal_cents, discount_cents, total_cents, payment_method, tendered_cents, change_cents, reference, created_at, voided_at, void_reason, customer_name, balance_cents, reseller, cashier:profiles!sales_created_by_fkey(full_name), voider:profiles!sales_voided_by_fkey(full_name), sale_items(id, name, unit_price_cents, quantity, line_total_cents), sale_payments(id, amount_cents, payment_method, reference, created_at)",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -96,6 +98,7 @@ export default async function SalePage({
               </p>
               {sale.cashier?.full_name && <p className="receipt__line">Cashier: {sale.cashier.full_name}</p>}
               {sale.customer_name && <p className="receipt__line">Buyer: {sale.customer_name}</p>}
+              {sale.reseller && <p className="receipt__line">Reseller price</p>}
               {voided && <p className="receipt__void">VOIDED</p>}
             </header>
             <table className="receipt__items">
@@ -115,7 +118,7 @@ export default async function SalePage({
                   <tr key={i.id}>
                     <td>
                       {i.name}
-                      {i.quantity > 1 && <span className="receipt__each"> @ {pesos2(i.unit_price_cents)}</span>}
+                      {(i.quantity > 1 || sale.reseller) && <span className="receipt__each"> @ {pesos2(i.unit_price_cents)}</span>}
                     </td>
                     <td className="num">{i.quantity}</td>
                     <td className="num">{pesos2(i.line_total_cents)}</td>

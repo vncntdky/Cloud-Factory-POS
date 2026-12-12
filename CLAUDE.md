@@ -45,6 +45,12 @@ under Help & SOPs).
   to be paid back (the default, set in Postgres) or kept in; only the owner changes that. Investment is always kept in.
   A manager switches a payment only between the company fund and owner money to be paid back (`batch_pay` refuses the
   rest, so two edits can't turn money owed to the owner into capital).
+- **Reseller price** (`20261212000000_reseller_price.sql`, SOP 20): `complete_sale` with `reseller: true` (owner,
+  manager; 42501 for staff, a retried tap too) prices each item at its typed `price_cents`: ₱1 to the regular price,
+  one per product, no discount, name required (checks `sales_reseller_needs_buyer`, `sales_reseller_no_discount`).
+  `sales.reseller` is the only new column. Reports: `sales_summary.reseller` and `finance_totals` `reseller_*`
+  (inside net and cogs). Paces leave reseller orders out: `plan_sale_lines_at` (plan, Risk) and `sales_pace`
+  (Restock's stock by product).
 - **Landed cost** per piece = its cost + the batch's restocking fees (shipping, tax, MOOE, other) ÷ pieces received.
 - **Finance** (`supabase/migrations/20261118000000_finance.sql`, `lib/finance.ts`, Sales → Finance):
   - Profit & loss is accrual; cash flow is cash; balance: cash + receivables + inventory + stock on the way =
@@ -121,13 +127,13 @@ under Help & SOPs).
    (`.claude/agents/strategy-consultant.md`: answer first, MECE, 80/20, every number in pesos computed in code from
    the shop's own data). The owner asked for this. Its analyses go in `analysis/`.
 1. **Migration**: `supabase/migrations/YYYYMMDDHHMMSS_name.sql`, then add checks to `supabase/tests/pos_test.sql`
-   (the report checks live in files it includes at its end: `audit_test.sql`, `report_helpers.sql`, `money_test.sql`,
-   `plan_test.sql`, `opportunity_test.sql`, `scorecard_test.sql`, `risk_test.sql`, `owner_money_test.sql`,
-   `golden_test.sql` on the anonymised 30 Nov shop in `supabase/tests/fixtures/`; they wipe the test shop, so nothing
-   runs after them).
+   (the report checks live in files it includes at its end: `audit_test.sql`, `report_helpers.sql`,
+   `reseller_test.sql`, `money_test.sql`, `plan_test.sql`, `opportunity_test.sql`, `scorecard_test.sql`,
+   `risk_test.sql`, `owner_money_test.sql`, `golden_test.sql` on the anonymised 30 Nov shop in
+   `supabase/tests/fixtures/`; they wipe the test shop, so nothing runs after them).
 2. **Database tests** on a throwaway local Postgres 16 (needs the `postgresql` package; any data dir):
    `PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash supabase/tests/run.sh` → prints `failures | checks`
-   (780 checks, 0 failures at hand-off).
+   (807 checks, 0 failures at hand-off).
 3. **Apply live** with the Supabase connector's `apply_migration` (same SQL). Changes that delete or update
    data may ask the owner to confirm.
 4. **Live data checks** as the owner, read-only, in a transaction:

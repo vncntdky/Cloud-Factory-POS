@@ -618,6 +618,23 @@ async function StatementsView({
             Counted when sold, paid or not. Cost is what the sold pieces cost, not what was bought. The tax line is an estimate
             on net sales; record the tax you pay as an expense under Taxes paid.
           </p>
+          {pl.resellerOrders > 0 && (
+            <div className="stack stack-2">
+              <h3 className="t-heading" id="pl-resell">
+                Reseller orders
+              </h3>
+              <dl className="cost-list" aria-labelledby="pl-resell">
+                <Line
+                  label="Reseller sales"
+                  hint={`${pl.resellerOrders} order${pl.resellerOrders === 1 ? "" : "s"} · ${pl.resellerPieces} pcs`}
+                  cents={pl.resellerNet}
+                />
+                <Line label="Cost of goods sold" hint="landed cost of the pieces sold to resellers" cents={pl.resellerCogs} out />
+                <Line label="Gross profit on them" cents={pl.resellerProfit} total extra={pct(pl.resellerMargin)} />
+              </dl>
+              <p className="t-sm muted">Already counted in the lines above, at what resellers paid.</p>
+            </div>
+          )}
           {isOwner && <TaxRateForm bp={Number(report.end.tax_rate_bp)} />}
         </section>
       )}

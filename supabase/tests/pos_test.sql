@@ -1277,11 +1277,12 @@ select public.delete_batch_payment((select id from public.batch_payments where b
 select public.delete_batch_order(:'rv_ln');
 reset role;
 reset role;
--- ───────── Reports: money odds, per-batch plan, opportunity cost, scorecard, risk; owed to the owner, money places ─────────
+-- ───────── Reseller prices; reports: money odds, per-batch plan, opportunity cost, scorecard, risk; owed to the owner, money places ─────────
 -- These wipe the test shop (pg_temp.clean_shop), so they run last, just before the results; the activity log's checks
 -- use the shop as the tests above leave it, so they come first.
 \ir audit_test.sql
 \ir report_helpers.sql
+\ir reseller_test.sql
 \ir money_test.sql
 \ir plan_test.sql
 \ir opportunity_test.sql
