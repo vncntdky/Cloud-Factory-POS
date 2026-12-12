@@ -17,7 +17,7 @@ The app's Help → Planning says the same in shorter words.
 
 | Line | How it's worked out |
 |---|---|
-| Gross sales | Every completed sale in the period, before discounts |
+| Gross sales | Every completed sale in the period, at the prices charged (reseller prices included), before discounts |
 | Discounts | Taken off at the till |
 | **Net sales** | Gross sales − discounts |
 | Cost of goods sold | Pieces sold × landed cost |
@@ -27,6 +27,22 @@ The app's Help → Planning says the same in shorter words.
 | **Operating profit** | Gross profit + count differences − operating expenses |
 | Percentage tax (est.) | Net sales × the owner's rate |
 | **Net profit** | Operating profit − tax. Before income tax: none is recorded in the app |
+
+**Reseller orders** (under Profit & loss, shown when there are any). These are sales an owner or manager rang up
+with Reseller price: each price typed at Checkout, ₱1 up to the regular price, no discount, the reseller's name
+required.
+
+They are already in Gross sales, Net sales and Cost of goods sold, at what the reseller paid. The block shows:
+
+- **Reseller sales**, with the orders and the pieces;
+- their **Cost of goods sold** (landed, first in first out);
+- the **Gross profit on them**.
+
+Example: 10 V2 pods at ₱280 = ₱2,800, cost ₱1,511, gross profit ₱1,289 (46%).
+
+A price above the landed cost (₱151.07 a V2 pod on 12 Dec) makes money on the piece. Pieces taken from the shelf
+your own buyers would have bought at ₱320 earn ₱40 less each instead (10 × ₱40 = ₱400 here), so order resellers'
+pieces on top of the next batch.
 
 **EBITDA** (what lenders and investors may ask for: profit before loan interest, income tax, and the wear of
 equipment spread over the years it lasts) = Net profit while the shop has no loan, no equipment spread over years
@@ -172,7 +188,7 @@ manager's share of it, and the running total. Under it, each batch has its full 
 
 | Line | How it's worked out |
 |---|---|
-| Gross sales, discounts, **net sales** | The batch's pieces sold, first in first out |
+| Gross sales, discounts, **net sales** | The batch's pieces sold, first in first out; reseller pieces at what the reseller paid |
 | Goods sold, restocking fees | What the pieces sold cost: unit cost + their share of the batch's fees |
 | **Gross profit** | Net sales − the two lines above |
 | Each expense charged to the batch | One line per expense (date, note) |
@@ -330,6 +346,11 @@ set R3 to 0% or 100%; the page shows 3% of net sales to date and a month.
 - **One batch at a time.** Until Batch 7 has sold out (and 5 deliveries are measured, 4 order gaps recorded, the
   batches' paces agree within 25%), Next batch sizes each order to what one batch needs, never more than the fund on
   pick-up 4 times in 5. Then the pace-based plan takes over.
+- **Reseller orders aren't in the pace.** Next batch (and Risk, which takes its pace from it) and Restock's stock by
+  product leave sales at reseller prices out of the pace, the spare and the flavour split. One bulk order would
+  otherwise make the plan buy for a buyer who may not come back: 10 pods today would lift the pace 25% and Batch 5 by
+  18 pods, ₱2,683. Their pieces still leave the shelf, so the order-by comes closer. Add the pieces you expect
+  resellers to order.
 - **The order range.** Next batch gives three amounts for the next batch, each in pieces and pesos with fees:
   - **Minimum** = what keeps the shelf selling until a batch ordered a week later (or the delivery days, if longer)
     arrives: the pods and devices that sell in that time, plus the pod buyers who wait on an empty shelf (device

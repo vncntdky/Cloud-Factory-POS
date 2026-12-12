@@ -37,6 +37,7 @@ export const WHO_DOES_WHAT: { task: string; owner: boolean; manager: boolean; st
   { task: "Add or change a product photo", owner: true, manager: true, staff: true },
   { task: "Add products, change prices and costs", owner: true, manager: true, staff: false },
   { task: "Give a discount above the staff limit", owner: true, manager: true, staff: false },
+  { task: "Sell at reseller prices", owner: true, manager: true, staff: false },
   { task: "Order and receive stock, pay suppliers, count, record losses, fix stock", owner: true, manager: true, staff: false },
   { task: "Void a sale, see past days", owner: true, manager: true, staff: false },
   { task: "Expenses, dashboard, Finance (view)", owner: true, manager: true, staff: false },
@@ -408,6 +409,10 @@ export const SOPS: Sop[] = [
         label: "If it says free to sell or all reserved",
         text: "When you add a product, “Only N of … free to sell (M reserved)” or “… is all reserved” means the other pieces are held for customers. Open the product's Reserved card (SOP 7) before selling them to someone else.",
       },
+      {
+        label: "A reseller order",
+        text: "A reseller buys at a price agreed for the order. Only the owner or manager rings it up, on their own login (SOP 20). Staff: ask them.",
+      },
     ],
     check: "The sale shows on Sales for today, and the product's shelf count went down.",
   },
@@ -612,6 +617,7 @@ export const SOPS: Sop[] = [
         steps: [
           "Check the list by flavour. The fastest sellers get the most, less what is still on the shelf. Adjust for what you know (a flavour the supplier is out of, a promo coming). A product line that isn't in the batch on the shelf now, such as one you want to try, is left to you.",
           "The card counts single pieces. “About 3 of each flavour” is a guide if the supplier sells in sets.",
+          "If a reseller has asked for an order, add its pieces on top, by flavour, in the message and on the order: the plan leaves reseller orders out of the pace.",
           "Tap Copy order list and paste it in your message to the supplier. Change any number in the message for what you know, ask to pay on pick-up, and send it. Then tap Order this, enter the same numbers, and save the order (SOP 3): the day you send it, at the time you send it.",
           "If you see Update low-stock alerts (with a number), tap it. It sets each selling product's low-stock alert to its reorder point, so the badge comes on at the right time.",
           "How it's worked out, at the bottom of the card, shows the pace, the delivery days, how the Minimum and the Maximum are worked out, and the money on pick-up (Help → Planning). The old pace-based plan is folded under Pace-based plan (used after Batch 7 has sold out): it is not used yet.",
@@ -824,15 +830,49 @@ export const SOPS: Sop[] = [
     ],
     check: "Where the money is shows each count with matches, or the reason is found and recorded. All money is the same as Closing cash.",
   },
+  {
+    no: 20,
+    title: "Sell at reseller prices",
+    who: "Owner or manager. Staff can't: the switch isn't on their Checkout, and the app refuses it.",
+    when: "A reseller buys to sell again, at a price you agreed for this order.",
+    roles: MGR,
+    parts: [
+      {
+        title: "Before you agree a price",
+        steps: [
+          "Set the price by demand, above what a piece cost. On 12 Dec a piece cost about ₱151 (TRANSPARENT V2 PODS), ₱172 (BLXCK Signature), ₱173 (Black TEO) and ₱196 (the Device), restocking fees included.",
+          "Pieces from the shelf are pieces your own buyers can't buy before the next batch. For a big order, order the reseller's pieces on top of the next batch (SOP 14) and sell them when they arrive.",
+        ],
+      },
+      {
+        title: "Ring it up",
+        steps: [
+          "On Sell, add the products and how many, as in SOP 8. Tap Charge.",
+          "Tick Reseller price. Under Reseller price each, type the price for each product. The first price you type fills the other products with the same regular price; change any that differ.",
+          "Each line shows the regular price and how much off each. Check the total at the bottom before you charge.",
+          "Type the reseller's name under Reseller, spelled the same way every time. A reseller sale has no discount: type the lower price instead.",
+          "Pick how they paid, tick the age box and tap Charge. The receipt says Reseller price.",
+        ],
+      },
+    ],
+    notes: [
+      {
+        label: "Where it shows",
+        text: "Sales: a Reseller tag on the sale and a Reseller orders tile. Finance → Profit & loss: Reseller orders, with what they paid and the gross profit on them. The plan and Restock's stock by product leave reseller orders out of the pace, so add the pieces you expect resellers to order (SOP 14).",
+      },
+      { label: "Wrong price", text: "Void the sale (SOP 10) and ring it up again." },
+    ],
+    check: "The sale is on Sales with the Reseller tag, at the prices you agreed.",
+  },
 ];
 
 export const SCREENS: { screen: string; who: string; what: string; href: string; managers?: boolean }[] = [
-  { screen: "Sell", who: "Everyone", href: "/", what: "Scan or tap products, take payment, or record a sale as Not paid yet." },
+  { screen: "Sell", who: "Everyone", href: "/", what: "Scan or tap products, take payment, or record a sale as Not paid yet. Owner and manager: Reseller price." },
   {
     screen: "Sales",
     who: "Everyone; past days for owner and manager",
     href: "/sales",
-    what: "Today's sales, money in by method (with each payment collected on an earlier Not paid yet sale: who paid, how and for which sale) and top sellers. Open a sale to print the receipt or collect what's owed. Owner and manager: other days, CSV export and Void sale. Owner: Delete sale.",
+    what: "Today's sales, money in by method (with each payment collected on an earlier Not paid yet sale: who paid, how and for which sale) and top sellers. Reseller sales are tagged Reseller, with a Reseller orders tile. Open a sale to print the receipt or collect what's owed. Owner and manager: other days, CSV export and Void sale. Owner: Delete sale.",
   },
   {
     screen: "Sales → Dashboard",
@@ -1144,7 +1184,11 @@ export const WORDS: { word: string; meaning: string; managers?: boolean }[] = [
     meaning: "Money paid out for things other than stock: salaries, rent, utilities, supplies. Charged to a batch or to the whole shop.",
     managers: true,
   },
-  { word: "Gross / Net sales", meaning: "Sales before / after discounts." },
+  { word: "Gross / Net sales", meaning: "Sales before / after discounts. Reseller sales count at what the reseller paid." },
+  {
+    word: "Reseller price",
+    meaning: "A price the owner or manager types at Checkout for a reseller's order (SOP 20). The sale is tagged Reseller and counts in sales and profit at what the reseller paid. The plan and Restock's stock by product leave it out of the pace. On the Scorecard a big reseller order reads as more pieces at a lower price a piece.",
+  },
   {
     word: "Not paid yet / Still owed",
     meaning: "A sale whose buyer pays later. It counts as a sale the day it's rung up, but the money only comes in once it's collected. Collectibles shows who still owes. Finance shows it under Receivables.",
@@ -1574,6 +1618,7 @@ export const PLANNING: PlanTopic[] = [
           "Maximum, what one batch needs: the pace over the rhythm, plus the waiting buyers, plus a spare for a slow delivery or a busy week, minus what will still be on the shelf when it arrives, rounded up for pods and devices (85 pieces on 30 Nov: 62 pods, 23 devices). Never more than 30 days of sales.",
           "Money cap: what the company fund will hold on pick-up day 4 times in 5, for an order placed on the order-by day, or today once that has passed (₱5,574 on 30 Nov). The Suggested is the most pieces whose cost with fees fits under it, never above the Maximum; its pods and devices go from the Minimum's mix towards the Maximum's (24 pods and 6 devices, ₱5,402, on 30 Nov). Fees follow your past batches: a fixed part plus a little a piece (₱174 a batch + ₱2.25 a piece on 30 Nov).",
           "Flavours: pods go to the flavours that sold fastest since the batch arrived, less what is still on the shelf; devices the same. A product line that isn't in the batch on the shelf now, such as one you want to try, is left to you.",
+          "Reseller orders: pieces sold at reseller prices leave the shelf, so they bring the order-by closer, but they aren't in the pace, the spare or the flavour split: one big order would make the plan buy for a buyer who may not come back. Risk's days left follow the same pace. Add the pieces you expect resellers to order; Sales → This month shows the Reseller orders tile.",
           "Order-by: when the pods run out at the pace, minus the usual delivery days. A deadline before 6 in the morning shows as the evening before, the same on Next batch, Risk and the Scorecard: Batch 4's, Sat 28 Nov 01:11, reads Fri 27 Nov. With a batch on the way, the card plans the one after it, and the money cap counts what the batch on the way still needs first. The batch after that is due when the Suggested's pods run out, minus the delivery days (Next, in How it's worked out).",
         ],
       },

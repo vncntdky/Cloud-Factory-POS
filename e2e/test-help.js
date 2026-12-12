@@ -68,7 +68,7 @@ const loadedImg = (img) =>
     await page.locator("#sop-8[open]").waitFor();
     check(`${label}: picture links to its SOP, opened`, true);
     const sops = await page.locator("details[id^=sop-]").count();
-    check(`${label}: SOPs listed (${sops})`, ROLE === "cashier" ? sops === 5 : sops === 19);
+    check(`${label}: SOPs listed (${sops})`, ROLE === "cashier" ? sops === 5 : sops === 20);
     if (ROLE !== "cashier") {
       // Owner-only procedures are listed for managers too, marked Owner (the distributions picture links to SOP 15).
       const chip = (await page.locator("#sop-15 .cat__meta").innerText()).trim();
@@ -77,6 +77,9 @@ const loadedImg = (img) =>
       const chip18 = (await page.locator("#sop-18 .cat__meta").innerText()).trim();
       const chip19 = (await page.locator("#sop-19 .cat__meta").innerText()).trim();
       check(`${label}: SOP 18 marked Owner, SOP 19 Owner & manager`, chip18 === "Owner" && chip19 === "Owner & manager", `${chip18} | ${chip19}`);
+      // SOP 20 (sell at reseller prices) is for owners and managers; staff don't see it.
+      const chip20 = (await page.locator("#sop-20 .cat__meta").innerText()).trim();
+      check(`${label}: SOP 20 marked Owner & manager`, chip20 === "Owner & manager", chip20);
       const sop18 = ((await page.locator("#sop-18").textContent()) ?? "").replace(/\s+/g, " ");
       check(`${label}: SOP 18 pays back up to Can pay back now, after the reserve, from a place`,
         ["Pay the owner back (owner)", "Can pay back now", "set it first (SOP 14)", "Tap Pay back ₱X", "up to 7 days back", "Paid from (Cash, GCash, Maya or Bank)", "No interest"].every((w) => sop18.includes(w)));

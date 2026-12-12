@@ -11,6 +11,7 @@ export type Capability =
   | "seeSalesHistory" // past days on Sales, CSV export
   | "unlimitedDiscount"
   | "voidSales"
+  | "resellerPrices" // sell at reseller prices (owner, manager; complete_sale refuses staff)
   | "editSettings"
   | "manageStaff" // roles, activate, deactivate
   | "deleteRecords" // permanently delete test sales and products (owner only)
@@ -26,6 +27,7 @@ const MANAGER: Capability[] = [
   "seeSalesHistory",
   "unlimitedDiscount",
   "voidSales",
+  "resellerPrices",
 ];
 
 export function can(profile: Pick<Profile, "role" | "active"> | null | undefined, cap: Capability): boolean {

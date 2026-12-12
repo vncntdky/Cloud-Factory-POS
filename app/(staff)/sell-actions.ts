@@ -2,7 +2,8 @@
 
 // The register's one write: complete a sale through public.complete_sale, which prices the cart
 // from the database, checks stock, the age check and the staff discount limit, takes the stock
-// off and returns the sale number. The register only sends product ids and quantities.
+// off and returns the sale number. The register sends product ids and quantities, and for a reseller
+// sale (owner or manager) each item's price; the database checks every rule.
 // "Not paid yet" (unpaid) needs the buyer's name; the total then shows in Collectibles.
 import { revalidatePath } from "next/cache";
 import { requireActiveStaff } from "@/lib/auth";
@@ -12,7 +13,8 @@ import { isUuid } from "@/lib/ids";
 
 export type SaleInput = {
   clientRef: string;
-  items: { productId: string; quantity: number }[];
+  /** priceCents: the reseller price each, sent only for a reseller sale. */
+  items: { productId: string; quantity: number; priceCents?: number }[];
   discountCents: number;
   method: SaleMethod;
   tenderedCents: number | null;
@@ -22,10 +24,21 @@ export type SaleInput = {
   customerName: string;
   /** Selling a reservation: it closes with this sale. */
   reservationId?: string | null;
+  /** Reseller price (owners and managers): each item carries its price, no discount, the reseller's name. */
+  reseller?: boolean;
 };
 
 export type SaleResult =
-  | { ok: true; id: string; saleNumber: number; totalCents: number; changeCents: number | null; balanceCents: number }
+  | {
+      ok: true;
+      id: string;
+      saleNumber: number;
+      totalCents: number;
+      changeCents: number | null;
+      balanceCents: number;
+      /** From the database's answer, so a retried tap shows what was really saved. */
+      reseller: boolean;
+    }
   | { ok: false; error: string };
 
 export async function completeSale(input: SaleInput): Promise<SaleResult> {
@@ -46,6 +59,17 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
   }
   const buyer = typeof input.customerName === "string" ? input.customerName.trim().replace(/\s+/g, " ") : "";
   if (buyer.length > 80) return { ok: false, error: "Keep the buyer's name to 80 characters." };
+  const reseller = input.reseller === true;
+  if (reseller) {
+    for (const it of input.items) {
+      const c = it.priceCents;
+      if (typeof c !== "number" || !Number.isInteger(c) || c < 100 || c > 100_000_000) {
+        return { ok: false, error: "Type the reseller price for each item." };
+      }
+    }
+    if (!buyer) return { ok: false, error: "Add the reseller's name." };
+    if (input.discountCents !== 0) return { ok: false, error: "No discount on a reseller sale: type the lower price instead." };
+  }
   if (input.method === "unpaid" && !buyer) return { ok: false, error: "Add the buyer's name so you know who to collect from." };
   if (!input.ageVerified) return { ok: false, error: "Check the customer's ID first." };
 
@@ -59,18 +83,30 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
   const { data, error } = await staff.supabase.rpc("complete_sale", {
     p: {
       client_ref: input.clientRef,
-      items: input.items.map((i) => ({ product_id: i.productId, quantity: i.quantity })),
+      items: input.items.map((i) => ({
+        product_id: i.productId,
+        quantity: i.quantity,
+        ...(reseller ? { price_cents: i.priceCents } : {}),
+      })),
       discount_cents: input.discountCents,
       payment_method: input.method,
       tendered_cents: input.method === "cash" ? input.tenderedCents : null,
       reference: input.method === "cash" || input.method === "unpaid" ? "" : input.reference.trim().slice(0, 60),
       age_verified: input.ageVerified,
       customer_name: buyer,
+      reseller,
     },
   });
   if (error) return { ok: false, error: friendlyError(error) };
 
-  const r = data as { id: string; sale_number: number; total_cents: number; change_cents: number | null; balance_cents?: number };
+  const r = data as {
+    id: string;
+    sale_number: number;
+    total_cents: number;
+    change_cents: number | null;
+    balance_cents?: number;
+    reseller?: boolean;
+  };
   // A reservation sold here closes with this sale. The sale stands even if this fails (it can be
   // cancelled from the product page).
   if (input.reservationId && isUuid(input.reservationId)) {
@@ -85,5 +121,6 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
     totalCents: r.total_cents,
     changeCents: r.change_cents,
     balanceCents: r.balance_cents ?? 0,
+    reseller: r.reseller ?? false,
   };
 }

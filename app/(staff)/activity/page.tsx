@@ -60,8 +60,8 @@ type SP = { from?: string; to?: string; kind?: string; who?: string };
 
 /** The fields shown for a row added, removed or there before the log, in this order. */
 const FACTS = ["kind", "delta", "qty", "total_cents", "amount_cents", "place", "counted_cents", "expected_cents", "price_cents",
-  "cost_cents", "payment_method", "source", "from_wallet", "wallet", "pay_back", "category", "supplier", "name", "risk_id",
-  "likelihood_pct", "note"];
+  "cost_cents", "payment_method", "reseller", "source", "from_wallet", "wallet", "pay_back", "category", "supplier", "name",
+  "risk_id", "likelihood_pct", "note"];
 
 /** What happened, in plain words: "Sale #12 · ₱350 · Cash · Buyer A", "Edited product · Pod · price ₱300 → ₱320". */
 function describe(r: Row) {
@@ -76,6 +76,7 @@ function describe(r: Row) {
     if (k === "kind")
       return ({ opening: "Opening stock", restock: "Restock", count: "Count", waste: "Damaged / lost" } as Record<string, string>)[String(v)] ?? String(v);
     if (k === "payment_method") return paymentMethodLabel(String(v));
+    if (k === "reseller") return "Reseller price";
     if (k === "source") return sourceLabel(v as PaymentSource);
     // Where money was paid from or put into, and the place counted: Register / GCash / Maya / Bank.
     if (k === "wallet" || k === "from_wallet" || k === "place") return walletLabel(String(v));
@@ -101,6 +102,8 @@ function describe(r: Row) {
             !(k === "name" && r.product) &&
             // Cash from the register is the usual: only another place is worth saying.
             !(k === "wallet" && row[k] === "cash") &&
+            // Only a sale at reseller prices says so.
+            !(k === "reseller" && row[k] !== true) &&
             // To be paid back or kept in only means something for the owner's money and capital.
             !(k === "pay_back" && row.source !== "owner" && r.tbl !== "capital_contributions"),
         ).map((k) =>

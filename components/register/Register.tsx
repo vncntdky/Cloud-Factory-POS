@@ -3,7 +3,8 @@
 // The register: tap or scan products into the cart (tapping a product already in the cart takes it
 // out; quantities change with − / + in the cart; each scan adds one), then Charge opens the checkout sheet
 // (buyer, discount, payment or "Not paid yet", age check). Prices shown here are for the cashier;
-// the database prices the sale again when it's completed.
+// the database prices the sale again when it's completed. Owners and managers can tick Reseller price
+// and type each price; the database checks them.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -46,6 +47,8 @@ export type RegisterProps = {
   discountLimitCents: number | null;
   allowNegative: boolean;
   canEditProducts: boolean;
+  /** Owners and managers: the Reseller price switch at checkout. */
+  canResell: boolean;
   /** Buyers who still owe, suggested in the buyer field. */
   buyerNames: string[];
   /** Selling a reservation (?reservation=…): its pieces go in the cart and are free to sell. */
@@ -60,6 +63,7 @@ type Done = {
   changeCents: number | null;
   method: SaleMethod;
   buyer: string;
+  reseller: boolean;
 };
 
 const CART_KEY = "vp-cart";
@@ -85,6 +89,7 @@ export function Register({
   discountLimitCents,
   allowNegative,
   canEditProducts,
+  canResell,
   buyerNames,
   reservation = null,
 }: RegisterProps) {
@@ -110,6 +115,11 @@ export function Register({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  // Reseller price: the switch and each product's typed price. Not saved with the cart (a reload drops them).
+  const [reseller, setReseller] = useState(false);
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  /** Products whose price was typed in its own field; the others follow the first price typed. */
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   const searchRef = useRef<HTMLInputElement>(null);
   const sheetRef = useRef<HTMLDialogElement>(null);
@@ -218,8 +228,22 @@ export function Register({
     setReference("");
     setAgeOk(false);
     setMethod("cash");
+    setReseller(false);
+    setPrices({});
+    setTouched({});
     setError(null);
     setClientRef(newRef());
+  }
+
+  /** Reseller price: the first price typed among lines with the same regular price fills the others; each stays
+   *  editable. Once another line of that price is typed in, no line copies any more, so a later edit never changes
+   *  a price already showing. */
+  function typePrice(p: RegisterProduct, value: string) {
+    const group = cart.filter((l) => l.id !== p.id && l.product.price_cents === p.price_cents);
+    const follow = group.every((l) => !touched[l.id]) ? group : [];
+    setPrices((ps) => ({ ...ps, ...Object.fromEntries(follow.map((l) => [l.id, value])), [p.id]: value }));
+    setTouched((t) => ({ ...t, [p.id]: true }));
+    setError(null);
   }
 
   /** Enter in the search box: an exact barcode, or the only match, goes into the cart. */
@@ -280,9 +304,28 @@ export function Register({
     .map((l) => ({ ...l, product: byId.get(l.id) }))
     .filter((l): l is Line & { product: RegisterProduct } => !!l.product);
   const pieces = cart.reduce((n, l) => n + l.qty, 0);
-  const subtotal = cart.reduce((n, l) => n + l.qty * l.product.price_cents, 0);
-  const discountCents = toCents(discount) ?? 0;
-  const discountBad = discount.trim() !== "" && (toCents(discount) === null || discountCents < 0);
+  const resell = canResell && reseller;
+  /** The reseller price typed for a product, in centavos: null while it's empty or not usable. */
+  const typedCents = (p: RegisterProduct) => {
+    const c = toCents(prices[p.id] ?? "");
+    return c !== null && c >= 100 && c <= p.price_cents ? c : null;
+  };
+  /** Why a typed reseller price can't be used (null when it's empty or fine). */
+  const priceError = (p: RegisterProduct) => {
+    const text = (prices[p.id] ?? "").trim();
+    if (text === "") return null;
+    const c = toCents(text);
+    if (c === null) return "Enter an amount like 280 or 279.50";
+    if (c < 100) return "At least ₱1";
+    if (c > p.price_cents) return `Up to the regular price, ${pesos(p.price_cents)}`;
+    return null;
+  };
+  const priceOf = (p: RegisterProduct) => (resell ? (typedCents(p) ?? p.price_cents) : p.price_cents);
+  const subtotal = cart.reduce((n, l) => n + l.qty * priceOf(l.product), 0);
+  const regularTotal = cart.reduce((n, l) => n + l.qty * l.product.price_cents, 0);
+  const pricesMissing = resell && cart.some((l) => typedCents(l.product) === null);
+  const discountCents = resell ? 0 : (toCents(discount) ?? 0);
+  const discountBad = !resell && discount.trim() !== "" && (toCents(discount) === null || discountCents < 0);
   const discountTooBig = discountCents > subtotal;
   const overLimit = discountLimitCents !== null && discountCents > discountLimitCents;
   const total = Math.max(0, subtotal - discountCents);
@@ -297,17 +340,21 @@ export function Register({
   const blockedReason =
     cart.length === 0
       ? "Add an item first"
-      : discountBad || discountTooBig
-        ? "Fix the discount"
-        : overLimit
-          ? `Discounts over ${pesos(discountLimitCents)} need an owner or manager`
-          : cashShort
-            ? "Cash received is less than the total"
-            : unpaid && !buyerName
-              ? "Add the buyer's name for a sale that isn't paid yet"
-              : !ageOk
-                ? `Confirm the customer is ${minAge}+`
-                : null;
+      : pricesMissing
+        ? cart.some((l) => priceError(l.product) !== null) ? "Fix the reseller price" : "Type the reseller price for each item"
+        : resell && !buyerName
+          ? "Add the reseller's name"
+          : discountBad || discountTooBig // never while Reseller price is on: no discount then
+            ? "Fix the discount"
+            : overLimit
+              ? `Discounts over ${pesos(discountLimitCents)} need an owner or manager`
+              : cashShort
+                ? "Cash received is less than the total"
+                : unpaid && !buyerName
+                  ? "Add the buyer's name for a sale that isn't paid yet"
+                  : !ageOk
+                    ? `Confirm the customer is ${minAge}+`
+                    : null;
 
   function openCheckout() {
     if (cart.length === 0) return;
@@ -321,7 +368,12 @@ export function Register({
     setError(null);
     const res = await completeSale({
       clientRef,
-      items: cart.map((l) => ({ productId: l.id, quantity: l.qty })),
+      items: cart.map((l) => ({
+        productId: l.id,
+        quantity: l.qty,
+        ...(resell ? { priceCents: typedCents(l.product) ?? 0 } : {}),
+      })),
+      ...(resell ? { reseller: true } : {}),
       discountCents,
       method,
       tenderedCents: method === "cash" ? tenderedCents : null,
@@ -343,6 +395,7 @@ export function Register({
       changeCents: res.changeCents,
       method,
       buyer: buyerName,
+      reseller: res.reseller,
     });
     clearCart();
     if (selling) stopSelling();
@@ -369,7 +422,8 @@ export function Register({
           <div className="cart-line__main">
             <span className="cart-line__name">{productLabel(l.product)}</span>
             <span className="t-sm muted">
-              <Money cents={l.product.price_cents} /> each
+              <Money cents={priceOf(l.product)} /> each
+              {resell && typedCents(l.product) !== null && " · reseller"}
               {!allowNegative && l.qty >= l.product.on_hand && " · last in stock"}
             </span>
           </div>
@@ -390,7 +444,7 @@ export function Register({
             </button>
           </div>
           <span className="cart-line__total">
-            <Money cents={l.qty * l.product.price_cents} />
+            <Money cents={l.qty * priceOf(l.product)} />
           </span>
         </li>
       ))}
@@ -579,6 +633,7 @@ export function Register({
             <div className="actionbar__total">
               <span className="eyebrow">
                 {pieces} {pieces === 1 ? "piece" : "pieces"}
+                {resell && " · Reseller"}
               </span>
               <span className="num-hero">
                 <Money cents={subtotal} decimals={2} />
@@ -622,9 +677,88 @@ export function Register({
         <div className="sheet__body stack stack-6">
           {cart.length === 0 ? <p className="muted">The cart is empty.</p> : cartList}
 
+          {canResell && (
+            <label className="check-row">
+              <input
+                id="co-reseller"
+                type="checkbox"
+                className="check"
+                checked={reseller}
+                onChange={(e) => {
+                  setReseller(e.target.checked);
+                  if (e.target.checked) setDiscount("");
+                  setError(null);
+                }}
+              />
+              <span className="grow">
+                <span className="check-row__title">Reseller price</span>
+                <span className="t-sm muted">Type the price you agreed for each item. No discount on top.</span>
+              </span>
+            </label>
+          )}
+
+          {resell && cart.length > 0 && (
+            <>
+              <fieldset className="fieldset">
+                <legend className="eyebrow">Reseller price each</legend>
+                <div className="stack">
+                  {cart.map((l) => {
+                    const p = l.product;
+                    const err = priceError(p);
+                    const cents = typedCents(p);
+                    const left = free(p) - l.qty;
+                    return (
+                      <div className="field" key={l.id}>
+                        <label className="field__label" htmlFor={`co-rp-${l.id}`}>
+                          {productLabel(p)} × {l.qty}
+                        </label>
+                        <div className="input-affix">
+                          <span className="input-affix__prefix">₱</span>
+                          <input
+                            id={`co-rp-${l.id}`}
+                            className="input input--num"
+                            inputMode="decimal"
+                            enterKeyHint="done"
+                            autoComplete="off"
+                            placeholder={centsToInput(p.price_cents)}
+                            value={prices[l.id] ?? ""}
+                            onChange={(e) => typePrice(p, e.target.value)}
+                            aria-invalid={!!err || undefined}
+                            aria-describedby={`co-rp-${l.id}-hint`}
+                          />
+                        </div>
+                        {err ? (
+                          <p className="field__error" id={`co-rp-${l.id}-hint`}>
+                            <Icon name="alert" />
+                            {err}
+                          </p>
+                        ) : (
+                          <p className="field__hint" id={`co-rp-${l.id}-hint`}>
+                            {`Regular ${pesos(p.price_cents)}`}
+                            {cents !== null && ` · ${pesos(p.price_cents - cents)} off each`}
+                            {` · leaves ${left > 0 ? left : "none"} on the shelf`}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <div className="notice notice--info">
+                <Icon name="box" />
+                <div>
+                  <p>
+                    These pieces leave the shelf your own buyers use. For a big order, order the reseller&apos;s pieces
+                    on top of the next batch instead, and sell them when it arrives (SOP 20).
+                  </p>
+                </div>
+              </div>
+            </>
+          )}
+
           <div className="field">
             <label className="field__label" htmlFor="co-buyer">
-              Buyer {!unpaid && <span className="optional">(optional)</span>}
+              {resell ? "Reseller" : "Buyer"} {!unpaid && !resell && <span className="optional">(optional)</span>}
             </label>
             <input
               id="co-buyer"
@@ -637,7 +771,7 @@ export function Register({
               list={buyerNames.length > 0 ? "co-buyer-names" : undefined}
               value={buyer}
               onChange={(e) => setBuyer(e.target.value)}
-              aria-invalid={(unpaid && !buyerName && buyer !== "") || undefined}
+              aria-invalid={((unpaid || resell) && !buyerName && buyer !== "") || undefined}
               aria-describedby="co-buyer-hint"
             />
             {buyerNames.length > 0 && (
@@ -648,43 +782,49 @@ export function Register({
               </datalist>
             )}
             <p className="field__hint" id="co-buyer-hint">
-              {unpaid ? "Needed so you know who to collect from." : "Shows on the receipt and in Sales."}
+              {resell
+                ? "Needed for a reseller sale. Shows on the receipt and in Sales."
+                : unpaid
+                  ? "Needed so you know who to collect from."
+                  : "Shows on the receipt and in Sales."}
             </p>
           </div>
 
-          <div className="field">
-            <label className="field__label" htmlFor="co-discount">
-              Discount <span className="optional">(optional)</span>
-            </label>
-            <div className="input-affix">
-              <span className="input-affix__prefix">₱</span>
-              <input
-                id="co-discount"
-                className="input input--num"
-                inputMode="decimal"
-                enterKeyHint="done"
-                placeholder="0"
-                value={discount}
-                onChange={(e) => setDiscount(e.target.value)}
-                aria-invalid={discountBad || discountTooBig || overLimit || undefined}
-                aria-describedby="co-discount-hint"
-              />
+          {!resell && (
+            <div className="field">
+              <label className="field__label" htmlFor="co-discount">
+                Discount <span className="optional">(optional)</span>
+              </label>
+              <div className="input-affix">
+                <span className="input-affix__prefix">₱</span>
+                <input
+                  id="co-discount"
+                  className="input input--num"
+                  inputMode="decimal"
+                  enterKeyHint="done"
+                  placeholder="0"
+                  value={discount}
+                  onChange={(e) => setDiscount(e.target.value)}
+                  aria-invalid={discountBad || discountTooBig || overLimit || undefined}
+                  aria-describedby="co-discount-hint"
+                />
+              </div>
+              {discountBad || discountTooBig || overLimit ? (
+                <p className="field__error" id="co-discount-hint">
+                  <Icon name="alert" />
+                  {discountBad
+                    ? "Enter an amount like 50 or 49.50"
+                    : discountTooBig
+                      ? "The discount can't be more than the subtotal"
+                      : `Up to ${pesos(discountLimitCents)} without an owner or manager`}
+                </p>
+              ) : (
+                <p className="field__hint" id="co-discount-hint">
+                  {discountLimitCents !== null ? `Up to ${pesos(discountLimitCents)}.` : "Pesos off the whole sale."}
+                </p>
+              )}
             </div>
-            {discountBad || discountTooBig || overLimit ? (
-              <p className="field__error" id="co-discount-hint">
-                <Icon name="alert" />
-                {discountBad
-                  ? "Enter an amount like 50 or 49.50"
-                  : discountTooBig
-                    ? "The discount can't be more than the subtotal"
-                    : `Up to ${pesos(discountLimitCents)} without an owner or manager`}
-              </p>
-            ) : (
-              <p className="field__hint" id="co-discount-hint">
-                {discountLimitCents !== null ? `Up to ${pesos(discountLimitCents)}.` : "Pesos off the whole sale."}
-              </p>
-            )}
-          </div>
+          )}
 
           <fieldset className="fieldset">
             <legend className="eyebrow">Payment</legend>
@@ -800,6 +940,14 @@ export function Register({
         </div>
         <footer className="sheet__foot checkout-foot">
           <dl className="dl checkout-foot__totals">
+            {resell && regularTotal !== subtotal && (
+              <>
+                <dt>At regular prices</dt>
+                <dd>{pesos2(regularTotal)}</dd>
+                <dt>Reseller prices</dt>
+                <dd>−{pesos2(regularTotal - subtotal)}</dd>
+              </>
+            )}
             {discountCents > 0 && !discountBad && (
               <>
                 <dt>Subtotal</dt>
@@ -871,6 +1019,7 @@ export function Register({
                   </span>
                 </>
               )}
+              {done.reseller && <span className="t-sm muted">Reseller price</span>}
               {done.buyer && done.method !== "unpaid" && <span className="t-sm muted">Buyer: {done.buyer}</span>}
             </div>
             <footer className="sheet__foot">

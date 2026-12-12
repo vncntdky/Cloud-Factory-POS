@@ -39,6 +39,11 @@ export type FinTotals = {
   owner_lent?: number;
   /** Paid back to the owner. Absent in older reports. */
   owner_repaid?: number;
+  /** Reseller orders (12 Dec): already inside sales, net and cogs. Absent in older reports. */
+  reseller_orders?: number;
+  reseller_pieces?: number;
+  reseller_net?: number;
+  reseller_cogs?: number;
   // derived
   tax: number;
   net_profit: number;
@@ -176,6 +181,10 @@ export function profitAndLoss(r: FinanceReport) {
   const tax = d("tax");
   const netProfit = d("net_profit");
   const pct = (x: number) => (net > 0 ? x / net : null);
+  // Reseller orders: a part of net and cogs above, shown on their own.
+  const resellerNet = d("reseller_net");
+  const resellerCogs = d("reseller_cogs");
+  const resellerProfit = resellerNet - resellerCogs;
   return {
     gross: d("gross"),
     discounts: d("discounts"),
@@ -194,6 +203,12 @@ export function profitAndLoss(r: FinanceReport) {
     taxRate: n(r.end.tax_rate_bp) / 10000,
     netProfit,
     netMargin: pct(netProfit),
+    resellerOrders: d("reseller_orders"),
+    resellerPieces: d("reseller_pieces"),
+    resellerNet,
+    resellerCogs,
+    resellerProfit,
+    resellerMargin: resellerNet > 0 ? resellerProfit / resellerNet : null,
   };
 }
 

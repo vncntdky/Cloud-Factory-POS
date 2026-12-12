@@ -30,6 +30,8 @@ type Summary = {
   cogs_cents: number | null;
   uncosted_lines: number | null;
   top: { name: string; qty: number; cents: number }[];
+  /** Completed sales at reseller prices: how many, their pieces, what they paid. */
+  reseller?: { orders: number; pieces: number; cents: number };
 };
 
 type SaleRow = {
@@ -42,6 +44,7 @@ type SaleRow = {
   created_at: string;
   customer_name: string | null;
   balance_cents: number;
+  reseller: boolean;
   sale_items: { quantity: number; name: string }[];
 };
 
@@ -74,7 +77,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     fetchAll<SaleRow>((a, b) =>
       supabase
         .from("sales")
-        .select("id, sale_number, business_date, status, total_cents, payment_method, created_at, customer_name, balance_cents, sale_items(quantity, name)")
+        .select("id, sale_number, business_date, status, total_cents, payment_method, created_at, customer_name, balance_cents, reseller, sale_items(quantity, name)")
         .gte("business_date", from)
         .lte("business_date", to)
         .order("business_date", { ascending: false })
@@ -244,6 +247,13 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                   meta={s?.voided ? `${s.voided} voided` : undefined}
                   variant={s?.voided ? "alert" : undefined}
                 />
+                {s?.reseller?.orders ? (
+                  <Kpi
+                    label="Reseller orders"
+                    value={<Money cents={s.reseller.cents} />}
+                    meta={`${s.reseller.orders} ${s.reseller.orders === 1 ? "order" : "orders"} · ${s.reseller.pieces} pcs`}
+                  />
+                ) : null}
               </KpiGrid>
 
               <section className="card" aria-labelledby="by-method">
@@ -365,7 +375,8 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                           <Link className="list-row" href={`/sales/${sale.id}`}>
                             <span className="list-row__lead list-row__time num">{formatManilaTime(sale.created_at)}</span>
                             <span className="list-row__main">
-                              <span className="list-row__title">
+                              {/* A reseller sale can carry two chips (Owes, Reseller): let them wrap at 360px. */}
+                              <span className="list-row__title" style={sale.reseller ? { flexWrap: "wrap" } : undefined}>
                                 <span>
                                   {saleNo(sale.sale_number)}
                                   {!single && ` · ${formatManilaDate(sale.business_date, { weekday: false })}`}
@@ -377,6 +388,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                                   </span>
                                 )}
                                 {owes && <span className="chip chip--money">Owes {pesos(sale.balance_cents)}</span>}
+                                {sale.reseller && (
+                                  <span className="chip chip--info">
+                                    <Icon name="tag" />
+                                    Reseller
+                                  </span>
+                                )}
                               </span>
                               <span className="list-row__meta truncate">
                                 {sale.customer_name && `${sale.customer_name} · `}

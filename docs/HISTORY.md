@@ -368,6 +368,25 @@ the bottom. Commits on `main` hold the code for each step.
       5's reserve is due), cash after tax, suppliers and the reserve ₱394, spare cash −₱850, Can pay back now ₱0, Safe to
       distribute ₱0, the register should hold ₱1,380, GCash ₱0. Balance ₱17,350.60 = ₱17,350.60. The owner counts the
       register in the app.
+35. **Reseller price** (12 Dec, owner's ask: "We are now doing resellers and we give them special prices, Add that
+    to the sales tab"; "No need to complicate").
+    - **Analysis.** The strategy consultant (`analysis/resellers.md`, `.py` and `.json`, 14 checks against the live
+      app) found that any price above landed cost makes money on the piece: ₱151.07 for a V2 pod, ₱196.07 for the
+      Device. Pieces taken off the shelf earn the price cut less each (10 × ₱40 = ₱400).
+    - **Built.** A Reseller price switch at Checkout (owner and manager): each price typed, ₱1 up to the regular
+      price, one per product, no discount, the reseller's name required.
+    - **Data and reports.** `sales.reseller`. A Reseller chip and a Reseller orders tile on Sales, "Reseller price"
+      on the receipt, and a Reseller orders block on Profit & loss (sales, landed cost, gross profit).
+    - **Paces.** The plan (`plan_sale_lines_at`) and Restock's per-product pace (`sales_pace`) leave reseller orders
+      out; their pieces still leave the shelf.
+    - **Help.** The new SOP 20.
+    - **Migration and tests.** `20261212000000_reseller_price.sql`; 807 database checks, 0 failures.
+    - **Live.** Applied 12 Dec at 4:04 pm Manila (`reseller_price`, 20261212080448), nothing else changed. The
+      changed functions, the `sales` columns, checks, triggers and grants match the tested copy exactly (md5). Read
+      back as the owner: 0 reseller orders, and the plan's order and Restock's per-product pace the same as before the
+      apply. A trial reseller order inside a rolled-back transaction (10 V2 pods at ₱280, cash) gave Reseller
+      sales ₱2,800, cost of goods sold ₱1,510.67 and gross profit ₱1,289.33 (46%), left the plan's pace unchanged
+      (3.254 pods a day) and was refused at ₱330, above the ₱320 regular price. Nothing was saved.
 
 ## Decisions the owner made
 
@@ -399,6 +418,9 @@ the bottom. Commits on `main` hold the code for each step.
 - (8 Dec) Money is in four places: the register, GCash, Maya and the bank (bank transfers and card). Owners and
   managers move money to cash and count the register; only the owner counts GCash, Maya and the bank. GCash, Maya and
   the bank held no shop money on 8 Dec.
+- (12 Dec) Resellers get a price typed per sale, by demand: a "Reseller price" switch at Checkout that tags the sale
+  Reseller, no reseller list and no price lists. Only the owner and the manager sell at reseller prices. The finance
+  report shows the reseller orders.
 
 ## Live state at hand-off (11 Nov 2026)
 
@@ -499,3 +521,16 @@ the bottom. Commits on `main` hold the code for each step.
   ₱250,000 yearly deduction. If it is chosen, the tax line becomes an income tax, and EBITDA adds it back.
 - **Is the manager a co-owner, or paid by a share of profit?** (owner). A co-owned business is taxed as a corporation;
   a profit share paid as pay is a running cost, which would lower profit (and EBITDA).
+- **Pay at checkout for reseller orders?** (owner to decide). On credit, ₱2,800 would be 5.7 times the average
+  credit sale and 22% of all that is owed (12 Dec). Refusing Not paid yet on reseller sales is one check in
+  `complete_sale`.
+- **A reseller pace in the plan.** Do it at the 4 Jan review, or once resellers buy in 2 or more separate weeks of a
+  month, and before the switch to the pace-based plan (about 28 Jan).
+  - Add the reseller pieces of the last 30 days ÷ 30 to the need, with no extra spare, and show them on Next batch.
+  - Also leave resellers out of the devices' new buyers a day, which needs `batch_plan_at`.
+  - If resellers came back every 14 days, leaving them out would under-order about 8 pods a batch.
+- **Opportunity cost and the Scorecard mix reseller and shop sales.** ₱ an empty day goes up about 6% for one
+  order, and the Scorecard's bridge reads a reseller order as "a lower price a piece". Split them if resellers
+  become regular.
+- **How far below regular prices** (not built: "No need to complicate"). If wanted, store each sale line's regular
+  price from then on and show it next to Reseller sales.

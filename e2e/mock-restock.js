@@ -319,6 +319,24 @@ const salePays = [
   { amount_cents: 12000, payment_method: "cash", business_date: today8(), created_at: ago(0.03), sale_id: "66666666-0000-4000-8000-000000000003", sales: { sale_number: 1, customer_name: "Buyer B", business_date: new Date(Date.now() + 8 * 3600000 - 6 * day).toISOString().slice(0, 10) } },
 ];
 const inRange = (d, from, to) => d >= from && d <= to;
+// RESELLER=1: today's sales #8 (cash, Mint × 2 at the regular ₱350) and #9 (GCash, sold at reseller prices to
+// "Reseller A": Mint 3 @ ₱280, Mango 2 @ ₱200), for the Sales tab and the sale page; sales_summary and Finance's
+// totals count them (Reseller orders: 1 order, 5 pcs, ₱1,240, cost ₱1,100).
+const RESELLER = process.env.RESELLER === "1";
+const saleRow = (n, method, items, extra = {}) => {
+  const total = items.reduce((s, [, q, u]) => s + q * u, 0);
+  return {
+    id: `55555555-0000-4000-8000-0000000000a${n}`, sale_number: n, business_date: today8(), status: "completed",
+    subtotal_cents: total, discount_cents: 0, total_cents: total, payment_method: method, tendered_cents: method === "cash" ? total : null,
+    change_cents: method === "cash" ? 0 : null, reference: null, created_at: ago(n === 8 ? 0.02 : 0.01), voided_at: null, void_reason: null,
+    customer_name: null, balance_cents: 0, reseller: false, cashier: { full_name: "Test Owner" }, voider: null, sale_payments: [],
+    sale_items: items.map(([k, q, u], i) => ({ id: `77777777-0000-4000-8000-0000000000${n}${i}`, name: `XBLACK MAX Pods · ${flavours[k]}`, unit_price_cents: u, quantity: q, line_total_cents: q * u })),
+    ...extra,
+  };
+};
+const salesToday = RESELLER
+  ? [saleRow(9, "gcash", [[0, 3, 28000], [1, 2, 20000]], { reseller: true, customer_name: "Reseller A" }), saleRow(8, "cash", [[0, 2, 35000]])]
+  : [];
 // batch_statements: each batch's running figures, worked out from the rows above the way the
 // database does (landed cost = unit cost + fees / pieces received). Batch 1 has one discounted sale.
 function batchStatements() {
@@ -408,7 +426,14 @@ http
           const collected = {};
           for (const x of salePays.filter((x) => inRange(x.business_date, body.p_from, body.p_to)))
             collected[x.payment_method] = { count: (collected[x.payment_method]?.count ?? 0) + 1, cents: (collected[x.payment_method]?.cents ?? 0) + x.amount_cents };
-          return send(res, 200, { sales: 0, voided: 0, gross_cents: 0, discount_cents: 0, net_cents: 0, pieces: 0, by_method: {}, collected, cogs_cents: 0, uncosted_lines: 0, top: [] });
+          // reseller: completed sales at reseller prices (the database's shape, always there).
+          if (RESELLER)
+            return send(res, 200, { sales: 2, voided: 0, gross_cents: 194000, discount_cents: 0, net_cents: 194000, pieces: 7,
+              by_method: { cash: { count: 1, cents: 70000 }, gcash: { count: 1, cents: 124000 } }, collected, cogs_cents: 152000, uncosted_lines: 0,
+              top: [{ name: "XBLACK MAX Pods · Mint", qty: 5, cents: 154000 }, { name: "XBLACK MAX Pods · Mango", qty: 2, cents: 40000 }],
+              reseller: { orders: 1, pieces: 5, cents: 124000 } });
+          return send(res, 200, { sales: 0, voided: 0, gross_cents: 0, discount_cents: 0, net_cents: 0, pieces: 0, by_method: {}, collected, cogs_cents: 0, uncosted_lines: 0, top: [],
+            reseller: { orders: 0, pieces: 0, cents: 0 } });
         }
         if (fn === "collectibles")
           return send(res, 200, process.env.SHOTS ? [{ id: "66666666-0000-4000-8000-000000000001", sale_number: 4, business_date: new Date(Date.now() - 2 * day).toISOString().slice(0, 10), created_at: ago(2), customer_name: "Buyer A", total_cents: 68000, balance_cents: 68000, items: [{ name: "XBLACK MAX Pods · Mint", quantity: 2 }] }] : []);
@@ -479,7 +504,12 @@ http
           r.sale_id = body.p_sale;
           return send(res, 204);
         }
-        if (fn === "complete_sale") return send(res, 200, { id: "55555555-0000-4000-8000-0000000000aa", sale_number: 9, total_cents: 105000, change_cents: null, balance_cents: 0 });
+        if (fn === "complete_sale") {
+          // A fixed answer; reseller as the database echoes it. RESELLER=1: the total from each item's price (₱350 when none).
+          const items = Array.isArray(body.p?.items) ? body.p.items : [];
+          const total = RESELLER ? items.reduce((n, i) => n + i.quantity * (i.price_cents ?? 35000), 0) : 105000;
+          return send(res, 200, { id: "55555555-0000-4000-8000-0000000000aa", sale_number: 9, total_cents: total, change_cents: null, balance_cents: 0, reseller: body.p?.reseller === true });
+        }
         if (fn === "company_funds")
           {
             const rel = releases.reduce((n, r) => n + r.amount_cents, 0);
@@ -894,6 +924,11 @@ http
           const start = finDerive(finTotals(body.p_from <= "2026-10-27" ? "before" : "before"));
           // finance_now: the order of money, where the money is (wallets) and what the register should hold.
           const { end, now } = financeNow();
+          // RESELLER=1: the reseller orders (12 Dec), already inside sales, net and cost of goods sold.
+          if (RESELLER) {
+            Object.assign(start, { reseller_orders: 0, reseller_pieces: 0, reseller_net: 0, reseller_cogs: 0 });
+            Object.assign(end, { reseller_orders: 1, reseller_pieces: 5, reseller_net: 124000, reseller_cogs: 110000 });
+          }
           const suppliers = batches
             .filter((b) => !b.received_on || batchCost(b) !== paidOn(b.id))
             .map((b) => ({ batch_id: b.id, batch_no: b.batch_no, cost_cents: batchCost(b), paid_cents: paidOn(b.id), owed_cents: batchCost(b) - paidOn(b.id), on_the_way: !b.received_on, ordered_on: b.ordered_on || b.received_on, received_on: b.received_on || null }));
@@ -941,6 +976,13 @@ http
           const [from, to] = ["gte", "lte"].map((op) => url.searchParams.getAll("business_date").find((v) => v.startsWith(op + "."))?.slice(op.length + 1));
           // Like the database: staff read only today's sales, so not the payments on earlier days' sales.
           return rows(salePays.filter((x) => inRange(x.business_date, from ?? "", to ?? "9999") && (role !== "cashier" || x.sales.business_date === today8())));
+        }
+        if (table === "sales") {
+          // RESELLER=1: today's #8 and #9 (the Sales tab's list, or one by id=eq. for the sale page); otherwise none.
+          const q = url.searchParams;
+          const [from, to] = ["gte", "lte"].map((op) => q.getAll("business_date").find((v) => v.startsWith(op + "."))?.slice(op.length + 1));
+          const id = (q.get("id") || "").replace(/^eq\./, "");
+          return rows(salesToday.filter((x) => (!id || x.id === id) && inRange(x.business_date, from ?? "", to ?? "9999")));
         }
         if (table === "fund_releases") return rows(releases);
         if (table === "capital_contributions") return rows([...capital].sort((a, b) => b.put_in_on.localeCompare(a.put_in_on)));
