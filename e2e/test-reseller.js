@@ -249,6 +249,40 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
       await ctx.close();
     }
 
+    // 7c. The sale is saved but its answer is lost; the same cart is then sent another way. Done shows the sale that was
+    // saved (GCash, a reseller's), never the way picked the second time.
+    {
+      const { ctx, page } = await open("light");
+      await startSale(page);
+      await page.locator("#co-reseller").check();
+      await page.fill(`#co-rp-${MINT}`, "280");
+      await page.fill("#co-buyer", "Reseller A");
+      await pay(page, "GCash");
+      await page.locator(".age-check input").check();
+      const before = (await sales()).length;
+      let lose = true;
+      await page.route("**/*", async (route) => {
+        const rq = route.request();
+        if (!lose || rq.method() !== "POST" || !rq.headers()["next-action"]) return route.continue();
+        lose = false;
+        await route.fetch();
+        return route.abort();
+      });
+      await chargeBtn(page).click();
+      await page.locator("dialog[open] .notice--danger").waitFor();
+      const said = txt(await page.locator("dialog[open] .notice--danger").innerText());
+      await page.locator("#co-reseller").uncheck();
+      await pay(page, "Not paid yet");
+      await chargeBtn(page).click();
+      await page.locator("#done-title").waitFor();
+      const done = txt(await page.locator(".sale-done").innerText());
+      const two = (await sales()).slice(before);
+      check("lost answer: the app says Not charged, try again", said.includes("Not charged.") && said.includes("Couldn't reach the server"), said);
+      check("lost answer, sent again as Not paid yet: Done shows the GCash sale that was saved", two.length === 2 && two[0].client_ref === two[1].client_ref && two[1].payment_method === "unpaid"
+        && /gcash/i.test(done) && done.includes("Reseller price") && !/owes|not paid yet/i.test(done), done);
+      await ctx.close();
+    }
+
     // 3b. Three lines at one regular price: Mint 280, typed key by key, fills Mango and Grape; then Grape 300 (cleared
     // and typed) leaves Mango and Mint at 280, and Mango 260 leaves the other two.
     {

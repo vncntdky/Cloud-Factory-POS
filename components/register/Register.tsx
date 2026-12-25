@@ -399,7 +399,7 @@ export function Register({
       saleNumber: res.saleNumber,
       totalCents: res.totalCents,
       changeCents: res.changeCents,
-      method,
+      method: res.method,
       buyer: buyerName,
       reseller: res.reseller,
     });

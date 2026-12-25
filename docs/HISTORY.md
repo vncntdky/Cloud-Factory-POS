@@ -396,12 +396,19 @@ the bottom. Commits on `main` hold the code for each step.
       yet.
     - **Database.** `20261225000000_reseller_pay_at_checkout.sql`: one refusal in `complete_sale` ("A reseller pays at
       checkout: pick how they paid", owner and manager alike) and the table check `sales_reseller_paid`.
-    - **Help.** SOPs 8, 9 and 20 (with what to do when a reseller can't pay yet: hold the pieces, SOP 7), the Sell screen,
-      the glossary and the finance guide.
+    - **Help.** SOPs 7, 8, 9 and 20 (when a reseller can't pay yet: hold the pieces with Reseller and the price in the
+      Note, so staff don't sell them at the regular price or on credit), the Sell screen, the glossary and the finance
+      guide.
+    - **Also fixed (found in review).** When the answer to a sale was lost on a bad connection and the same cart was sent
+      again another way, the "Sale done" message named the way picked the second time. It now names the one saved.
     - **Tests.** 814 database checks, 0 failures; `e2e/test-reseller.js`.
     - **Good to know.** A sale keeps one way to pay, so a reseller who pays part cash, part GCash needs two sales. It
       hasn't come up: none of the credit sales paid so far (69 on 25 Dec) was paid in two ways.
-    - **Live.** (filled in after the live apply)
+    - **Live.** Applied 25 Dec at 8:33 am Manila (`reseller_pay_at_checkout`, 20261225003338). The function, the `sales`
+      columns, checks, triggers and grants match the tested copy exactly (md5), and the new check holds on all 110 sales
+      (1 of them a reseller's: 10 pods at ₱250 on 12 Dec, paid in cash). Tried on the live shop in a transaction that was
+      undone: a reseller order on Not paid yet was refused for the owner and the manager, the same order went through in
+      cash and in GCash (₱2,500, nothing owed), and an ordinary credit sale still went through (₱640 owed).
 
 ## Decisions the owner made
 

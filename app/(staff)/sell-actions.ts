@@ -37,7 +37,8 @@ export type SaleResult =
       totalCents: number;
       changeCents: number | null;
       balanceCents: number;
-      /** From the database's answer, so a retried tap shows what was really saved. */
+      /** How it was paid, and whether it is a reseller sale, as saved: a retried tap shows what was really saved. */
+      method: SaleMethod;
       reseller: boolean;
     }
   | { ok: false; error: string };
@@ -108,7 +109,14 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
     change_cents: number | null;
     balance_cents?: number;
     reseller?: boolean;
+    /** The same tap sent again (the first answer was lost): the sale already made, whatever this one asked for. */
+    repeat?: boolean;
   };
+  let method = input.method;
+  if (r.repeat) {
+    const { data: saved } = await staff.supabase.from("sales").select("payment_method").eq("id", r.id).maybeSingle();
+    if (saved) method = (saved as { payment_method: SaleMethod }).payment_method;
+  }
   // A reservation sold here closes with this sale. The sale stands even if this fails (it can be
   // cancelled from the product page).
   if (input.reservationId && isUuid(input.reservationId)) {
@@ -123,6 +131,7 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
     totalCents: r.total_cents,
     changeCents: r.change_cents,
     balanceCents: r.balance_cents ?? 0,
+    method,
     reseller: r.reseller ?? false,
   };
 }

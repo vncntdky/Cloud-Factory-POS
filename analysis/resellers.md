@@ -143,11 +143,11 @@ The test adds one 10-pod reseller sale now:
    refuse, because clearing old stock can be right. The floors are ₱151.07 (V2), ₱171.60 (BLXCK), ₱173.13 (TEO) and
    ₱196.07 (Device), taken from the batch the pieces come from.
 4. **No extra discount on a reseller sale.** One price cut per sale keeps "Reseller prices" one clean number.
-5. **Buyer name required,** as for Not paid yet. The order stays traceable in Collectibles and the Activity log. Reports
+5. **Buyer name required,** as for Not paid yet. The order stays traceable on Sales and in the Activity log. Reports
    only count orders.
 6. **Shelf hint at checkout:** "Leaves N pods, about D days at the usual pace; Batch X due about …". Warn when it
    empties the shelf before the next batch arrives. That is true of any pod order today.
-7. **Pay at checkout (owner to decide):** a 10-pod order at ₱280 is ₱2,800. On credit that would be:
+7. **Pay at checkout (decided 25 Dec: yes, built that day):** a 10-pod order at ₱280 is ₱2,800. On credit that would be:
    - 5.7 times the average credit sale (₱490);
    - more than the largest open balance (₱2,030);
    - 22% of all that is owed now (₱12,710).

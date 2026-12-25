@@ -359,7 +359,7 @@ export const SOPS: Sop[] = [
       {
         title: "When they pick up",
         steps: [
-          "On the product page, under Reserved, tap Sell next to their name.",
+          "On the product page, under Reserved, tap Sell next to their name. If the note says Reseller, the owner or manager does it (SOP 20). Staff: ask them.",
           "The Sell screen opens with their pieces and name in the cart. Finish the sale with SOP 8. The reservation closes by itself.",
         ],
       },
@@ -863,7 +863,7 @@ export const SOPS: Sop[] = [
       },
       {
         label: "They can't pay yet",
-        text: "Don't ring it up, and keep the pieces until they pay. To hold them, reserve them in the reseller's name (SOP 7). When they come to pay, tap Sell next to their name and tick Reseller price: each flavour held is its own sale.",
+        text: "Don't ring it up, and keep the pieces until they pay. To hold them, reserve each flavour in the reseller's name (SOP 7). In the Note, type Reseller and the agreed price, so staff know to ask you. When they come to pay for one flavour, tap Sell next to their name and tick Reseller price. For more than one, tap ✕ next to their name on each product, then ring them all up in one sale.",
       },
       { label: "Wrong price", text: "Void the sale (SOP 10) and ring it up again." },
     ],
