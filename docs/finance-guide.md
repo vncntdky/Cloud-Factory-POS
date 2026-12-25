@@ -30,7 +30,7 @@ The app's Help → Planning says the same in shorter words.
 
 **Reseller orders** (under Profit & loss, shown when there are any). These are sales an owner or manager rang up
 with Reseller price: each price typed at Checkout, ₱1 up to the regular price, no discount, the reseller's name
-required.
+required, paid at checkout. A reseller order is never Not paid yet, so it never adds to Receivables.
 
 They are already in Gross sales, Net sales and Cost of goods sold, at what the reseller paid. The block shows:
 

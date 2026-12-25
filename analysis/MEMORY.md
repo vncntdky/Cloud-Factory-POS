@@ -66,6 +66,7 @@ and 1.09 devices a day. Devices sold out on 30 Nov 08:14; 9 pods on the shelf.
   then cut it to what the fund pays.
 - **30 Nov: two empty-shelf numbers** (the cost of every empty hour, and what ordering on time would have saved), as
   approved in the scorecard.
+- **25 Dec: resellers pay at checkout** (guardrail 7 of `resellers.md`). A sale at reseller prices is never on credit.
 
 **Recommended, waiting for the owner:**
 
@@ -162,4 +163,4 @@ P20,635 holding Batch 5's Suggested (P21,067 if nothing held). Sell-out about 24
 - `resellers.md`, `.py`, `.json`: reseller prices (12 Dec 14:10, 14 checks against the live app): break-even at
   landed cost (₱151.07 a V2 pod to ₱196.07 a device), order resellers' pieces on top of the next batch, reseller
   orders left out of the plan's pace, and the guardrails (owner or manager only, ₱1 up to the regular price, no
-  discount, name required; pay at checkout is the owner's call).
+  discount, name required, paid at checkout since 25 Dec).

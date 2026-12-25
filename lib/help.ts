@@ -359,7 +359,7 @@ export const SOPS: Sop[] = [
       {
         title: "When they pick up",
         steps: [
-          "On the product page, under Reserved, tap Sell next to their name.",
+          "On the product page, under Reserved, tap Sell next to their name. If the note says Reseller, the owner or manager does it (SOP 20). Staff: ask them.",
           "The Sell screen opens with their pieces and name in the cart. Finish the sale with SOP 8. The reservation closes by itself.",
         ],
       },
@@ -411,7 +411,7 @@ export const SOPS: Sop[] = [
       },
       {
         label: "A reseller order",
-        text: "A reseller buys at a price agreed for the order. Only the owner or manager rings it up, on their own login (SOP 20). Staff: ask them.",
+        text: "A reseller buys at a price agreed for the order and pays at checkout. Only the owner or manager rings it up, on their own login (SOP 20). Staff: ask them.",
       },
     ],
     check: "The sale shows on Sales for today, and the product's shelf count went down.",
@@ -420,7 +420,7 @@ export const SOPS: Sop[] = [
     no: 9,
     title: "Not paid yet sales and collecting payment",
     who: "Anyone. The owner or manager decides who may buy on credit.",
-    when: "A trusted buyer takes goods now and pays later.",
+    when: "A trusted buyer takes goods now and pays later. Not for reseller orders: those are paid at checkout (SOP 20).",
     roles: ALL,
     parts: [
       {
@@ -842,6 +842,7 @@ export const SOPS: Sop[] = [
         steps: [
           "Set the price by demand, above what a piece cost. On 12 Dec a piece cost about ₱151 (TRANSPARENT V2 PODS), ₱172 (BLXCK Signature), ₱173 (Black TEO) and ₱196 (the Device), restocking fees included.",
           "Pieces from the shelf are pieces your own buyers can't buy before the next batch. For a big order, order the reseller's pieces on top of the next batch (SOP 14) and sell them when they arrive.",
+          "Tell them they pay when they take the pieces: cash, GCash, Maya, card or bank transfer. A reseller order is never Not paid yet.",
         ],
       },
       {
@@ -851,7 +852,7 @@ export const SOPS: Sop[] = [
           "Tick Reseller price. Under Reseller price each, type the price for each product. The first price you type fills the other products with the same regular price; change any that differ.",
           "Each line shows the regular price and how much off each. Check the total at the bottom before you charge.",
           "Type the reseller's name under Reseller, spelled the same way every time. A reseller sale has no discount: type the lower price instead.",
-          "Pick how they paid, tick the age box and tap Charge. The receipt says Reseller price.",
+          "Take the payment and pick how they paid, as in SOP 8 (Not paid yet isn't there for a reseller). Tick the age box and tap Charge. The receipt says Reseller price.",
         ],
       },
     ],
@@ -860,14 +861,18 @@ export const SOPS: Sop[] = [
         label: "Where it shows",
         text: "Sales: a Reseller tag on the sale and a Reseller orders tile. Finance → Profit & loss: Reseller orders, with what they paid and the gross profit on them. The plan and Restock's stock by product leave reseller orders out of the pace, so add the pieces you expect resellers to order (SOP 14).",
       },
+      {
+        label: "They can't pay yet",
+        text: "Don't ring it up, and keep the pieces until they pay. To hold them, reserve each flavour in the reseller's name (SOP 7). In the Note, type Reseller and the agreed price, so staff know to ask you. When they come to pay for one flavour, tap Sell next to their name and tick Reseller price. For more than one, tap ✕ next to their name on each product, then ring them all up in one sale.",
+      },
       { label: "Wrong price", text: "Void the sale (SOP 10) and ring it up again." },
     ],
-    check: "The sale is on Sales with the Reseller tag, at the prices you agreed.",
+    check: "The sale is on Sales with the Reseller tag, at the prices you agreed, and paid: it isn't in Collectibles.",
   },
 ];
 
 export const SCREENS: { screen: string; who: string; what: string; href: string; managers?: boolean }[] = [
-  { screen: "Sell", who: "Everyone", href: "/", what: "Scan or tap products, take payment, or record a sale as Not paid yet. Owner and manager: Reseller price." },
+  { screen: "Sell", who: "Everyone", href: "/", what: "Scan or tap products, take payment, or record a sale as Not paid yet. Owner and manager: Reseller price, paid at checkout." },
   {
     screen: "Sales",
     who: "Everyone; past days for owner and manager",
@@ -1187,7 +1192,7 @@ export const WORDS: { word: string; meaning: string; managers?: boolean }[] = [
   { word: "Gross / Net sales", meaning: "Sales before / after discounts. Reseller sales count at what the reseller paid." },
   {
     word: "Reseller price",
-    meaning: "A price the owner or manager types at Checkout for a reseller's order (SOP 20). The sale is tagged Reseller and counts in sales and profit at what the reseller paid. The plan and Restock's stock by product leave it out of the pace. On the Scorecard a big reseller order reads as more pieces at a lower price a piece.",
+    meaning: "A price the owner or manager types at Checkout for a reseller's order (SOP 20). The reseller pays at checkout, never Not paid yet. The sale is tagged Reseller and counts in sales and profit at what the reseller paid. The plan and Restock's stock by product leave it out of the pace. On the Scorecard a big reseller order reads as more pieces at a lower price a piece.",
   },
   {
     word: "Not paid yet / Still owed",

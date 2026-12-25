@@ -1,8 +1,10 @@
 // End-to-end: Reseller price. ROLE=owner|manager|cashier, with mock-restock.js RESELLER=1 on the same ROLE.
 // Owner and manager: Checkout's Reseller price switch (each line's price, the first one typed copied to the lines with the
 // same regular price and a later edit copied nowhere, its errors and hints, the footer, the eyebrow, the blocked reasons), the request sent and the Done
-// line, the switch off on the next sale; 360 px light and dark with an error showing; the Sales tab's Reseller chip and
-// Reseller orders tile, the receipt; Finance → Profit & loss's Reseller orders. Cashier: no switch, the chip still shows.
+// line, the switch off on the next sale; paid at checkout (no Not paid yet while it's on; picked before the switch, Charge
+// waits for a way to pay and never turns it into Cash); 360 px light and dark with an error showing; the Sales tab's
+// Reseller chip and Reseller orders tile, the receipt; Finance → Profit & loss's Reseller orders. Cashier: no switch, Not
+// paid yet as before, the chip still shows.
 // The mock's complete_sale totals each item at its price_cents; its sales #8 (cash) and #9 (reseller, "Reseller A")
 // and the reseller totals are RESELLER=1's. Screenshots: SHOTS_DIR (default e2e/shots).
 const { chromium } = require("playwright");
@@ -57,6 +59,13 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
   // The reason Charge is blocked ("" when it isn't).
   const blocked = async (page) => ((await page.locator("#co-blocked").count()) ? txt(await page.locator("#co-blocked").textContent()) : "");
   const hint = async (page, id) => txt(await page.locator(`#co-rp-${id}-hint`).textContent());
+  // The ways to pay on offer, and the one picked ("" when none is).
+  const radios = (page) => page.locator("dialog[open]").getByRole("radiogroup", { name: "Payment method" }).getByRole("radio");
+  const ways = async (page) => (await radios(page).allTextContents()).map(txt).join(", ");
+  const picked = async (page) => (await radios(page).evaluateAll((els) => els.filter((e) => e.getAttribute("aria-checked") === "true").map((e) => e.textContent))).map(txt).join(", ");
+  const pay = (page, way) => radios(page).filter({ hasText: new RegExp(`^${way}$`) }).click();
+  const chargeBtn = (page) => page.locator("dialog[open] .checkout-foot button.btn--money");
+  const PAID_WAYS = "Cash, GCash, Maya, Card, Bank transfer";
 
   if (ROLE !== "cashier") {
     const { ctx, page } = await open("light");
@@ -66,10 +75,16 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
     check("Checkout has Mint × 3 and Mango × 2", (await qty("Mint")) === "3" && (await qty("Mango")) === "2", `${await qty("Mint")}, ${await qty("Mango")}`);
     check("Reseller price switch shows, unticked", (await page.locator("#co-reseller").count()) === 1 && !(await page.locator("#co-reseller").isChecked()));
     check("Discount shows with the switch off", await page.locator("#co-discount").isVisible());
+    check("switch off: every way to pay, Not paid yet too, no line under Payment", (await ways(page)) === `${PAID_WAYS}, Not paid yet` && (await page.locator("#co-pay-hint").count()) === 0, await ways(page));
+    check("the switch says no discount and that they pay now", txt(await sheet.locator(".check-row", { has: page.locator("#co-reseller") }).innerText())
+      === "Reseller price Type the price you agreed for each item. No discount on top, and they pay now.", txt(await sheet.locator(".check-row", { has: page.locator("#co-reseller") }).innerText()));
 
     // 2. Ticked: no Discount, a price field per line with the regular price as its placeholder, the blocked reason, Reseller.
     await page.locator("#co-reseller").check();
     check("ticked: Discount is gone", (await page.locator("#co-discount").count()) === 0);
+    check("ticked: no Not paid yet; Cash stays picked", (await ways(page)) === PAID_WAYS && (await picked(page)) === "Cash", `${await ways(page)} | ${await picked(page)}`);
+    check("ticked: the line under Payment says why", txt(await page.locator("#co-pay-hint").textContent()) === "Resellers pay at checkout, so Not paid yet is off."
+      && (await page.locator("dialog[open]").getByRole("radiogroup", { name: "Payment method" }).getAttribute("aria-describedby")) === "co-pay-hint");
     const phs = [await page.locator(`#co-rp-${MINT}`).getAttribute("placeholder"), await page.locator(`#co-rp-${MANGO}`).getAttribute("placeholder")];
     check("ticked: Mint and Mango price fields, placeholder 350", phs.join(",") === "350,350", phs.join(","));
     check("ticked: legend Reseller price each, labels name the line", txt(await page.locator("dialog[open] fieldset legend", { hasText: "Reseller price each" }).textContent()) === "Reseller price each"
@@ -129,6 +144,7 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
     const p = (await sales()).at(-1);
     const it = (id) => p?.items?.find((i) => i.product_id === id);
     check("request: reseller, no discount, the reseller's name", p?.reseller === true && p?.discount_cents === 0 && p?.customer_name === "Reseller A", JSON.stringify(p));
+    check("request: paid in cash, the whole total", p?.payment_method === "cash" && p?.tendered_cents === 124000, `${p?.payment_method} ${p?.tendered_cents}`);
     check("request: Mint 3 at 28000, Mango 2 at 20000", p?.items?.length === 2 && it(MINT)?.quantity === 3 && it(MINT)?.price_cents === 28000
       && it(MANGO)?.quantity === 2 && it(MANGO)?.price_cents === 20000, JSON.stringify(p?.items));
 
@@ -141,6 +157,7 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
     await page.getByRole("radiogroup", { name: "Payment method" }).waitFor();
     check("next sale: the switch is off, Discount back", !(await page.locator("#co-reseller").isChecked()) && (await page.locator("#co-discount").count()) === 1
       && (await page.locator(`[id^="co-rp-"]`).count()) === 0 && txt(await page.locator(".actionbar .eyebrow").textContent()) === "1 piece");
+    check("next sale: Not paid yet is offered again", (await ways(page)) === `${PAID_WAYS}, Not paid yet` && (await page.locator("#co-pay-hint").count()) === 0, await ways(page));
     await page.locator(".age-check input").check();
     await page.locator("dialog[open] .checkout-foot button.btn--money").click();
     await page.locator("#done-title").waitFor();
@@ -173,6 +190,96 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
       await page.locator(`#co-rp-${MANGO}-hint`).evaluate((el) => el.scrollIntoView({ block: "center" }));
       await page.waitForTimeout(200);
       await page.screenshot({ path: `${SHOTS}/reseller-${ROLE}-360-dark-error.png` });
+      await ctx.close();
+    }
+
+    // 7b. Not paid yet picked first, then the switch: nothing is picked (never turned into Cash), Charge waits; the switch
+    // off again finds Not paid yet still picked; with GCash picked it goes through as paid.
+    for (const scheme of ["light", "dark"]) {
+      const { ctx, page } = await open(scheme);
+      const sheet = await startSale(page);
+      await pay(page, "Not paid yet");
+      await page.fill("#co-buyer", "Reseller A");
+      await page.locator(".age-check input").check();
+      const credit = [await picked(page), txt(await chargeBtn(page).textContent()), await blocked(page)];
+      await page.locator("#co-reseller").check();
+      await page.fill(`#co-rp-${MINT}`, "280");
+      if (scheme === "light") {
+        check("switch off: Not paid yet is ready to save, as before", credit.join(" | ") === "Not paid yet | Save · owes ₱1,750.00 | ", credit.join(" | "));
+        check("then ticked: nothing is picked, not even Cash", (await picked(page)) === "" && (await ways(page)) === PAID_WAYS, `${await ways(page)} | ${await picked(page)}`);
+        check("then ticked: no Cash received, reference or owes line", (await page.locator("#co-cash").count()) === 0 && (await page.locator("#co-ref").count()) === 0
+          && !txt(await sheet.innerText()).includes("owes"));
+        check("then ticked: Charge waits, Pick how the reseller paid", (await blocked(page)) === "Pick how the reseller paid" && (await chargeBtn(page).getAttribute("aria-disabled")) === "true"
+          && txt(await chargeBtn(page).textContent()) === "Charge ₱1,400.00", `${await blocked(page)} | ${txt(await chargeBtn(page).textContent())}`);
+        const before = (await sales()).length;
+        await chargeBtn(page).click({ force: true }); // greyed out: aria-disabled, so Playwright won't tap it unforced
+        await page.waitForTimeout(300);
+        check("then ticked: tapping Charge sends nothing", (await sales()).length === before && (await page.locator("dialog[open] #checkout-title").count()) === 1);
+      }
+      check(`360 ${scheme}: no sideways scroll, no way to pay picked`, await noScroll(page));
+      await page.locator("#co-pay-hint").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: `${SHOTS}/reseller-${ROLE}-360-${scheme}-pay.png` });
+      if (scheme === "light") {
+        await page.locator("#co-reseller").uncheck();
+        check("switch off again: Not paid yet is still picked", (await picked(page)) === "Not paid yet" && txt(await chargeBtn(page).textContent()) === "Save · owes ₱1,750.00", `${await picked(page)} | ${txt(await chargeBtn(page).textContent())}`);
+        await page.locator("#co-reseller").check();
+        await pay(page, "GCash");
+        check("GCash picked: its reference no., ready to charge", (await picked(page)) === "GCash" && (await page.locator("#co-ref").count()) === 1 && (await blocked(page)) === "", `${await picked(page)} | ${await blocked(page)}`);
+        await page.fill("#co-ref", "GC-77");
+        await chargeBtn(page).click();
+        await page.locator("#done-title").waitFor();
+        const g = (await sales()).at(-1);
+        check("request: a reseller sale paid by GCash", g?.reseller === true && g?.payment_method === "gcash" && g?.reference === "GC-77" && g?.tendered_cents === null, JSON.stringify(g));
+        const done = txt(await page.locator(".sale-done").innerText());
+        check("Done says GCash and Reseller price, nothing owed", /gcash/i.test(done) && done.includes("₱1,400.00") && done.includes("Reseller price") && !/owes|not paid yet/i.test(done), done);
+        await page.getByRole("button", { name: "Next sale" }).click();
+        // A plain sale by the same person can still be Not paid yet.
+        await page.locator("button.product-tile", { hasText: "Grape" }).click();
+        await page.locator(".actionbar button", { hasText: "Charge" }).click();
+        await page.getByRole("radiogroup", { name: "Payment method" }).waitFor();
+        await pay(page, "Not paid yet");
+        await page.fill("#co-buyer", "Buyer A");
+        await page.locator(".age-check input").check();
+        await chargeBtn(page).click();
+        await page.locator("#done-title").waitFor();
+        const c = (await sales()).at(-1);
+        check("a plain sale can still be Not paid yet", c?.payment_method === "unpaid" && c?.reseller !== true && c?.customer_name === "Buyer A", JSON.stringify(c));
+      }
+      await ctx.close();
+    }
+
+    // 7c. The sale is saved but its answer is lost; the same cart is then sent another way. Done shows the sale that was
+    // saved (GCash, a reseller's), never the way picked the second time.
+    {
+      const { ctx, page } = await open("light");
+      await startSale(page);
+      await page.locator("#co-reseller").check();
+      await page.fill(`#co-rp-${MINT}`, "280");
+      await page.fill("#co-buyer", "Reseller A");
+      await pay(page, "GCash");
+      await page.locator(".age-check input").check();
+      const before = (await sales()).length;
+      let lose = true;
+      await page.route("**/*", async (route) => {
+        const rq = route.request();
+        if (!lose || rq.method() !== "POST" || !rq.headers()["next-action"]) return route.continue();
+        lose = false;
+        await route.fetch();
+        return route.abort();
+      });
+      await chargeBtn(page).click();
+      await page.locator("dialog[open] .notice--danger").waitFor();
+      const said = txt(await page.locator("dialog[open] .notice--danger").innerText());
+      await page.locator("#co-reseller").uncheck();
+      await pay(page, "Not paid yet");
+      await chargeBtn(page).click();
+      await page.locator("#done-title").waitFor();
+      const done = txt(await page.locator(".sale-done").innerText());
+      const two = (await sales()).slice(before);
+      check("lost answer: the app says Not charged, try again", said.includes("Not charged.") && said.includes("Couldn't reach the server"), said);
+      check("lost answer, sent again as Not paid yet: Done shows the GCash sale that was saved", two.length === 2 && two[0].client_ref === two[1].client_ref && two[1].payment_method === "unpaid"
+        && /gcash/i.test(done) && done.includes("Reseller price") && !/owes|not paid yet/i.test(done), done);
       await ctx.close();
     }
 
@@ -261,6 +368,7 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
     await page.getByRole("radiogroup", { name: "Payment method" }).waitFor();
     check("Checkout has no Reseller price switch", (await page.locator("#co-reseller").count()) === 0 && (await page.locator(`[id^="co-rp-"]`).count()) === 0);
     check("Checkout keeps the Buyer and Discount fields", txt(await page.locator('label[for="co-buyer"]').textContent()).startsWith("Buyer") && (await page.locator("#co-discount").count()) === 1);
+    check("Checkout keeps every way to pay, Not paid yet too", (await ways(page)) === `${PAID_WAYS}, Not paid yet` && (await page.locator("#co-pay-hint").count()) === 0, await ways(page));
     await page.locator(".age-check input").check();
     await page.locator("dialog[open] .checkout-foot button.btn--money").click();
     await page.locator("#done-title").waitFor();

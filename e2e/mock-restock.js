@@ -334,6 +334,8 @@ const saleRow = (n, method, items, extra = {}) => {
     ...extra,
   };
 };
+// Sales rung up in this run, by client_ref: the same tap sent again gets the sale already made, as it was made.
+const madeSales = new Map();
 const salesToday = RESELLER
   ? [saleRow(9, "gcash", [[0, 3, 28000], [1, 2, 20000]], { reseller: true, customer_name: "Reseller A" }), saleRow(8, "cash", [[0, 2, 35000]])]
   : [];
@@ -508,7 +510,13 @@ http
           // A fixed answer; reseller as the database echoes it. RESELLER=1: the total from each item's price (₱350 when none).
           const items = Array.isArray(body.p?.items) ? body.p.items : [];
           const total = RESELLER ? items.reduce((n, i) => n + i.quantity * (i.price_cents ?? 35000), 0) : 105000;
-          return send(res, 200, { id: "55555555-0000-4000-8000-0000000000aa", sale_number: 9, total_cents: total, change_cents: null, balance_cents: 0, reseller: body.p?.reseller === true });
+          const made = madeSales.get(body.p?.client_ref);
+          if (made) return send(res, 200, { ...made.answer, repeat: true });
+          // The first sale of a run keeps the id test-new.js looks for.
+          const id = `55555555-0000-4000-8000-${madeSales.size ? `0000000001${String(madeSales.size).padStart(2, "0")}` : "0000000000aa"}`;
+          const answer = { id, sale_number: 9, total_cents: total, change_cents: null, balance_cents: 0, reseller: body.p?.reseller === true };
+          madeSales.set(body.p?.client_ref, { answer, method: body.p?.payment_method });
+          return send(res, 200, answer);
         }
         if (fn === "company_funds")
           {
@@ -982,6 +990,8 @@ http
           const q = url.searchParams;
           const [from, to] = ["gte", "lte"].map((op) => q.getAll("business_date").find((v) => v.startsWith(op + "."))?.slice(op.length + 1));
           const id = (q.get("id") || "").replace(/^eq\./, "");
+          const made = [...madeSales.values()].find((x) => x.answer.id === id);
+          if (made) return rows([{ id, payment_method: made.method }]);
           return rows(salesToday.filter((x) => (!id || x.id === id) && inRange(x.business_date, from ?? "", to ?? "9999")));
         }
         if (table === "fund_releases") return rows(releases);

@@ -375,7 +375,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                           <Link className="list-row" href={`/sales/${sale.id}`}>
                             <span className="list-row__lead list-row__time num">{formatManilaTime(sale.created_at)}</span>
                             <span className="list-row__main">
-                              {/* A reseller sale can carry two chips (Owes, Reseller): let them wrap at 360px. */}
+                              {/* A voided reseller sale carries two chips (Voided, Reseller): let them wrap at 360px. */}
                               <span className="list-row__title" style={sale.reseller ? { flexWrap: "wrap" } : undefined}>
                                 <span>
                                   {saleNo(sale.sale_number)}
