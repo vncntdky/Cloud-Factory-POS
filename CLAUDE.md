@@ -172,7 +172,7 @@ under Help & SOPs).
 
 ## Docs (Claude Docs in the owner's account; private until shared from the doc's Share menu)
 
-- SOPs + App handbook (the same text and pictures as Help & SOPs, updated 12 Dec with SOP 20; tabs SOPs, App handbook and
+- SOPs + App handbook (the same text and pictures as Help & SOPs, updated 25 Dec with SOP 7's Sell anyway; tabs SOPs, App handbook and
   "Planning and risk" = Help → Planning, all printed by `node docs/sop-doc.js`; the 17 pictures = `public/help/*.webp`):
   https://claude.ai/artifact/4AGjBD9f5jYSuAQ1N9wHyC
 - Finance guide (the same text as `docs/finance-guide.md`, updated 12 Dec with Reseller orders; 8 Dec with Owed to

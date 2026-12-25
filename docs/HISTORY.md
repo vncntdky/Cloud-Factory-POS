@@ -475,7 +475,8 @@ the bottom. Commits on `main` hold the code for each step.
       live shop in a transaction that was undone, on a device with 8 on the shelf and 3 held: the owner's sale of 6 to
       someone else was refused ("Only 5 of … free to sell (3 reserved)"), the 5 free ones sold, one more was refused
       ("None of …"), Sell anyway took 1 off the reservation, the customer's own pick-up of 1 sold, and Sell anyway on the
-      last piece cancelled the reservation with no sale on it.
+      last piece cancelled the reservation with no sale on it. The app has it since 25 Dec, 9:05 pm. The SOP doc was
+      updated the same evening and read back: the same words as the app.
 
 ## Decisions the owner made
 
