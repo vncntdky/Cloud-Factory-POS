@@ -12,6 +12,7 @@ export type Capability =
   | "unlimitedDiscount"
   | "voidSales"
   | "resellerPrices" // sell at reseller prices (owner, manager; complete_sale refuses staff)
+  | "sellReserved" // Sell anyway: pieces reserved for someone else (owner, manager; complete_sale refuses staff)
   | "editSettings"
   | "manageStaff" // roles, activate, deactivate
   | "deleteRecords" // permanently delete test sales and products (owner only)
@@ -28,6 +29,7 @@ const MANAGER: Capability[] = [
   "unlimitedDiscount",
   "voidSales",
   "resellerPrices",
+  "sellReserved",
 ];
 
 export function can(profile: Pick<Profile, "role" | "active"> | null | undefined, cap: Capability): boolean {

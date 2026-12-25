@@ -1,8 +1,9 @@
 "use client";
 
 // Reservations on a product's page (all staff): pieces held for a customer. Held pieces can't be
-// sold to anyone else; "Sell" opens the register with the customer's pieces and name (Sell on another
-// product reserved for them adds it to the same cart), and each reservation closes with that sale.
+// sold to anyone else, except by an owner or manager with Sell anyway; "Sell" opens the register with the
+// customer's pieces and name (Sell on another product reserved for them adds it to the same cart), and
+// each reservation closes with that sale.
 import Link from "next/link";
 import { useState } from "react";
 import { cancelReservation, reserveProduct, type ProductFormState } from "@/app/(staff)/inventory/actions";

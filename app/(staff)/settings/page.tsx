@@ -219,7 +219,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                       <span className="check-row__title">Let the register sell more than the stock count</span>
                       <span className="t-sm muted">
                         Leave this off so mistakes in the count show up. Turn it on only while you&apos;re still entering
-                        stock.
+                        stock. Pieces reserved for a customer stay protected either way.
                       </span>
                     </span>
                   </label>

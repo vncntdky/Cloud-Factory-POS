@@ -44,7 +44,9 @@ from an investment, or from owner money kept in). `/__log` also lists
   `reseller` (all 0), and `complete_sale` always echoes `reseller`.
 
 `sell_reservations` answers as `complete_sale` does and closes the reservations sent, by the database's rules: fewer
-pieces than held leaves the rest active, and another customer's is refused with the database's wording.
+pieces than held leaves the rest active, and another customer's is refused with the database's wording. Both refuse pieces
+held by any reservation not sent, with the database's wording too, unless an owner or manager sends `take_reserved` (Sell
+anyway): then the pieces short come off those reservations.
 
 The report RPCs (`opportunity_report`, `risk_report`, `period_report`, `shelf_report`, `batch_plan`) answer from
 `e2e/fixtures/<function>[.variant].json`, read on every call. `opportunity_report` follows the period asked for: Month
@@ -81,7 +83,7 @@ JSON shape changes, run `make.sh` again and update the figures the suites expect
 
 | Suite | Mock | Env |
 |---|---|---|
-| test-new.js (toasts on Sell above the total and Charge at 360 and 390 px, so Charge can be tapped straight away; reservations: two of one customer closed by one sale, another customer's left alone, fewer pieces than held, someone else's name, Not now, a reseller's two flavours; stock fixes, distributions) | mock-restock.js | |
+| test-new.js (toasts on Sell above the total and Charge at 360 and 390 px, so Charge can be tapped straight away; reservations: two of one customer closed by one sale, another customer's left alone, fewer pieces than held, someone else's name, Not now, a reseller's two flavours; pieces reserved on another phone meanwhile: refused, with the reason above Charge and fresh counts, and Sell anyway for owner and manager; stock fixes, distributions) | mock-restock.js | ROLE=owner / manager / cashier (same on both; manager and cashier stop after the reservations) |
 | test-restock.js (Restock → Next batch: the per-batch plan, Order this pre-filled from it, the pace-based plan folded away as not used yet; ordering then Arrived, batches) | mock-restock.js; PLAN=otw for a batch on the way (plans the batch after it); PLAN=nomoney for a plan with no money figures (no range, the reason) | ROLE=owner / manager / cashier |
 | test-expenses.js (also Paid from: Cash by default, GCash for payment fees, more than GCash holds refused), test-batchpnl.js, test-receive-cat.js | mock-restock.js | ROLE=owner / manager for batchpnl; FIN=batches (mock and suite) makes Profit & loss follow the batch rows, to check the batches tie out to it; SOLDOUT=1 (mock and suite) sells out the stock from before batches, to check a sold-out batch |
 | test-batchfix.js (batch-tagged stock, fix, add to batch) | mock-restock.js | NOBATCH=1 for the no-batch case |

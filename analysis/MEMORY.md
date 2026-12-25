@@ -67,6 +67,10 @@ and 1.09 devices a day. Devices sold out on 30 Nov 08:14; 9 pods on the shelf.
 - **30 Nov: two empty-shelf numbers** (the cost of every empty hour, and what ordering on time would have saved), as
   approved in the scorecard.
 - **25 Dec: resellers pay at checkout** (guardrail 7 of `resellers.md`). A sale at reseller prices is never on credit.
+- **25 Dec: reserved pieces** (`reserved-pieces.md`). The app refuses a sale that takes pieces reserved for someone else.
+  Owner and manager can Sell anyway: the pieces come off that reservation in the same tap. They stay protected while "Let
+  the register sell more than the stock count" is on. Both against the advice (✕ first, then sell; not protected while
+  on). 0 reservations so far: look at how often Sell anyway is used once there are some (Activity log).
 
 **Recommended, waiting for the owner:**
 
@@ -164,3 +168,5 @@ P20,635 holding Batch 5's Suggested (P21,067 if nothing held). Sell-out about 24
   landed cost (₱151.07 a V2 pod to ₱196.07 a device), order resellers' pieces on top of the next batch, reseller
   orders left out of the plan's pace, and the guardrails (owner or manager only, ₱1 up to the regular price, no
   discount, name required, paid at checkout since 25 Dec).
+- `reserved-pieces.md`, `.py`: who may sell reserved pieces to someone else, and what the negative-stock setting means
+  for them (25 Dec 16:55, live, read-only).

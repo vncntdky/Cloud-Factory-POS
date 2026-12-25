@@ -445,6 +445,37 @@ the bottom. Commits on `main` hold the code for each step.
     - **Left as it was.** On a tablet, the first scan's toast still covers the left end of Charge (about a third at 768 px
       wide). Its middle can be tapped.
     - **Tests.** `e2e/test-new.js`, at 360 and 390 px.
+39. **A sale can't take pieces reserved for another customer** (25 Dec, asked for by the owner).
+    - **Before.** The database checked a sale only against the shelf. Reserved pieces were guarded by the register alone,
+      from the counts it loaded when Sell was opened. With Sell open on one phone while another phone reserved the pieces,
+      the sale went through: nothing on the shelf, and the reservation still open.
+    - **Built.** The database refuses it in the register's words: "Only 1 of … free to sell (3 reserved)", or "None of …".
+      A customer's own reservations still sell, with fewer, the same or more pieces, up to what is held for others. After
+      a refusal the register shows fresh counts on the tiles and in the cart, without a reload; what was typed stays. The
+      reason now shows above Charge (at the end of the form it was off the screen on a phone).
+    - **Sell anyway** (the owner's decision: owner and manager only). When Charge is refused, or the cart already holds
+      reserved pieces (Add anyway, or + in Checkout), Checkout says whose reservation gives up how many, until when they
+      are held and its note, with a Sell anyway button apart from Charge. The same tap takes the pieces off: the rest of a
+      reservation stays open, and one with nothing left is cancelled, not sold. Never more than the sale needs or than was
+      shown: if another phone changed something, it is refused again and shows the new names. One past its Hold until day
+      gives way first, then the newest.
+    - **"Let the register sell more than the stock count"** (the owner's decision): reserved pieces stay protected while it
+      is on. It skips only the count.
+    - **Two phones at once.** A sale and a reservation both lock the product first, so the second one waits and then goes
+      by what the first one took or held. Tested with two real connections.
+    - **Decided here.** When a count or a loss leaves fewer pieces than two customers were promised, neither gets the
+      other's without Sell anyway. A reservation past its Hold until day holds its pieces until someone cancels it. Anyone
+      can still cancel a reservation with ✕, staff too, as before.
+    - **Database.** `20261225020000_sale_keeps_reserved_pieces.sql`: `make_sale` (internal) is `complete_sale` as it was,
+      plus the check; `complete_sale` and `sell_reservations` call it. No row changes.
+    - **Help.** SOPs 7, 8 and 17, the who-can-do-what table, the troubleshooting list and the hint in Settings.
+    - **Tests.** 886 database checks, 0 failures; `e2e/test-new.js` as owner, manager and staff.
+    - **Live.** Applied 25 Dec at 8:50 pm Manila (`sale_keeps_reserved_pieces`, 20261225125051). The functions and their
+      grants match the tested copy exactly (md5), and the app can't call `make_sale`. No reservation was open. Tried on the
+      live shop in a transaction that was undone, on a device with 8 on the shelf and 3 held: the owner's sale of 6 to
+      someone else was refused ("Only 5 of … free to sell (3 reserved)"), the 5 free ones sold, one more was refused
+      ("None of …"), Sell anyway took 1 off the reservation, the customer's own pick-up of 1 sold, and Sell anyway on the
+      last piece cancelled the reservation with no sale on it.
 
 ## Decisions the owner made
 
@@ -480,6 +511,9 @@ the bottom. Commits on `main` hold the code for each step.
   Reseller, no reseller list and no price lists. Only the owner and the manager sell at reseller prices. The finance
   report shows the reseller orders.
 - (25 Dec) Resellers pay at checkout: a sale at reseller prices is never Not paid yet (see item 36).
+- (25 Dec) Pieces reserved for a customer can't be sold to someone else, except by the owner or manager with Sell anyway,
+  which takes them off that reservation. They stay protected while the register may sell more than the stock count (see
+  item 39).
 
 ## Live state at hand-off (11 Nov 2026)
 

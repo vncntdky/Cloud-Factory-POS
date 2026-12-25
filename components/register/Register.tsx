@@ -6,7 +6,8 @@
 // the database prices the sale again when it's completed. Owners and managers can tick Reseller price
 // and type each price, paid at checkout (no "Not paid yet"); the database checks them.
 // Sell on a reservation puts its pieces in the cart; one sale can take several of the same customer (lib/holds.ts), and
-// the database closes each one with the sale.
+// the database closes each one with the sale. Pieces reserved for anyone else stay on the shelf: the database refuses the
+// sale. Owners and managers can Sell anyway, after seeing whose reservation gives up how many.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -27,7 +28,7 @@ import {
   toCents,
   type SaleMethod,
 } from "@/lib/format";
-import { customerHolds, heldPieces, sellHold, withoutHeld, type Hold } from "@/lib/holds";
+import { customerHolds, giveUp, heldPieces, sellHold, withoutHeld, type Hold } from "@/lib/holds";
 import { photoThumb } from "@/lib/photos";
 
 export type RegisterProduct = {
@@ -40,7 +41,7 @@ export type RegisterProduct = {
   on_hand: number;
   category_id: string | null;
   photo_path: string | null;
-  /** Pieces held for customers (reservations); they can't be sold to anyone else. */
+  /** Pieces held for customers (reservations); only an owner or manager can sell them to anyone else. */
   reserved: number;
 };
 
@@ -54,6 +55,8 @@ export type RegisterProps = {
   canEditProducts: boolean;
   /** Owners and managers: the Reseller price switch at checkout. */
   canResell: boolean;
+  /** Owners and managers: Sell anyway, for pieces reserved for someone else. */
+  canSellReserved: boolean;
   /** Buyers who still owe, suggested in the buyer field. */
   buyerNames: string[];
   /** Every active reservation, oldest first. */
@@ -97,6 +100,7 @@ export function Register({
   allowNegative,
   canEditProducts,
   canResell,
+  canSellReserved,
   buyerNames,
   holds,
   reservationId = null,
@@ -188,8 +192,22 @@ export function Register({
   const buyer = typedBuyer ?? heldFor ?? "";
   /** Reserved pieces of a product that are for other customers. */
   const heldForOthers = (p: RegisterProduct) => p.reserved - heldPieces(theirs, p.id);
-  /** Pieces that can go in this sale: on the shelf, minus what's held for other customers. */
+  /** Pieces that can go in this sale: on the shelf, minus what's held for other customers. The database checks it again. */
   const free = (p: RegisterProduct) => p.on_hand - heldForOthers(p);
+  /** Selling past the count (Settings) skips the count, never what is reserved for someone else. */
+  const limited = (p: RegisterProduct) => !allowNegative || heldForOthers(p) > 0;
+  /** The cart holds more than can go in this sale: another phone sold or reserved pieces since, or they were added anyway. */
+  const tooMany = (p: RegisterProduct) => limited(p) && qtyOf(p.id) > free(p);
+  /** Sell anyway can cover this many: the pieces short are on the shelf, reserved for someone else. */
+  const canTake = (p: RegisterProduct, qty: number) =>
+    canSellReserved && heldForOthers(p) > 0 && (allowNegative || qty <= p.on_hand);
+  /** What is left for this sale, as the database says it: "Only 1 of … free to sell (3 reserved)". Without a name on the
+   *  product's own cart line. */
+  function leftToSell(p: RegisterProduct, name = "") {
+    const others = heldForOthers(p);
+    if (free(p) <= 0 && others <= 0) return name ? `${name} is out of stock` : "Out of stock";
+    return `${free(p) > 0 ? `Only ${free(p)}` : "None"}${name && ` of ${name}`} free to sell${others > 0 ? ` (${others} reserved)` : ""}`;
+  }
   /** Fewer pieces in the cart than the customer reserved: these stay reserved after the sale. The database takes only the
    *  pieces sold off the reservation, because the rest is still promised (maybe paid for); ✕ on the product cancels it. */
   const staysReserved = (id: string) => Math.max(0, heldPieces(selling, id) - qtyOf(id));
@@ -199,20 +217,19 @@ export function Register({
     setHoldIds([]);
   }
 
-  function add(p: RegisterProduct, n = 1) {
+  function add(p: RegisterProduct, n = 1, anyway = false) {
     const next = qtyOf(p.id) + n;
-    if (!allowNegative && next > free(p)) {
+    if (!anyway && limited(p) && next > free(p)) {
       toast({
-        text:
-          free(p) <= 0
-            ? `${productLabel(p)} is ${heldForOthers(p) > 0 && p.on_hand > 0 ? "all reserved" : "out of stock"}`
-            : `Only ${free(p)} of ${productLabel(p)} free to sell${heldForOthers(p) > 0 ? ` (${heldForOthers(p)} reserved)` : ""}`,
+        text: leftToSell(p, productLabel(p)),
         icon: "alert",
+        // Checkout then says whose reservation gives up the piece, and asks again.
+        ...(canTake(p, next) ? { actionLabel: "Add anyway", onAction: () => add(p, n, true) } : {}),
       });
       return false;
     }
     setLines((ls) =>
-      ls.some((l) => l.id === p.id) ? ls.map((l) => (l.id === p.id ? { ...l, qty: next } : l)) : [...ls, { id: p.id, qty: next }],
+      ls.some((l) => l.id === p.id) ? ls.map((l) => (l.id === p.id ? { ...l, qty: l.qty + n } : l)) : [...ls, { id: p.id, qty: n }],
     );
     setError(null);
     return true;
@@ -223,6 +240,7 @@ export function Register({
   function remove(id: string) {
     setLines((ls) => ls.filter((l) => l.id !== id));
     setHoldIds(selling.filter((h) => h.productId !== id).map((h) => h.id));
+    setError(null);
   }
 
   function setQty(id: string, qty: number) {
@@ -231,14 +249,14 @@ export function Register({
       return;
     }
     const p = byId.get(id);
-    if (p && !allowNegative && qty > free(p)) {
-      toast({
-        text: `Only ${free(p)} of ${productLabel(p)} free to sell${heldForOthers(p) > 0 ? ` (${heldForOthers(p)} reserved)` : ""}`,
-        icon: "alert",
-      });
+    // One less always works: with 4 in the cart and 1 free, the way down is through 3. One more of a reserved piece works
+    // for who can sell it anyway: the line and Checkout say so.
+    if (p && limited(p) && qty > qtyOf(id) && qty > free(p) && !canTake(p, qty)) {
+      toast({ text: leftToSell(p, productLabel(p)), icon: "alert" });
       return;
     }
     setLines((ls) => ls.map((l) => (l.id === id ? { ...l, qty } : l)));
+    setError(null);
   }
 
   /** Tapping a tile: not in the cart → add 1; already in the cart → take it out (Undo puts it back). */
@@ -382,6 +400,13 @@ export function Register({
   const buyerName = buyer.trim().replace(/\s+/g, " ");
   // Reserved pieces are sold in their customer's name (or with no name): the database refuses another one.
   const wrongBuyer = heldFor !== null && buyerName !== "" && buyerKey(buyerName) !== buyerKey(heldFor);
+  /** Sell anyway: the pieces this sale takes from other customers' reservations, and whose. Empty when it can't or needn't. */
+  const over = cart.filter((l) => tooMany(l.product));
+  const takes = over.every((l) => canTake(l.product, l.qty))
+    ? over.flatMap((l) =>
+        giveUp(holds.filter((h) => h.productId === l.id && !theirs.includes(h)), l.qty - free(l.product)).map((t) => ({ ...t, product: l.product })),
+      )
+    : [];
   // Tiles get a photo area once any product has a photo, so the grid stays even.
   const showPhotos = useMemo(() => products.some((p) => p.photo_path), [products]);
 
@@ -414,7 +439,8 @@ export function Register({
     sheetRef.current?.showModal();
   }
 
-  async function charge() {
+  /** anyway: Sell anyway, with the reserved pieces `takes` shows. Charge never takes any. */
+  async function charge(anyway = false) {
     if (blockedReason || busy) return;
     setBusy(true);
     setError(null);
@@ -433,6 +459,7 @@ export function Register({
       ageVerified: ageOk,
       customerName: buyerName,
       reservationIds: selling.map((h) => h.id),
+      ...(anyway ? { takeReserved: takes.map((t) => ({ reservationId: t.hold.id, pieces: t.pieces })) } : {}),
     }).catch(() => ({ ok: false as const, error: "Couldn't reach the server. Check your connection and try again." }));
     setBusy(false);
     if (!res.ok) {
@@ -475,9 +502,17 @@ export function Register({
             <span className="t-sm muted">
               <Money cents={priceOf(l.product)} /> each
               {resell && typedCents(l.product) !== null && " · reseller"}
-              {!allowNegative && l.qty >= l.product.on_hand && " · last in stock"}
+              {!allowNegative && l.qty === l.product.on_hand
+                ? " · last in stock"
+                : limited(l.product) && l.qty === free(l.product) && ` · no more free to sell (${heldForOthers(l.product)} reserved)`}
               {staysReserved(l.id) > 0 && ` · ${staysReserved(l.id)} more stay${staysReserved(l.id) === 1 ? "s" : ""} reserved`}
             </span>
+            {tooMany(l.product) && (
+              <span className="field__error">
+                <Icon name="alert" />
+                {leftToSell(l.product)}
+              </span>
+            )}
           </div>
           <div className="qty" role="group" aria-label={`Quantity of ${productLabel(l.product)}`}>
             <button
@@ -619,7 +654,7 @@ export function Register({
               const out = avail <= 0;
               const low = !out && avail <= 3;
               // A tile in the cart stays tappable (to take it out); change its quantity in the cart.
-              const soldOut = !allowNegative && q === 0 && out;
+              const soldOut = limited(p) && q === 0 && out;
               return (
                 <button
                   key={p.id}
@@ -1008,18 +1043,46 @@ export function Register({
               <span className="t-sm muted">I checked a valid ID, or they look well over {minAge + 7}.</span>
             </span>
           </label>
-
-          {error && (
+        </div>
+        <footer className="sheet__foot checkout-foot">
+          {/* Beside Charge, not at the end of the form: there it was off the screen on a phone. */}
+          {(error || takes.length > 0) && (
             <div className="notice notice--danger" role="alert">
               <Icon name="alert" />
               <div>
-                <p className="notice__title">Not charged.</p>
-                <p>{error}</p>
+                <p className="notice__title">{error ? "Not charged." : "Reserved for someone else."}</p>
+                {error && <p>{error}</p>}
+                {takes.length > 0 && (
+                  <div className="checkout-takes">
+                    {takes.map(({ hold: h, pieces: n, product: p }) => (
+                      <p key={h.id}>
+                        <strong>{h.customerName}</strong>: {h.qty} {over.length > 1 ? productLabel(p) : (p.variant ?? p.name)} reserved. Sell
+                        anyway takes{" "}
+                        {n < h.qty
+                          ? `${n}, ${h.qty - n} stay${h.qty - n === 1 ? "s" : ""} reserved.`
+                          : `${n === 1 ? "it" : "them all"} and cancels the reservation.`}
+                        {h.until && ` Hold until ${h.until}${h.late ? " (past)" : ""}.`}
+                        {h.note && ` “${h.note}”`}
+                      </p>
+                    ))}
+                  </div>
+                )}
               </div>
+              {takes.length > 0 && (
+                <div className="notice__actions">
+                  <button
+                    type="button"
+                    className="btn btn--danger btn--sm"
+                    aria-disabled={!!blockedReason || busy || undefined}
+                    aria-describedby={blockedReason ? "co-blocked" : undefined}
+                    onClick={() => charge(true)}
+                  >
+                    Sell anyway
+                  </button>
+                </div>
+              )}
             </div>
           )}
-        </div>
-        <footer className="sheet__foot checkout-foot">
           <dl className="dl checkout-foot__totals">
             {resell && regularTotal !== subtotal && (
               <>
@@ -1046,7 +1109,7 @@ export function Register({
             aria-disabled={!!blockedReason || busy || undefined}
             aria-busy={busy || undefined}
             aria-describedby={blockedReason ? "co-blocked" : undefined}
-            onClick={charge}
+            onClick={() => charge()}
           >
             {busy ? (unpaid ? "Saving…" : "Charging…") : unpaid ? `Save · owes ${pesos2(total)}` : `Charge ${pesos2(total)}`}
           </button>

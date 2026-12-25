@@ -512,6 +512,25 @@ http
           const total = RESELLER ? items.reduce((n, i) => n + i.quantity * (i.price_cents ?? 35000), 0) : 105000;
           const made = madeSales.get(body.p?.client_ref);
           if (made) return send(res, 200, { ...made.answer, repeat: true });
+          // As public.make_sale: pieces held by any reservation but the ones sent stay on the shelf. Sell anyway
+          // (take_reserved, owner and manager): the pieces short come off the reservations it names, the newest first and
+          // never more than it says, when the sale goes through (`off`).
+          const anyway = body.p?.take_reserved ?? {};
+          if (role === "cashier" && Object.keys(anyway).length > 0)
+            return send(res, 403, { code: "42501", message: "Selling pieces reserved for someone else needs an owner or manager" });
+          const pcs = Object.fromEntries(items.map((i) => [i.product_id, i.quantity]));
+          const off = [];
+          for (const q of products.filter((x) => pcs[x.id])) {
+            const others = reservations.filter((r) => r.product_id === q.id && r.status === "active" && !(body.p_reservations ?? []).includes(r.id));
+            const h = others.reduce((n, r) => n + r.qty, 0);
+            let short = Math.min(pcs[q.id] - (q.on_hand - h), h);
+            for (const r of [...others].reverse()) {
+              const n = Math.min(short, anyway[r.id] ?? 0, r.qty);
+              if (n > 0) off.push([r, n]), (short -= n);
+            }
+            if (short > 0)
+              return send(res, 400, { code: "22023", message: `${q.on_hand > h ? `Only ${q.on_hand - h}` : "None"} of ${q.brand} ${q.name} · ${q.variant} free to sell (${h} reserved)` });
+          }
           // sell_reservations, as the database does: one customer a sale, the reservations sent fill in order from the
           // pieces sold, and one that gets fewer than it holds stays active with the rest.
           const key = (n) => (n ?? "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -523,13 +542,13 @@ http
           const id = `55555555-0000-4000-8000-${madeSales.size ? `0000000001${String(madeSales.size).padStart(2, "0")}` : "0000000000aa"}`;
           const answer = { id, sale_number: 9, total_cents: total, change_cents: null, balance_cents: 0, reseller: body.p?.reseller === true };
           madeSales.set(body.p?.client_ref, { answer, method: body.p?.payment_method });
-          const pcs = Object.fromEntries(items.map((i) => [i.product_id, i.quantity]));
           for (const r of sold) {
             const take = Math.min(r.qty, pcs[r.product_id] ?? 0);
             pcs[r.product_id] -= take;
             if (take === r.qty) Object.assign(r, { status: "sold", sale_id: id });
             else r.qty -= take;
           }
+          for (const [r, n] of off) n === r.qty ? (r.status = "cancelled") : (r.qty -= n);
           return send(res, 200, answer);
         }
         if (fn === "company_funds")

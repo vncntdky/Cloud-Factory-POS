@@ -10,7 +10,7 @@ import { requireActiveStaff } from "@/lib/auth";
 import { buyerKey } from "@/lib/format";
 import { heldPieces, type Hold } from "@/lib/holds";
 import { can } from "@/lib/permissions";
-import { eyebrowDate } from "@/lib/time";
+import { eyebrowDate, formatManilaDate, manilaToday } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -28,11 +28,19 @@ export default async function SellPage({ searchParams }: { searchParams: Promise
     supabase.from("categories").select("id, name").eq("active", true).order("sort_order").order("name"),
     supabase.from("settings").select("min_age, staff_discount_limit_cents, allow_negative_stock").maybeSingle(),
     supabase.rpc("collectibles"),
-    supabase.from("reservations").select("id, product_id, qty, customer_name").eq("status", "active").order("created_at"),
+    supabase.from("reservations").select("id, product_id, qty, customer_name, note, hold_until").eq("status", "active").order("created_at"),
   ]);
-  const holds: Hold[] = ((held.data ?? []) as { id: string; product_id: string; qty: number; customer_name: string }[]).map(
-    (r) => ({ id: r.id, productId: r.product_id, qty: r.qty, customerName: r.customer_name }),
-  );
+  type Held = { id: string; product_id: string; qty: number; customer_name: string; note: string | null; hold_until: string | null };
+  const today = manilaToday();
+  const holds: Hold[] = ((held.data ?? []) as Held[]).map((r) => ({
+    id: r.id,
+    productId: r.product_id,
+    qty: r.qty,
+    customerName: r.customer_name,
+    until: r.hold_until && formatManilaDate(r.hold_until),
+    late: r.hold_until !== null && r.hold_until < today,
+    note: r.note,
+  }));
   const s = settings.data as { min_age: number; staff_discount_limit_cents: number; allow_negative_stock: boolean } | null;
   const canEditProducts = can(profile, "editProducts");
   const buyerNames = new Map<string, string>();
@@ -78,6 +86,7 @@ export default async function SellPage({ searchParams }: { searchParams: Promise
             allowNegative={s?.allow_negative_stock ?? false}
             canEditProducts={canEditProducts}
             canResell={can(profile, "resellerPrices")}
+            canSellReserved={can(profile, "sellReserved")}
             buyerNames={[...buyerNames.values()].sort((a, b) => a.localeCompare(b))}
           />
         )}

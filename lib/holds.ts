@@ -2,8 +2,16 @@
 // ones Sell was tapped on, and public.sell_reservations closes them with the sale (it checks every rule again).
 import { buyerKey } from "@/lib/format";
 
-/** An active reservation: pieces held for a customer. */
-export type Hold = { id: string; productId: string; qty: number; customerName: string };
+/** An active reservation: pieces held for a customer. `until` is its Hold until day ("Sun 28 Dec"), `late` when that passed. */
+export type Hold = {
+  id: string;
+  productId: string;
+  qty: number;
+  customerName: string;
+  until: string | null;
+  late: boolean;
+  note: string | null;
+};
 
 type Line = { id: string; qty: number };
 
@@ -51,4 +59,19 @@ export function sellHold(holds: Hold[], hold: Hold, lines: Line[], tapped: strin
     tapped: again ? ids : [...ids, hold.id],
     putBack: same || before.length === 0 ? null : before[0].customerName,
   };
+}
+
+/**
+ * Sell anyway: which of one product's reservations (oldest first) give up `pieces` of it, and how many each. One past its
+ * Hold until day goes first, then the newest, so who asked first keeps theirs longest. The database takes at most this.
+ */
+export function giveUp(holds: Hold[], pieces: number): { hold: Hold; pieces: number }[] {
+  const out: { hold: Hold; pieces: number }[] = [];
+  for (const hold of [...holds].reverse().sort((a, b) => Number(b.late) - Number(a.late))) {
+    const n = Math.min(pieces, hold.qty);
+    if (n <= 0) break;
+    out.push({ hold, pieces: n });
+    pieces -= n;
+  }
+  return out;
 }

@@ -2379,6 +2379,8 @@ a.attention-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .checkout-foot { flex-direction: column; align-items: stretch; gap: var(--space-3); }
 .checkout-foot__totals .dl__total { font-size: 20px; }
 .checkout-foot__why { text-align: center; }
+/* Sell anyway: whose reservations give up pieces. A long list scrolls on its own, so Charge and the form stay on the screen. */
+.checkout-takes { display: flex; flex-direction: column; gap: var(--space-1); max-height: 22dvh; margin-top: var(--space-1); overflow-y: auto; }
 .btn[aria-disabled="true"] { opacity: .6; cursor: not-allowed; }
 
 .sale-done { align-items: center; text-align: center; padding-top: var(--space-2); padding-bottom: var(--space-2); }

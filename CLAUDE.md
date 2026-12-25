@@ -57,6 +57,11 @@ under Help & SOPs).
   sold with that sale's id, all of one customer (buyer key); a sale that would close another customer's is refused.
   Fewer pieces than held: `qty` goes down by the pieces sold, the rest stays active. The cart remembers the reservations
   Sell was tapped on; `close_reservation` is for cancelling.
+  **A sale can't take pieces held for other customers** (`20261225020000_sale_keeps_reserved_pieces.sql`): `complete_sale`
+  and `sell_reservations` are thin wrappers over the internal `make_sale(p, p_selling)`, where every sale rule lives (change
+  it there). It locks the product rows first, then reads the reservations; `reserve_product` locks the same row. Also while
+  `settings.allow_negative_stock` is on. Sell anyway: `p.take_reserved` = `{reservation id: pieces that may come off it}`,
+  owner and manager only (42501); only what the sale needs comes off, one with nothing left is cancelled (`sale_id` null).
 - **Landed cost** per piece = its cost + the batch's restocking fees (shipping, tax, MOOE, other) ÷ pieces received.
 - **Finance** (`supabase/migrations/20261118000000_finance.sql`, `lib/finance.ts`, Sales → Finance):
   - Profit & loss is accrual; cash flow is cash; balance: cash + receivables + inventory + stock on the way =
@@ -139,7 +144,7 @@ under Help & SOPs).
    `supabase/tests/fixtures/`; they wipe the test shop, so nothing runs after them).
 2. **Database tests** on a throwaway local Postgres 16 (needs the `postgresql` package; any data dir):
    `PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash supabase/tests/run.sh` → prints `failures | checks`
-   (836 checks, 0 failures at hand-off).
+   (886 checks, 0 failures at hand-off).
 3. **Apply live** with the Supabase connector's `apply_migration` (same SQL). Changes that delete or update
    data may ask the owner to confirm.
 4. **Live data checks** as the owner, read-only, in a transaction:

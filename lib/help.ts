@@ -38,6 +38,7 @@ export const WHO_DOES_WHAT: { task: string; owner: boolean; manager: boolean; st
   { task: "Add products, change prices and costs", owner: true, manager: true, staff: false },
   { task: "Give a discount above the staff limit", owner: true, manager: true, staff: false },
   { task: "Sell at reseller prices", owner: true, manager: true, staff: false },
+  { task: "Sell pieces reserved for someone else (Sell anyway)", owner: true, manager: true, staff: false },
   { task: "Order and receive stock, pay suppliers, count, record losses, fix stock", owner: true, manager: true, staff: false },
   { task: "Void a sale, see past days", owner: true, manager: true, staff: false },
   { task: "Expenses, dashboard, Finance (view)", owner: true, manager: true, staff: false },
@@ -372,6 +373,15 @@ export const SOPS: Sop[] = [
           "If they cancel or don't answer, tap ✕ next to their name and confirm. The pieces are free to sell again.",
         ],
       },
+      {
+        title: "When someone else wants the reserved pieces (owner or manager)",
+        steps: [
+          "On Sell, tap the product. When it says how many are free to sell, tap Add anyway. (In Checkout, just use +.)",
+          "Read the red note in Checkout: whose reservation gives up the pieces, how many, until when they are held, and any note, such as a deposit.",
+          "If that is all right, tap Sell anyway, not Charge. The pieces come off that reservation. One with nothing left is cancelled.",
+          "Tell that customer.",
+        ],
+      },
     ],
     notes: [
       {
@@ -380,10 +390,10 @@ export const SOPS: Sop[] = [
       },
       {
         label: "Always start with Sell next to their name",
-        text: "Rung up without it, the reservation stays open and the app keeps holding pieces that are gone. If that happened, tap ✕ next to their name.",
+        text: "Without it, the app only sells pieces that are free, and the reservation stays open. If that happened, tap ✕ next to their name.",
       },
     ],
-    check: "Reserved pieces can't be sold to anyone else, so cancel reservations that are no longer needed.",
+    check: "The app won't sell reserved pieces to anyone else unless the owner or a manager taps Sell anyway, so cancel reservations that are no longer needed.",
   },
   {
     no: 8,
@@ -417,8 +427,8 @@ export const SOPS: Sop[] = [
         text: "Read the reason. “Only N left” means the shelf count is wrong: sell what's there and ask a manager to count it (SOP 5).",
       },
       {
-        label: "If it says free to sell or all reserved",
-        text: "When you add a product, “Only N of … free to sell (M reserved)” or “… is all reserved” means the other pieces are held for customers. Open the product's Reserved card (SOP 7) before selling them to someone else.",
+        label: "If it says free to sell (M reserved)",
+        text: "Those pieces are held for other customers. It can also show when you tap Charge, if another phone reserved them just now. The screen then shows what is left: use − or take the product out, and tap Charge again. If this customer reserved them, start with Sell next to their name (SOP 7). Only the owner or a manager can sell them to someone else anyway (SOP 7).",
       },
       {
         label: "A reseller order",
@@ -736,7 +746,7 @@ export const SOPS: Sop[] = [
           "Go to Settings & staff. Under Shop, set the Shop name, Address on receipts and Receipt message. They print on every receipt.",
           "Minimum age: the age the cashier confirms on every sale (18 to 30; the Philippines' Vape Law sets 18).",
           "Staff discount limit: the most Staff can take off one sale, in pesos (0 = no discounts). Owners and managers have no limit.",
-          "Leave “Let the register sell more than the stock count” unticked, so mistakes in the count show up. Tick it only while you're still entering stock, then untick it.",
+          "Leave “Let the register sell more than the stock count” unticked, so mistakes in the count show up. Tick it only while you're still entering stock, then untick it. Reserved pieces stay protected even while it's ticked.",
           "Tap Save settings.",
         ],
       },
@@ -1437,7 +1447,7 @@ export const PROBLEMS: { see: string; doThis: string; managers?: boolean }[] = [
   },
   { see: "No Restock tab, no costs, no Dashboard or Finance", doThis: "You're signed in as Staff. Ask the owner if your role should change." },
   {
-    see: "“Only N left” or “Only N of … free to sell” at Sell, but the shelf has more",
+    see: "“Only N left”, “Only N of … free to sell” or “None of … free to sell” at Sell, but the shelf has more",
     doThis: "If it says (M reserved), those pieces are held for a customer: open the product and check Reserved (SOP 7). Otherwise sell what the app allows, then a manager counts it (SOP 5) or receives the missing delivery (SOP 3).",
   },
   { see: "Wrong flavour, price or quantity rung up", doThis: "Void the sale and ring it up again (SOP 10). Staff: ask a manager." },

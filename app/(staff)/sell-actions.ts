@@ -1,9 +1,9 @@
 "use server";
 
 // The register's one write: complete a sale through public.complete_sale, which prices the cart
-// from the database, checks stock, the age check and the staff discount limit, takes the stock
-// off and returns the sale number. The register sends product ids and quantities, and for a reseller
-// sale (owner or manager) each item's price; the database checks every rule.
+// from the database, checks stock and the pieces reserved for other customers, the age check and the
+// staff discount limit, takes the stock off and returns the sale number. The register sends product ids
+// and quantities, and for a reseller sale (owner or manager) each item's price; the database checks every rule.
 // "Not paid yet" (unpaid) needs the buyer's name; the total then shows in Collectibles. A reseller sale is never
 // Not paid yet: it is paid at checkout.
 // Selling reservations goes through public.sell_reservations instead: the same sale, and it closes them with it.
@@ -26,6 +26,8 @@ export type SaleInput = {
   customerName: string;
   /** The reservations being sold, all of one customer: they close with this sale. */
   reservationIds?: string[];
+  /** Sell anyway (owners and managers): pieces that may come off other customers' reservations, as the register showed. */
+  takeReserved?: { reservationId: string; pieces: number }[];
   /** Reseller price (owners and managers): each item carries its price, no discount, the reseller's name, paid now. */
   reseller?: boolean;
 };
@@ -79,6 +81,10 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
   if (!Array.isArray(reservations) || !reservations.every(isUuid)) {
     return { ok: false, error: "Something went wrong. Please try again." };
   }
+  const take = input.takeReserved ?? [];
+  if (!Array.isArray(take) || !take.every((t) => isUuid(t.reservationId) && Number.isInteger(t.pieces) && t.pieces > 0)) {
+    return { ok: false, error: "Something went wrong. Please try again." };
+  }
   if (!input.ageVerified) return { ok: false, error: "Check the customer's ID first." };
 
   let staff;
@@ -102,11 +108,17 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
     age_verified: input.ageVerified,
     customer_name: buyer,
     reseller,
+    ...(take.length > 0 ? { take_reserved: Object.fromEntries(take.map((t) => [t.reservationId, t.pieces])) } : {}),
   };
   const { data, error } = await (reservations.length > 0
     ? staff.supabase.rpc("sell_reservations", { p, p_reservations: reservations })
     : staff.supabase.rpc("complete_sale", { p }));
-  if (error) return { ok: false, error: friendlyError(error) };
+  if (error) {
+    // Refused, often because another phone sold or reserved the pieces after Sell was opened here: this answer brings the
+    // register fresh counts. Not when the database couldn't be reached (no code): the page wouldn't load either.
+    if (error.code) revalidatePath("/");
+    return { ok: false, error: friendlyError(error) };
+  }
 
   const r = data as {
     id: string;
