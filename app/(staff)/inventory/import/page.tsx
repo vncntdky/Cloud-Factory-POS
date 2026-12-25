@@ -62,7 +62,7 @@ export default async function ImportProductsPage() {
             </dl>
             <p className="t-sm muted">
               Products already in the app (same brand, product and flavour) are skipped, never changed. Pieces aren&apos;t
-              imported: receive them with Restock → Receive batch.
+              imported: receive them with Stock → Next batch → Receive batch.
             </p>
           </section>
           <ImportProducts />

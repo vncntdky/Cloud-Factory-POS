@@ -77,8 +77,8 @@ select pg_temp.check('risk: anon can''t run risk_report or review_risk; the inte
   and not has_function_privilege('anon', 'public.review_risk(text, int, text)', 'execute')
   and has_function_privilege('authenticated', 'public.risk_report()', 'execute')
   and has_function_privilege('authenticated', 'public.review_risk(text, int, text)', 'execute')
-  and not has_function_privilege('authenticated', 'public.risk_at(timestamptz)', 'execute')
-  and not has_function_privilege('authenticated', 'public.risk_at_base(timestamptz)', 'execute')
+  and not has_function_privilege('authenticated', 'public.risk_at(timestamptz, boolean)', 'execute')
+  and to_regprocedure('public.risk_at_base(timestamptz)') is null   -- its body is in risk_at since 25 Dec
   and not has_function_privilege('authenticated', 'public.risk_tri_cdf(float8, float8, float8, float8)', 'execute')
   and not has_function_privilege('authenticated', 'public.risk_tri_excess(float8, float8, float8, float8)', 'execute')
   and not has_table_privilege('authenticated', 'public.risk_reviews', 'select')
@@ -163,14 +163,14 @@ select public.risk_at(:'rk_now') as rk, public.batch_plan_at(:'rk_now') as rk_pl
 
 -- ───────── The shape (lib/risk.ts RiskReport) ─────────
 select pg_temp.check('risk: the report has exactly the RiskReport keys',
-  pg_temp.rk_keys(:'rk'::jsonb) = 'concentration,credit,empty_day_cents,next_batch,payout,register,review,run_at,stock,tax,today,total_expected_cents'
+  pg_temp.rk_keys(:'rk'::jsonb) = 'concentration,credit,empty_day_cents,next_batch,payout,register,review,run_at,stock,tax,to_do,today,total_expected_cents'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'review') = 'due,last_at'
   and (select bool_and(pg_temp.rk_keys(r) = 'expected_cents,facts,id,impact_cents,likelihood,likelihood_from,rank,reviewed,status')
          from jsonb_array_elements(:'rk'::jsonb -> 'register') r)
   and (select array_agg(r ->> 'id' order by r ->> 'id') from jsonb_array_elements(:'rk'::jsonb -> 'register') r)
       = array['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7']);
 select pg_temp.check('risk: next_batch, pick-up, what-ifs and statuses have the contract''s keys',
-  pg_temp.rk_keys(:'rk'::jsonb -> 'next_batch') = 'batch_no,cost_cents,fund_now_cents,pickup,short_at_order_cents,source,status,terms,wait_cost_at_order_cents,wait_days_at_order,what_if'
+  pg_temp.rk_keys(:'rk'::jsonb -> 'next_batch') = 'batch_no,cost_cents,days_late,devices,expected_on,fund_now_cents,order_at_pods,order_by,order_by_status,pickup,pods,pods_left,short_at_order_cents,source,status,terms,to_pay,wait_cost_at_order_cents,wait_days_at_order,what_if'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'next_batch' -> 'pickup') = 'e_short_cents,from,mean_cents,p20_cents,p50_cents,p5_cents,p_short,to,wait_cost_cents,wait_days'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'next_batch' -> 'what_if') = 'fast_delivery_p_short,slow_collections_p_short'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'next_batch' -> 'status') = 'at_order,pickup,wait'
@@ -178,7 +178,7 @@ select pg_temp.check('risk: next_batch, pick-up, what-ifs and statuses have the 
 select pg_temp.check('risk: stock, payout, concentration and tax have the contract''s keys',
   pg_temp.rk_keys(:'rk'::jsonb -> 'stock') = 'days_left,delay_day_cents,empty_at,if_ordered_now,late_batches,order_by,order_by_status,pace,pods_on_hand'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'stock' -> 'if_ordered_now') = 'cents,empty_days,spread_cents,spread_empty_days'
-  and pg_temp.rk_keys(:'rk'::jsonb -> 'payout') = 'can_pay_back_cents,hold_cents,last_release,next_batch_cents,owed_owner_cents,reserve_cents,reserve_due,reserve_for,running_costs_guess,running_costs_month_cents,safe_cents,status,suggested_cents'
+  and pg_temp.rk_keys(:'rk'::jsonb -> 'payout') = 'can_pay_back_cents,can_pay_out_cents,hold_cents,kept_for_batch_cents,last_release,manager_cents,next_batch_cents,owed_owner_cents,owner_cents,reserve_cents,reserve_due,reserve_for,running_costs_guess,running_costs_month_cents,safe_cents,status,suggested_cents,suppliers_cents,tax_cents,why'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'payout' -> 'reserve_for') = 'batch_no,min_cents,suggested_cents'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'payout' -> 'last_release') = 'cents,on'
   and pg_temp.rk_keys(:'rk'::jsonb -> 'payout' -> 'status') = 'reserve,suggested'
@@ -200,14 +200,28 @@ select pg_temp.check('risk: red from ₱ an empty day, amber from ₱100, else g
   and (select bool_and(r ->> 'status' = case when (r ->> 'expected_cents')::int >= (:'rk'::jsonb ->> 'empty_day_cents')::int then 'red'
                                              when (r ->> 'expected_cents')::int >= 10000 then 'amber' else 'green' end)
          from jsonb_array_elements(:'rk'::jsonb -> 'register') r));
--- 3 pods left at about 0.85 a day: empty in about 3.5 days, ordered now it comes in 5 to 10 days, usually 7
-select pg_temp.check('risk: R1 with nothing on the way and the order-by passed: sure to happen, (now + 7 days − empty) × ₱ an empty day',
+-- 3 pods left at about 0.85 a day: empty in about 3.5 days on average, ordered now it comes in 5 to 10 days, usually 7.
+-- (25 Dec) by the order-by day's odds. For 3 pods they have a short form, worked out here apart from the function: the
+-- chance fewer than 3 are wanted by day t is q^r × (1 + r(1 − q) + r(r + 1)/2 × (1 − q)²), q = 1 / f, r = pace × t / (f − 1),
+-- f = swing × (1 + t / days seen, at least 7), against the chance the batch isn't here yet, over the 10 days in hundredths
+with p as (select (:'rk_plan'::jsonb -> 'pace' ->> 'pods')::float8 as pace, (:'rk_plan'::jsonb -> 'pace' ->> 'swing')::float8 as swing,
+                  greatest(7, (:'rk_plan'::jsonb -> 'pace' ->> 'days_seen')::int) as seen),
+     x as (select u.t, 1 / (p.swing * (1 + u.t / p.seen)) as q, p.pace * u.t / (p.swing * (1 + u.t / p.seen) - 1) as r
+             from p, (select (i - 0.5)::float8 / 100 as t from generate_series(1, 1000) i) u)
+select sum((1 - power(x.q, x.r) * (1 + x.r * (1 - x.q) + x.r * (x.r + 1) / 2 * (1 - x.q) ^ 2))
+           * case when x.t <= 5 then 1 when x.t <= 7 then 1 - (x.t - 5) ^ 2 / 10 else (10 - x.t) ^ 2 / 15 end) / 100 as rk_empty
+  from x \gset
+select pg_temp.check('risk: R1 with nothing on the way and the order-by passed: likely as the plan''s out_first_now; likely × cost = the average empty days × ₱ an empty day, as the short form for 3 pods has it; red',
   (:'rk_plan'::jsonb -> 'target' ->> 'order_by_status') = 'red' and :'rk_plan'::jsonb -> 'on_the_way' = '[]'::jsonb
-  and (pg_temp.rk_row(:'rk', 'R1') ->> 'likelihood')::numeric = 1
-  and abs((pg_temp.rk_row(:'rk', 'R1') ->> 'impact_cents')::numeric
-          - extract(epoch from :'rk_now'::timestamptz + interval '7 days' - (:'rk_plan'::jsonb ->> 'empty_at')::timestamptz) / 86400
-            * (:'rk_shelf'::jsonb ->> 'empty_day_cents')::numeric) <= 1
-  and (pg_temp.rk_row(:'rk', 'R1') ->> 'expected_cents') = (pg_temp.rk_row(:'rk', 'R1') ->> 'impact_cents')
+  and (pg_temp.rk_row(:'rk', 'R1') ->> 'likelihood')::numeric = (:'rk_plan'::jsonb -> 'target' ->> 'out_first_now')::numeric
+  and (pg_temp.rk_row(:'rk', 'R1') ->> 'likelihood')::numeric between 0.85 and 0.9 and :rk_empty between 3.5 and 3.75
+  and abs((pg_temp.rk_row(:'rk', 'R1') ->> 'expected_cents')::numeric - :rk_empty * (:'rk'::jsonb ->> 'empty_day_cents')::numeric)
+      <= 0.01 * (:'rk'::jsonb ->> 'empty_day_cents')::numeric
+  and abs((pg_temp.rk_row(:'rk', 'R1') ->> 'likelihood')::numeric * (pg_temp.rk_row(:'rk', 'R1') ->> 'impact_cents')::numeric
+          - (pg_temp.rk_row(:'rk', 'R1') ->> 'expected_cents')::numeric) <= 1
+  and abs((pg_temp.rk_row(:'rk', 'R1') -> 'facts' ->> 'days')::numeric * (:'rk'::jsonb ->> 'empty_day_cents')::numeric
+          - (pg_temp.rk_row(:'rk', 'R1') ->> 'impact_cents')::numeric) <= 0.006 * (:'rk'::jsonb ->> 'empty_day_cents')::numeric
+  and pg_temp.rk_row(:'rk', 'R1') ->> 'status' = 'red'
   and (pg_temp.rk_row(:'rk', 'R1') -> 'facts' ->> 'arrival_at')::timestamptz = :'rk_now'::timestamptz + interval '7 days');
 select pg_temp.check('risk: R4 on a 5-7-10 delivery: 60% likely, a day late when late, expected 0.6 × ₱ an empty day',
   (pg_temp.rk_row(:'rk', 'R4') ->> 'likelihood')::numeric = 0.6
@@ -247,18 +261,19 @@ select pg_temp.check('risk: on pick-up the chance short and the fund 4 times in 
   and (:'rk'::jsonb -> 'next_batch' -> 'what_if' ->> 'fast_delivery_p_short')::numeric between 0 and 1
   and (:'rk'::jsonb -> 'next_batch' -> 'what_if' ->> 'slow_collections_p_short')::numeric between 0 and 1);
 -- Running costs: ₱500 over 20 days open = ₱25 a day = ₱750 a month (a starting guess under 30 days)
-select pg_temp.check('risk: payout: Safe to distribute is Finance''s; hold = cost − (P20 − fund) + a month of running costs (₱750); suggested ≤ safe',
+-- One payout figure since 25 Dec (it was hold = cost − (P20 − fund) + a month of running costs, suggested = the lower of safe
+-- and fund − hold). By hand: cash ₱4,000 = 11 pods and 2 Puffs in cash ₱4,000 + Zed's ₱600 − rent ₱500 − payout ₱100. The
+-- next batch, 18 pods + 6 devices + ₱100 of fees = ₱4,000 (more than its Minimum ₱1,850 and the ₱500 kept), takes it all.
+select pg_temp.check('risk: payout: Safe to distribute is Finance''s; Can pay out ₱0 = cash ₱4,000 − the next batch ₱4,000 (its Suggested, more than the ₱500 kept): "next_batch"; suggested and hold repeat the two figures, with no status; running costs ₱750 a month',
   (:'rk'::jsonb -> 'payout' ->> 'safe_cents')::numeric = (:'rk_fin'::jsonb ->> 'safe_to_distribute')::numeric
+  and (:'rk'::jsonb -> 'payout' ->> 'safe_cents')::numeric > 0
   and (:'rk'::jsonb -> 'payout' ->> 'running_costs_month_cents')::int = 75000
   and (:'rk'::jsonb -> 'payout' ->> 'running_costs_guess')::boolean
-  and (:'rk'::jsonb -> 'payout' ->> 'hold_cents')::numeric
-      = greatest(0, (:'rk'::jsonb -> 'next_batch' ->> 'cost_cents')::numeric
-                    - ((:'rk'::jsonb -> 'next_batch' -> 'pickup' ->> 'p20_cents')::numeric
-                       - (:'rk'::jsonb -> 'next_batch' ->> 'fund_now_cents')::numeric)) + 75000
-  and (:'rk'::jsonb -> 'payout' ->> 'suggested_cents')::numeric
-      = greatest(0, least((:'rk'::jsonb -> 'payout' ->> 'safe_cents')::numeric,
-                          (:'rk'::jsonb -> 'next_batch' ->> 'fund_now_cents')::numeric - (:'rk'::jsonb -> 'payout' ->> 'hold_cents')::numeric))
-  and (:'rk'::jsonb -> 'payout' ->> 'suggested_cents')::numeric <= (:'rk'::jsonb -> 'payout' ->> 'safe_cents')::numeric);
+  and (:'rk_fin'::jsonb ->> 'cash')::int = 400000
+  and (:'rk'::jsonb -> 'payout' ->> 'kept_for_batch_cents')::int = 400000
+  and (:'rk'::jsonb -> 'payout' ->> 'kept_for_batch_cents')::bigint = (:'rk_plan'::jsonb -> 'range' -> 'suggested' ->> 'cost_cents')::bigint
+  and :'rk'::jsonb -> 'payout' @> '{"can_pay_out_cents": 0, "owner_cents": 0, "manager_cents": 0, "why": "next_batch", "suggested_cents": 0, "hold_cents": 400000}'
+  and :'rk'::jsonb -> 'payout' -> 'status' -> 'suggested' = 'null'::jsonb);
 select pg_temp.check('risk: the reserve is Finance''s kept amount; the last payout ₱100; R6 = the part of it the next order isn''t covered for',
   (:'rk'::jsonb -> 'payout' ->> 'reserve_cents')::numeric = (public.funds_summary() ->> 'kept_cents')::numeric
   and (:'rk'::jsonb -> 'payout' ->> 'reserve_cents')::int = 50000
@@ -288,10 +303,15 @@ select pg_temp.check('risk: stock is the plan''s: pods on hand, pace, empty mome
   and :'rk'::jsonb -> 'stock' -> 'order_by' = :'rk_plan'::jsonb -> 'target' -> 'order_by'
   and :'rk'::jsonb -> 'stock' ->> 'order_by_status' = 'red'
   and (:'rk'::jsonb -> 'stock' ->> 'days_left')::numeric = round(3 / (:'rk_plan'::jsonb -> 'pace' ->> 'pods')::numeric, 2)
+  -- (25 Dec) counted from the average order-by, 7 days before the shelf empties; the order-by day itself keeps a spare
+  -- before that
   and (:'rk'::jsonb -> 'stock' -> 'if_ordered_now' ->> 'empty_days')::numeric
-      = round((extract(epoch from :'rk_now'::timestamptz - (:'rk_plan'::jsonb -> 'target' ->> 'order_by')::timestamptz) / 86400)::numeric, 2)
+      = round((extract(epoch from :'rk_now'::timestamptz - ((:'rk_plan'::jsonb ->> 'empty_at')::timestamptz - interval '7 days')) / 86400)::numeric, 2)
+  and (:'rk_plan'::jsonb -> 'target' ->> 'order_by')::timestamptz < (:'rk_plan'::jsonb ->> 'empty_at')::timestamptz - interval '7 days'
+  -- and over the order-by day's odds (busy days, slow deliveries) it is more: R1's average, as nothing is on the way
   and (:'rk'::jsonb -> 'stock' -> 'if_ordered_now' ->> 'spread_empty_days')::numeric
       > (:'rk'::jsonb -> 'stock' -> 'if_ordered_now' ->> 'empty_days')::numeric
+  and (:'rk'::jsonb -> 'stock' -> 'if_ordered_now' ->> 'spread_cents') = (pg_temp.rk_row(:'rk', 'R1') ->> 'expected_cents')
   and (:'rk'::jsonb -> 'stock' ->> 'delay_day_cents')::int = (:'rk'::jsonb ->> 'empty_day_cents')::int
   and :'rk'::jsonb -> 'stock' -> 'late_batches' = '[]'::jsonb);
 select pg_temp.check('risk: one product line on the shelf and no supplier on record: both amber; a week without delivery = 7 empty days, R5''s pesos',
@@ -391,6 +411,7 @@ select now() as rk_now \gset
 select public.risk_at(:'rk_now') as rk3, public.batch_plan_at(:'rk_now') as rk_plan3, public.finance_now() as rk_fin3 \gset
 select pg_temp.check('risk: the next batch is Batch 2 on the way: what it still owes (₱1,100); fund now = Finance''s plus what it owes',
   :'rk3'::jsonb -> 'next_batch' ->> 'source' = 'on_the_way' and (:'rk3'::jsonb -> 'next_batch' ->> 'batch_no')::int = 2
+  and :'rk3'::jsonb -> 'next_batch' -> 'to_pay' = '[2]'::jsonb and :'rk'::jsonb -> 'next_batch' -> 'to_pay' = 'null'::jsonb
   and (:'rk3'::jsonb -> 'next_batch' ->> 'cost_cents')::int = 110000
   and (:'rk3'::jsonb -> 'next_batch' ->> 'fund_now_cents')::numeric
       = (:'rk_fin3'::jsonb ->> 'cash')::numeric - (:'rk_fin3'::jsonb ->> 'tax_reserve')::numeric
@@ -406,7 +427,8 @@ select pg_temp.check('risk: a batch 3 days past its due day is red under late ba
   and :'rk3'::jsonb -> 'stock' -> 'late_batches' -> 0 ->> 'status' = 'red'
   and pg_temp.rk_keys(:'rk3'::jsonb -> 'stock' -> 'late_batches' -> 0) = 'batch_no,days_past_due,due_at,status');
 select pg_temp.check('risk: R1 with that batch already due before the pods run out: ₱0; the plan now targets Batch 3',
-  (pg_temp.rk_row(:'rk3', 'R1') ->> 'expected_cents')::int = 0 and (pg_temp.rk_row(:'rk3', 'R1') -> 'facts' ->> 'on_the_way')::boolean
+  (pg_temp.rk_row(:'rk3', 'R1') ->> 'expected_cents')::int = 0 and (pg_temp.rk_row(:'rk3', 'R1') ->> 'likelihood')::numeric = 0
+  and (pg_temp.rk_row(:'rk3', 'R1') -> 'facts' ->> 'on_the_way')::boolean
   and (:'rk_plan3'::jsonb -> 'target' ->> 'batch_no')::int = 3
   and (:'rk3'::jsonb -> 'payout' ->> 'suggested_cents')::numeric <= (:'rk3'::jsonb -> 'payout' ->> 'safe_cents')::numeric);
 -- The reserve with Batch 2 on the way is for Batch 3, the batch the plan sizes. Batch 2's ₱1,100 is held back in Safe to

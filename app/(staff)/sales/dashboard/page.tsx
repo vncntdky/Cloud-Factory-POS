@@ -1,7 +1,9 @@
-// Sales → Dashboard (owners and managers): how the shop is doing over a range. Unit economics
-// against the previous period, sales and profit over time, best sellers and slow movers, every
-// product's pace, and the busiest times. ?range = 7d | 30d | 90d | 12m, ?sort = the product table.
+// Sales → Reports → Trends (owners and managers; the Dashboard until 25 Dec, its address is the same): how the shop is
+// doing over a range. Unit economics against the previous period, sales and profit over time, best sellers and slow
+// movers, every product's pace (folded), and the busiest times. ?range = 7d | 30d | 90d | 12m, ?sort = the product table.
+import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ColumnChart } from "@/components/charts/ColumnChart";
 import { Heatmap, hourLabel, type HeatCell } from "@/components/charts/Heatmap";
 import { RankBars } from "@/components/charts/RankBars";
@@ -11,8 +13,9 @@ import { Kpi, KpiGrid } from "@/components/Kpi";
 import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
-import { Topbar } from "@/components/Topbar";
 import { CategoryFilter } from "@/components/dashboard/CategoryFilter";
+import { Fold } from "@/components/reports/Fold";
+import { ReportTop } from "@/components/reports/ReportTop";
 import { SalesNav } from "@/components/sales/SalesNav";
 import { requireActiveStaff } from "@/lib/auth";
 import { friendlyError } from "@/lib/db-errors";
@@ -22,6 +25,7 @@ import { daysLeftLabel, paceLabel } from "@/lib/restock";
 import { addDays, formatManilaDate, manilaToday } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Trends" };
 
 const RANGES = [
   { id: "7d", label: "7 days", days: 7, grain: "day" },
@@ -62,7 +66,7 @@ type ProductRow = {
   first_in: string | null;
   last_sold_at: string | null;
 };
-type Dashboard = { buckets: Bucket[]; current: Totals; previous: Totals; products: ProductRow[]; hours: HeatCell[] };
+type Trends = { buckets: Bucket[]; current: Totals; previous: Totals; products: ProductRow[]; hours: HeatCell[] };
 
 const DAY_MS = 86_400_000;
 
@@ -109,13 +113,13 @@ const SORTS = [
 ] as const;
 type Sort = (typeof SORTS)[number]["id"];
 
-export default async function DashboardPage({
+export default async function TrendsPage({
   searchParams,
 }: {
   searchParams: Promise<{ range?: string; sort?: string; cat?: string }>;
 }) {
   const { supabase, profile } = await requireActiveStaff();
-  if (!can(profile, "seeCosts")) return <NotAllowed title="Dashboard" what="The dashboard" />;
+  if (!can(profile, "seeCosts")) return <NotAllowed title="Trends" what="This report" />;
   const sp = await searchParams;
   const range = RANGES.find((r) => r.id === sp.range) ?? RANGES[1];
   const sort: Sort = SORTS.some((s) => s.id === sp.sort) ? (sp.sort as Sort) : "pieces";
@@ -147,11 +151,11 @@ export default async function DashboardPage({
   const heldBy = new Map<string, number>();
   for (const r of (held.data ?? []) as { product_id: string; qty: number }[])
     heldBy.set(r.product_id, (heldBy.get(r.product_id) ?? 0) + r.qty);
-  const d = data as Dashboard | null;
+  const d = data as Trends | null;
 
   const header = (
     <>
-      <SalesNav current="dashboard" />
+      <SalesNav current="reports" />
       <div className="filter-row" role="toolbar" aria-label="Range">
         {RANGES.map((r) => (
           <Link
@@ -174,20 +178,27 @@ export default async function DashboardPage({
     </>
   );
 
+  const page = (body: ReactNode) => (
+    <>
+      <ReportTop title="Trends" />
+      <Main>
+        <div className="stack stack-6 names-wrap">
+          {header}
+          {body}
+        </div>
+      </Main>
+    </>
+  );
+
   if (error || !d) {
-    return (
-      <>
-        <Topbar title="Dashboard" />
-        <Main>
-          <div className="notice notice--danger" role="alert">
-            <Icon name="alert" />
-            <div>
-              <p className="notice__title">Couldn&apos;t load the dashboard.</p>
-              <p>{friendlyError(error)}</p>
-            </div>
-          </div>
-        </Main>
-      </>
+    return page(
+      <div className="notice notice--danger" role="alert">
+        <Icon name="alert" />
+        <div>
+          <p className="notice__title">Couldn&apos;t load the trends.</p>
+          <p>{friendlyError(error)}</p>
+        </div>
+      </div>,
     );
   }
 
@@ -247,9 +258,14 @@ export default async function DashboardPage({
     days: (r) => (r.daysLeft === null ? Infinity : r.daysLeft),
   };
   const asc = sort === "days";
+  // Sold-out products last, whatever the list is sorted by: what is on the shelf is what can still be sold.
   const table = [...products].sort(
-    (a, b) => (asc ? key[sort](a) - key[sort](b) : key[sort](b) - key[sort](a)) || a.name.localeCompare(b.name),
+    (a, b) =>
+      Number(a.on_hand <= 0) - Number(b.on_hand <= 0) ||
+      (asc ? key[sort](a) - key[sort](b) : key[sort](b) - key[sort](a)) ||
+      a.name.localeCompare(b.name),
   );
+  const soldOut = table.filter((r) => r.on_hand <= 0).length;
 
   // Busiest slot, named in text.
   const peak = [...d.hours].sort((a, b) => b.sales - a.sales)[0];
@@ -264,381 +280,366 @@ export default async function DashboardPage({
         : `${MONTHS[Number(b.start.slice(5, 7)) - 1]} ${b.start.slice(0, 4)}`;
 
   if (c.sales === 0 && p.sales === 0) {
-    return (
-      <>
-        <Topbar title="Dashboard" />
-        <Main>
-          <div className="stack stack-6">
-            {header}
-            <EmptyState
-              title={`No sales in the last ${range.label}.`}
-              text="Pick a longer range, or check back once sales come in."
-            />
-          </div>
-        </Main>
-      </>
+    return page(
+      <EmptyState
+        title={`No sales in the last ${range.label}.`}
+        text="Pick a longer range, or check back once sales come in."
+      />,
     );
   }
 
-  return (
+  return page(
     <>
-      <Topbar title="Dashboard" />
-      <Main>
-        <div className="stack stack-6">
-          {header}
-
-          <section className="stack stack-3" aria-labelledby="units-t">
-            <h2 className="eyebrow" id="units-t">
-              {catName ?? "How the shop is doing"} · {formatManilaDate(from, { weekday: false })} –{" "}
-              {formatManilaDate(to, { weekday: false })}
-            </h2>
-            <KpiGrid aria-label="Unit economics">
-              <Kpi
-                variant="hero"
-                wide
-                label="Net sales"
-                value={<Money cents={c.sales_cents} />}
-                meta={<Delta now={c.sales_cents} before={p.sales_cents} label={prevLabel} />}
-              />
-              <Kpi
-                label="Gross profit"
-                value={<Money cents={profit} />}
-                meta={
-                  c.sales_cents > 0
-                    ? `${Math.round((profit / c.sales_cents) * 100)}% margin${incomplete ? " · some costs missing" : ""}`
-                    : undefined
-                }
-              />
-              <Kpi
-                label="Pieces sold"
-                value={<span className="num">{c.pieces}</span>}
-                meta={<Delta now={c.pieces} before={p.pieces} label="before" />}
-              />
-              <Kpi
-                label="Average sale"
-                value={<Money cents={Math.round(perSale)} />}
-                meta={
-                  <>
-                    {c.sales > 0 ? `${(c.pieces / c.sales).toFixed(1)} pcs per sale · ` : ""}
-                    <Delta now={perSale} before={prevPerSale} label="before" />
-                  </>
-                }
-              />
-              <Kpi
-                label="Profit per piece"
-                value={<Money cents={Math.round(unitMargin)} />}
-                meta={
-                  <>
-                    avg price <Money cents={Math.round(pricePerPiece)} /> ·{" "}
-                    <Delta now={unitMargin} before={prevUnitMargin} label="before" />
-                  </>
-                }
-              />
-              <Kpi
-                label="After restock costs"
-                value={<Money cents={profit - c.restock_cents} />}
-                meta={
-                  c.restock_cents > 0 ? (
-                    <>
-                      shipping, tax, MOOE: <Money cents={c.restock_cents} />
-                    </>
-                  ) : (
-                    "No restock costs in this range"
-                  )
-                }
-              />
-              <Kpi
-                label="Still owed"
-                variant={c.owed_cents > 0 ? "alert" : undefined}
-                value={<Money cents={c.owed_cents} />}
-                meta={c.owed_cents > 0 ? "on sales in this range" : "All paid"}
-                href={c.owed_cents > 0 ? "/collectibles" : undefined}
-              />
-            </KpiGrid>
-          </section>
-
-          <Link className="card pnl-link" href="/sales/pnl">
-            <span className="stack stack-2 grow">
-              <span className="card__title">Finance: profit, cash and balance</span>
-              <span className="t-sm muted">
-                Profit &amp; loss, where the cash went, what the business holds, and what&apos;s safe to distribute.
-              </span>
-            </span>
-            <Icon name="chevron-right" />
-          </Link>
-
-          <section className="card stack" aria-labelledby="trend-t">
-            <div className="card__head">
-              <h2 className="card__title" id="trend-t">
-                Sales and profit
-              </h2>
-              <span className="t-caption muted">by {range.grain}</span>
-            </div>
-            <ColumnChart
-              title="Sales and profit"
-              labels={labels}
-              unit="pesos"
-              series={[
-                {
-                  key: "cost",
-                  label: "Cost of pieces",
-                  color: "muted",
-                  values: d.buckets.map((b) => Math.min(b.cost_cents, b.sales_cents)),
-                },
-                {
-                  key: "profit",
-                  label: "Gross profit",
-                  color: "accent",
-                  values: d.buckets.map((b) => Math.max(0, b.sales_cents - b.cost_cents)),
-                },
-              ]}
-              tooltips={d.buckets.map((b) => [
-                bucketHeading(b),
-                `Sales ${pesos(b.sales_cents)} (${b.sales} sale${b.sales === 1 ? "" : "s"}, ${b.pieces} pcs)`,
-                `Cost ${pesos(b.cost_cents)}${b.uncosted ? " · some missing" : ""}`,
-                `Profit ${pesos(b.sales_cents - b.cost_cents)}`,
-                ...(b.discount_cents > 0 ? [`Discounts ${pesos(b.discount_cents)}`] : []),
-              ])}
-              table={{
-                head: [
-                  range.grain === "month" ? "Month" : range.grain === "week" ? "Week of" : "Day",
-                  "Sales",
-                  "Cost",
-                  "Profit",
-                  "Pieces",
-                ],
-                rows: d.buckets.map((b) => [
-                  bucketHeading(b),
-                  pesos(b.sales_cents),
-                  pesos(b.cost_cents),
-                  pesos(b.sales_cents - b.cost_cents),
-                  String(b.pieces),
-                ]),
-              }}
-            />
-            <p className="t-sm muted">
-              Each column is net sales: the cost of the pieces sold plus gross profit. Tap a column for details.
-            </p>
-          </section>
-
-          <div className="dash-grid">
-            <section className="card stack" aria-labelledby="unit-t">
-              <div className="card__head">
-                <h2 className="card__title" id="unit-t">
-                  Profit per piece
-                </h2>
-              </div>
-              <ColumnChart
-                title="Profit per piece"
-                labels={labels}
-                unit="pesos"
-                series={[
-                  {
-                    key: "unit",
-                    label: "Profit per piece",
-                    color: "accent",
-                    values: d.buckets.map((b) => (b.pieces > 0 ? Math.max(0, (b.sales_cents - b.cost_cents) / b.pieces) : 0)),
-                  },
-                ]}
-                tooltips={d.buckets.map((b) => [
-                  bucketHeading(b),
-                  b.pieces > 0
-                    ? `Profit per piece ${pesos(Math.round((b.sales_cents - b.cost_cents) / b.pieces))}`
-                    : "No pieces sold",
-                  ...(b.pieces > 0 ? [`Price per piece ${pesos(Math.round(b.sales_cents / b.pieces))}`] : []),
-                ])}
-                table={{
-                  head: ["Period", "Profit per piece", "Price per piece"],
-                  rows: d.buckets.map((b) => [
-                    bucketHeading(b),
-                    b.pieces > 0 ? pesos(Math.round((b.sales_cents - b.cost_cents) / b.pieces)) : "–",
-                    b.pieces > 0 ? pesos(Math.round(b.sales_cents / b.pieces)) : "–",
-                  ]),
-                }}
-              />
-            </section>
-            <section className="card stack" aria-labelledby="pcs-t">
-              <div className="card__head">
-                <h2 className="card__title" id="pcs-t">
-                  Pieces sold
-                </h2>
-              </div>
-              <ColumnChart
-                title="Pieces sold"
-                labels={labels}
-                unit="count"
-                series={[{ key: "pcs", label: "Pieces sold", color: "accent", values: d.buckets.map((b) => b.pieces) }]}
-                tooltips={d.buckets.map((b) => [
-                  bucketHeading(b),
-                  `${b.pieces} pcs in ${b.sales} sale${b.sales === 1 ? "" : "s"}`,
-                ])}
-                table={{
-                  head: ["Period", "Pieces", "Sales"],
-                  rows: d.buckets.map((b) => [bucketHeading(b), String(b.pieces), String(b.sales)]),
-                }}
-              />
-            </section>
-          </div>
-
-          <div className="dash-grid">
-            <section className="card stack" aria-labelledby="best-t">
-              <div className="card__head">
-                <h2 className="card__title" id="best-t">
-                  Best sellers
-                </h2>
-                <span className="t-caption muted">by pieces sold, then speed</span>
-              </div>
-              {best.length === 0 ? (
-                <p className="t-sm muted">No sales in this range.</p>
+      <section className="stack stack-3" aria-labelledby="units-t">
+        <h2 className="eyebrow" id="units-t">
+          {catName ?? "How the shop is doing"} · {formatManilaDate(from, { weekday: false })} –{" "}
+          {formatManilaDate(to, { weekday: false })}
+        </h2>
+        <KpiGrid aria-label="Unit economics">
+          <Kpi
+            variant="hero"
+            wide
+            label="Net sales"
+            value={<Money cents={c.sales_cents} />}
+            meta={<Delta now={c.sales_cents} before={p.sales_cents} label={prevLabel} />}
+          />
+          <Kpi
+            label="Gross profit"
+            value={<Money cents={profit} />}
+            meta={
+              c.sales_cents > 0
+                ? `${Math.round((profit / c.sales_cents) * 100)}% margin${incomplete ? " · some costs missing" : ""}`
+                : undefined
+            }
+          />
+          <Kpi
+            label="Pieces sold"
+            value={<span className="num">{c.pieces}</span>}
+            meta={<Delta now={c.pieces} before={p.pieces} label="before" />}
+          />
+          <Kpi
+            label="Average sale"
+            value={<Money cents={Math.round(perSale)} />}
+            meta={
+              <>
+                {c.sales > 0 ? `${(c.pieces / c.sales).toFixed(1)} pcs per sale · ` : ""}
+                <Delta now={perSale} before={prevPerSale} label="before" />
+              </>
+            }
+          />
+          <Kpi
+            label="Profit per piece"
+            value={<Money cents={Math.round(unitMargin)} />}
+            meta={
+              <>
+                avg price <Money cents={Math.round(pricePerPiece)} /> ·{" "}
+                <Delta now={unitMargin} before={prevUnitMargin} label="before" />
+              </>
+            }
+          />
+          <Kpi
+            label="After restock costs"
+            value={<Money cents={profit - c.restock_cents} />}
+            meta={
+              c.restock_cents > 0 ? (
+                <>
+                  shipping, tax, MOOE: <Money cents={c.restock_cents} />
+                </>
               ) : (
-                <RankBars
-                  label="Best sellers"
-                  rows={best.map((r) => ({
-                    key: r.product_id,
-                    label: r.name,
-                    value: r.pieces,
-                    valueText: `${r.pieces} pcs`,
-                    meta: [
-                      r.soldOutIn !== null ? soldOutLabel(r.soldOutIn) : `${daysLeftLabel(r.daysLeft)} of stock left`,
-                      paceLabel(r.perDay),
-                      pesos(r.sales_cents),
-                      ...(r.margin !== null ? [`${Math.round(r.margin * 100)}% margin`] : []),
-                    ].join(" · "),
-                    href: `/inventory/${r.product_id}`,
-                  }))}
-                />
-              )}
-            </section>
-            <section className="card stack" aria-labelledby="slow-t">
-              <div className="card__head">
-                <h2 className="card__title" id="slow-t">
-                  Slowest movers
-                </h2>
-                <span className="t-caption muted">slowest to sell, incl. sold out</span>
-              </div>
-              {slow.length === 0 ? (
-                <p className="t-sm muted">Nothing has stock or sales in this range yet.</p>
-              ) : (
-                <ul className="list list--plain" role="list">
-                  {slow.map((r) => (
-                    <li key={r.product_id}>
-                      <Link className="list-row list-row--compact" href={`/inventory/${r.product_id}`}>
-                        <span className="list-row__main">
-                          <span className="list-row__title">
-                            <span>{r.name}</span>
-                            {r.pieces === 0 && <span className="chip chip--low">No sales</span>}
-                            {r.soldOutIn !== null && <span className="chip chip--neutral">Sold out</span>}
-                          </span>
-                          <span className="list-row__meta">
-                            {r.pieces === 0
-                              ? r.last_sold_at
-                                ? `Last sold ${formatManilaDate(r.last_sold_at)}`
-                                : "Never sold"
-                              : r.soldOutIn !== null
-                                ? `${soldOutLabel(r.soldOutIn)} · ${paceLabel(r.perDay)} · ${r.pieces} pcs`
-                                : `${paceLabel(r.perDay)} · ${daysLeftLabel(r.daysLeft)} of stock${r.reserved > 0 ? ` · ${r.reserved} reserved` : ""}`}
-                          </span>
-                        </span>
-                        <span className="list-row__trail stock-count">
-                          <span className="num-lg">
-                            {r.soldOutIn !== null ? Math.max(1, Math.round(r.soldOutIn)) : r.on_hand}
-                          </span>
-                          <span className="t-caption muted">{r.soldOutIn !== null ? "days" : "pcs"}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
+                "No restock costs in this range"
+              )
+            }
+          />
+          <Kpi
+            label="Still owed"
+            variant={c.owed_cents > 0 ? "alert" : undefined}
+            value={<Money cents={c.owed_cents} />}
+            meta={c.owed_cents > 0 ? "on sales in this range" : "All paid"}
+            href={c.owed_cents > 0 ? "/collectibles" : undefined}
+          />
+        </KpiGrid>
+      </section>
 
-          <section className="stack stack-2" aria-labelledby="all-t">
-            <div className="section-head">
-              <h2 className="eyebrow" id="all-t">
-                Every product
-              </h2>
-              <span className="section-head__count num">{table.length}</span>
-            </div>
-            <div className="table-wrap">
-              <table className="table table--stack table--dash" role="table">
-                <thead role="rowgroup">
-                  <tr role="row">
-                    <th role="columnheader" scope="col">
-                      Product
-                    </th>
-                    {SORTS.map((s) => (
-                      <th
-                        key={s.id}
-                        role="columnheader"
-                        scope="col"
-                        className="num"
-                        aria-sort={sort === s.id ? (asc ? "ascending" : "descending") : undefined}
-                      >
-                        <Link href={link({ sort: s.id })} className="th-sort">
-                          {s.label}
-                        </Link>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {table.map((r) => (
-                    <tr key={r.product_id} role="row">
-                      <td role="cell" data-label="" className="cell-primary">
-                        <Link href={`/inventory/${r.product_id}`}>{r.name}</Link>
-                        {!r.active && <span className="chip chip--hidden">Not for sale</span>}
-                      </td>
-                      <td role="cell" data-label="Sold" className="num">
-                        {r.pieces}
-                      </td>
-                      <td role="cell" data-label="Per day" className="num">
-                        {r.perDay > 0 ? paceLabel(r.perDay) : "–"}
-                      </td>
-                      <td role="cell" data-label="Sales" className="num">
-                        <Money cents={r.sales_cents} />
-                      </td>
-                      <td role="cell" data-label="Profit" className="num">
-                        {r.uncosted > 0 ? "–" : <Money cents={r.profit} />}
-                      </td>
-                      <td role="cell" data-label="Margin" className="num">
-                        {r.margin === null || r.uncosted > 0 ? "–" : `${Math.round(r.margin * 100)}%`}
-                      </td>
-                      <td role="cell" data-label="Stock" className="num">
-                        {r.on_hand}
-                        {r.reserved > 0 && <span className="t-caption muted"> ({r.reserved} reserved)</span>}
-                      </td>
-                      <td role="cell" data-label="Days left" className="num">
-                        {daysLeftLabel(r.daysLeft)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+      <Link className="card pnl-link" href="/sales/pnl">
+        <span className="stack stack-2 grow">
+          <span className="card__title">Money: cash and payouts</span>
+          <span className="t-sm muted">
+            Where the money is, what can be paid out, and what to set aside for the next batch.
+          </span>
+        </span>
+        <Icon name="chevron-right" />
+      </Link>
 
-          {d.hours.length > 0 && (
-            <section className="card stack" aria-labelledby="heat-t">
-              <div className="card__head">
-                <h2 className="card__title" id="heat-t">
-                  Busiest times
-                </h2>
-              </div>
-              {peak && (
-                <p className="t-sm">
-                  Busiest:{" "}
-                  <strong>
-                    {DAYS[peak.dow]}s around {hourLabel(peak.hour)}
-                  </strong>{" "}
-                  ({peak.sales} sale{peak.sales === 1 ? "" : "s"} in this range). Useful for staffing and restock timing.
-                </p>
-              )}
-              <Heatmap cells={d.hours} />
-            </section>
-          )}
+      <section className="card stack" aria-labelledby="trend-t">
+        <div className="card__head">
+          <h2 className="card__title" id="trend-t">
+            Sales and profit
+          </h2>
+          <span className="t-caption muted">by {range.grain}</span>
         </div>
-      </Main>
-    </>
+        <ColumnChart
+          title="Sales and profit"
+          labels={labels}
+          unit="pesos"
+          series={[
+            {
+              key: "cost",
+              label: "Cost of pieces",
+              color: "muted",
+              values: d.buckets.map((b) => Math.min(b.cost_cents, b.sales_cents)),
+            },
+            {
+              key: "profit",
+              label: "Gross profit",
+              color: "accent",
+              values: d.buckets.map((b) => Math.max(0, b.sales_cents - b.cost_cents)),
+            },
+          ]}
+          tooltips={d.buckets.map((b) => [
+            bucketHeading(b),
+            `Sales ${pesos(b.sales_cents)} (${b.sales} sale${b.sales === 1 ? "" : "s"}, ${b.pieces} pcs)`,
+            `Cost ${pesos(b.cost_cents)}${b.uncosted ? " · some missing" : ""}`,
+            `Profit ${pesos(b.sales_cents - b.cost_cents)}`,
+            ...(b.discount_cents > 0 ? [`Discounts ${pesos(b.discount_cents)}`] : []),
+          ])}
+          table={{
+            head: [
+              range.grain === "month" ? "Month" : range.grain === "week" ? "Week of" : "Day",
+              "Sales",
+              "Cost",
+              "Profit",
+              "Pieces",
+            ],
+            rows: d.buckets.map((b) => [
+              bucketHeading(b),
+              pesos(b.sales_cents),
+              pesos(b.cost_cents),
+              pesos(b.sales_cents - b.cost_cents),
+              String(b.pieces),
+            ]),
+          }}
+        />
+        <p className="t-sm muted">
+          Each column is net sales: the cost of the pieces sold plus gross profit. Tap a column for details.
+        </p>
+      </section>
+
+      <div className="dash-grid">
+        <section className="card stack" aria-labelledby="unit-t">
+          <div className="card__head">
+            <h2 className="card__title" id="unit-t">
+              Profit per piece
+            </h2>
+          </div>
+          <ColumnChart
+            title="Profit per piece"
+            labels={labels}
+            unit="pesos"
+            series={[
+              {
+                key: "unit",
+                label: "Profit per piece",
+                color: "accent",
+                values: d.buckets.map((b) => (b.pieces > 0 ? Math.max(0, (b.sales_cents - b.cost_cents) / b.pieces) : 0)),
+              },
+            ]}
+            tooltips={d.buckets.map((b) => [
+              bucketHeading(b),
+              b.pieces > 0
+                ? `Profit per piece ${pesos(Math.round((b.sales_cents - b.cost_cents) / b.pieces))}`
+                : "No pieces sold",
+              ...(b.pieces > 0 ? [`Price per piece ${pesos(Math.round(b.sales_cents / b.pieces))}`] : []),
+            ])}
+            table={{
+              head: ["Period", "Profit per piece", "Price per piece"],
+              rows: d.buckets.map((b) => [
+                bucketHeading(b),
+                b.pieces > 0 ? pesos(Math.round((b.sales_cents - b.cost_cents) / b.pieces)) : "–",
+                b.pieces > 0 ? pesos(Math.round(b.sales_cents / b.pieces)) : "–",
+              ]),
+            }}
+          />
+        </section>
+        <section className="card stack" aria-labelledby="pcs-t">
+          <div className="card__head">
+            <h2 className="card__title" id="pcs-t">
+              Pieces sold
+            </h2>
+          </div>
+          <ColumnChart
+            title="Pieces sold"
+            labels={labels}
+            unit="count"
+            series={[{ key: "pcs", label: "Pieces sold", color: "accent", values: d.buckets.map((b) => b.pieces) }]}
+            tooltips={d.buckets.map((b) => [
+              bucketHeading(b),
+              `${b.pieces} pcs in ${b.sales} sale${b.sales === 1 ? "" : "s"}`,
+            ])}
+            table={{
+              head: ["Period", "Pieces", "Sales"],
+              rows: d.buckets.map((b) => [bucketHeading(b), String(b.pieces), String(b.sales)]),
+            }}
+          />
+        </section>
+      </div>
+
+      <div className="dash-grid">
+        <section className="card stack" aria-labelledby="best-t">
+          <div className="card__head">
+            <h2 className="card__title" id="best-t">
+              Best sellers
+            </h2>
+            <span className="t-caption muted">by pieces sold, then speed</span>
+          </div>
+          {best.length === 0 ? (
+            <p className="t-sm muted">No sales in this range.</p>
+          ) : (
+            <RankBars
+              label="Best sellers"
+              rows={best.map((r) => ({
+                key: r.product_id,
+                label: r.name,
+                value: r.pieces,
+                valueText: `${r.pieces} pcs`,
+                meta: [
+                  r.soldOutIn !== null ? soldOutLabel(r.soldOutIn) : `${daysLeftLabel(r.daysLeft)} of stock left`,
+                  paceLabel(r.perDay),
+                  pesos(r.sales_cents),
+                  ...(r.margin !== null ? [`${Math.round(r.margin * 100)}% margin`] : []),
+                ].join(" · "),
+                href: `/inventory/${r.product_id}`,
+              }))}
+            />
+          )}
+        </section>
+        <section className="card stack" aria-labelledby="slow-t">
+          <div className="card__head">
+            <h2 className="card__title" id="slow-t">
+              Slowest movers
+            </h2>
+            <span className="t-caption muted">slowest to sell, incl. sold out</span>
+          </div>
+          {slow.length === 0 ? (
+            <p className="t-sm muted">Nothing has stock or sales in this range yet.</p>
+          ) : (
+            <ul className="list list--plain" role="list">
+              {slow.map((r) => (
+                <li key={r.product_id}>
+                  <Link className="list-row list-row--compact" href={`/inventory/${r.product_id}`}>
+                    <span className="list-row__main">
+                      <span className="list-row__title">
+                        <span>{r.name}</span>
+                        {r.pieces === 0 && <span className="chip chip--low">No sales</span>}
+                        {r.soldOutIn !== null && <span className="chip chip--neutral">Sold out</span>}
+                      </span>
+                      <span className="list-row__meta">
+                        {r.pieces === 0
+                          ? r.last_sold_at
+                            ? `Last sold ${formatManilaDate(r.last_sold_at)}`
+                            : "Never sold"
+                          : r.soldOutIn !== null
+                            ? `${soldOutLabel(r.soldOutIn)} · ${paceLabel(r.perDay)} · ${r.pieces} pcs`
+                            : `${paceLabel(r.perDay)} · ${daysLeftLabel(r.daysLeft)} of stock${r.reserved > 0 ? ` · ${r.reserved} reserved` : ""}`}
+                      </span>
+                    </span>
+                    <span className="list-row__trail stock-count">
+                      <span className="num-lg">
+                        {r.soldOutIn !== null ? Math.max(1, Math.round(r.soldOutIn)) : r.on_hand}
+                      </span>
+                      <span className="t-caption muted">{r.soldOutIn !== null ? "days" : "pcs"}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {/* Closed until asked for (it is seven phone screens long); sorting it keeps it open. */}
+      <Fold
+        id="every-product"
+        title={`Every product (${table.length})`}
+        meta={`Sold, sales, profit and stock of each${soldOut > 0 ? `; ${soldOut} sold out, listed last` : ""}`}
+        open={sp.sort !== undefined}
+      >
+        <div className="table-wrap">
+          <table className="table table--stack table--dash" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">
+                  Product
+                </th>
+                {SORTS.map((s) => (
+                  <th
+                    key={s.id}
+                    role="columnheader"
+                    scope="col"
+                    className="num"
+                    aria-sort={sort === s.id ? (asc ? "ascending" : "descending") : undefined}
+                  >
+                    <Link href={`${link({ sort: s.id })}#every-product`} className="th-sort">
+                      {s.label}
+                    </Link>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {table.map((r) => (
+                <tr key={r.product_id} role="row">
+                  <td role="cell" data-label="" className="cell-primary">
+                    <Link href={`/inventory/${r.product_id}`}>{r.name}</Link>
+                    {!r.active && <span className="chip chip--hidden">Not for sale</span>}
+                  </td>
+                  <td role="cell" data-label="Sold" className="num">
+                    {r.pieces}
+                  </td>
+                  <td role="cell" data-label="Per day" className="num">
+                    {r.perDay > 0 ? paceLabel(r.perDay) : "–"}
+                  </td>
+                  <td role="cell" data-label="Sales" className="num">
+                    <Money cents={r.sales_cents} />
+                  </td>
+                  <td role="cell" data-label="Profit" className="num">
+                    {r.uncosted > 0 ? "–" : <Money cents={r.profit} />}
+                  </td>
+                  <td role="cell" data-label="Margin" className="num">
+                    {r.margin === null || r.uncosted > 0 ? "–" : `${Math.round(r.margin * 100)}%`}
+                  </td>
+                  <td role="cell" data-label="Stock" className="num">
+                    {r.on_hand}
+                    {r.reserved > 0 && <span className="t-caption muted"> ({r.reserved} reserved)</span>}
+                  </td>
+                  <td role="cell" data-label="Days left" className="num">
+                    {daysLeftLabel(r.daysLeft)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Fold>
+
+      {d.hours.length > 0 && (
+        <section className="card stack" aria-labelledby="heat-t">
+          <div className="card__head">
+            <h2 className="card__title" id="heat-t">
+              Busiest times
+            </h2>
+          </div>
+          {peak && (
+            <p className="t-sm">
+              Busiest:{" "}
+              <strong>
+                {DAYS[peak.dow]}s around {hourLabel(peak.hour)}
+              </strong>{" "}
+              ({peak.sales} sale{peak.sales === 1 ? "" : "s"} in this range). Useful for staffing and restock timing.
+            </p>
+          )}
+          <Heatmap cells={d.hours} />
+        </section>
+      )}
+    </>,
   );
 }

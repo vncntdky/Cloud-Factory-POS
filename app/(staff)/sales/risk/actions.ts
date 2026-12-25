@@ -1,6 +1,6 @@
 "use server";
 
-// Sales → Finance → Risk: the owner sets how likely a risk is at the Monday review (R3 tax, R5 supplier, R6 payout;
+// Sales → Reports → Risks: the owner sets how likely a risk is at the Monday review (R3 tax, R5 supplier, R6 payout;
 // the others are worked out from the records). review_risk (supabase/migrations/20261130030000_risk_report.sql)
 // checks the role and the risk too; this only turns the form into its call and its plain-words errors.
 import { revalidatePath } from "next/cache";

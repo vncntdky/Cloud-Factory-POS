@@ -1,0 +1,67 @@
+{
+    "cash": {
+        "cents": 175000,
+        "bank_cents": 0,
+        "maya_cents": 0,
+        "gcash_cents": 0,
+        "register_cents": 175000
+    },
+    "owed": {
+        "cents": 995000,
+        "sales": 17,
+        "buyers": 17,
+        "soon_by": "2026-12-06",
+        "soon_cents": 370000
+    },
+    "sold": {
+        "today_cents": 207000,
+        "yesterday_cents": 721000
+    },
+    "batch": {
+        "low": null,
+        "days": 2.00,
+        "high": null,
+        "sold": 17,
+        "status": null,
+        "earlier": 2,
+        "batch_id": "ba7c0000-0000-4000-8000-000000000003",
+        "batch_no": 3
+    },
+    "month": {
+        "to": "2026-11-30",
+        "back": 0,
+        "from": "2026-11-01",
+        "lost": {
+            "cur": 256513,
+            "prev": 0,
+            "status": "red"
+        },
+        "made": {
+            "cur": 374200,
+            "prev": -279900,
+            "status": "amber"
+        },
+        "prev_to": "2026-10-31",
+        "owed_days": {
+            "cur": 13.95,
+            "prev": 3.54,
+            "usual": 9,
+            "status": "amber"
+        },
+        "prev_from": "2026-10-01",
+        "margin_pct": {
+            "cur": 47.7,
+            "prev": 47.5
+        },
+        "net_profit": {
+            "cur": 947500,
+            "prev": 364880
+        },
+        "sold_a_day": {
+            "cur": 71333,
+            "prev": 153600
+        }
+    },
+    "today": "2026-11-30",
+    "run_at": "2026-11-30T10:45:00+00:00"
+}

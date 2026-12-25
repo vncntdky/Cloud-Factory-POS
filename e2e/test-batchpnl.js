@@ -1,4 +1,5 @@
-
+// End-to-end: each batch's profit and loss, on its own page and on Reports → Profit by batch (the running net profit, the
+// owner / manager split of every batch, phone to desktop). FIN=batches and SOLDOUT=1: see the mock.
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -97,14 +98,16 @@ const B1 = "bbbbbbbb-0000-4000-8000-000000000001";
   } else {
     check("what Profit & loss counts outside the batches gets its own row", /Not in any batch/.test(foot), foot);
   }
-  check("P&L view shows Sales switch with P&L current", (await page.locator('.segmented a[href="/sales/pnl"][aria-current="page"]').count()) === 1);
+  const lit = (await page.locator('nav.segmented[aria-label="Sales"] a[aria-current="page"]').evaluateAll((els) => els.map((a) => a.getAttribute("href")))).join();
+  check("Profit by batch is under Reports: the Sales switch lights it, and the back arrow goes to the list", lit === "/sales/reports"
+    && (await page.getByRole("link", { name: "Back to Reports" }).getAttribute("href")) === "/sales/reports", lit);
   const kpis = (await page.locator('[aria-label="Whole shop"] .kpi').allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
   check("shop totals with the split", /SHOP NET PROFIT SO FAR/i.test(kpis[0]) && /when everything sells/.test(kpis[0]) && /OWNER/i.test(kpis[1]) && /MANAGER/i.test(kpis[2]), kpis.join(" | "));
   await page.screenshot({ path: __dirname + `/shots/pnl-view-${ROLE}.png`, fullPage: true });
   await page.locator(".table--stack tbody tr").nth(1).getByRole("link").click();
   await page.waitForURL(/view=batches#b-bbbbbbbb/, { waitUntil: "commit" });
   check("tapping a batch in the running total jumps to its statement", await page.locator("#b-bbbbbbbb-0000-4000-8000-000000000001").isVisible());
-  check("no sideways scroll on the batches view", !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
+  check("no sideways scroll on Profit by batch", !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
   await page.locator(".fin-batch").first().getByRole("link", { name: "Open batch" }).click();
   await page.waitForURL(/\/restock\/batches\/bbbbbbbb.*#pnl/, { waitUntil: "commit" });
   check("Open batch goes to the batch's own page", true);

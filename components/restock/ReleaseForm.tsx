@@ -1,7 +1,9 @@
 "use client";
 
-// Owner distributions (owner): up to what's safe to distribute, split owner : manager, paid from a place (Cash, GCash,
-// Maya or Bank). Nothing is safe to distribute while anything is owed to the owner: the owner is paid back first.
+// Money → Payouts (the owner): record profit paid out, split owner : manager, paid from a place (Cash, GCash, Maya or
+// Bank). The amount starts at Can pay out, the one payout figure (risk_report: the next batch comes first); above it a
+// warning says so. What the database allows is `available` (Safe to distribute) and hasn't changed: it refuses more, and
+// anything at all while the owner is owed.
 import { useState } from "react";
 import { releaseProfits, type RestockFormState } from "@/app/(staff)/restock/actions";
 import { Icon } from "@/components/Icon";
@@ -12,25 +14,32 @@ import { splitProfit } from "@/lib/pnl";
 import { useFormAction } from "@/lib/use-form-action";
 import type { Wallet } from "@/lib/wallets";
 
-/** Why nothing is safe to distribute, by cause: the owner is owed (and why they can't be paid back yet), or the lines. */
-function nothingSafe(owed: number, canPayBack: number, reserveDue: boolean) {
-  if (owed <= 0) return "Nothing is safe to distribute yet. See the lines above for what holds it back.";
-  if (canPayBack > 0) return `Nothing is safe to distribute until the owner is paid back (${pesos(canPayBack)} can be paid back now).`;
-  if (reserveDue) return "Nothing is safe to distribute: set the next reserve, then pay the owner back.";
-  return "Nothing is safe to distribute until the owner is paid back; no cash is left after tax, suppliers and the reserve yet.";
+/** Why the app allows nothing yet, by cause: the owner is owed (and why they can't be paid back yet), or the lines. */
+function nothingAllowed(owed: number, canPayBack: number, reserveDue: boolean) {
+  if (owed <= 0) return "Nothing can be paid out yet. The lines above show what holds it back.";
+  if (canPayBack > 0) return `Nothing can be paid out until the owner is paid back (${pesos(canPayBack)} can be paid back now).`;
+  if (reserveDue) return "Nothing can be paid out yet: set money aside for the next batch, then pay the owner back.";
+  return "Nothing can be paid out until the owner is paid back, and no cash is left after tax, suppliers and the money set aside yet.";
 }
 
 export function ReleaseForm({
   available,
+  canPayOut,
+  warning,
   split,
   owed = 0,
   canPayBack = 0,
   reserveDue = false,
   balances,
 }: {
+  /** The most the app allows (Safe to distribute). */
   available: number;
+  /** Can pay out, where the amount starts; null when it couldn't be worked out (the amount then starts empty). */
+  canPayOut: number | null;
+  /** Shown while the amount is above Can pay out: "That takes money Batch 6 needs." */
+  warning: string;
   split: { owner: number; manager: number };
-  /** Owed to the owner, what can be paid back now and whether Finance asks for the next reserve (the reason line). */
+  /** Owed to the owner, what can be paid back now and whether the app asks for the next reserve (the reason line). */
   owed?: number;
   canPayBack?: number;
   reserveDue?: boolean;
@@ -38,11 +47,12 @@ export function ReleaseForm({
   balances?: Balances;
 }) {
   const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState(available > 0 ? centsToInput(available) : "");
+  const [amount, setAmount] = useState(canPayOut !== null && canPayOut > 0 ? centsToInput(canPayOut) : "");
   const [wallet, setWallet] = useState<Wallet>("cash");
   const [state, onSubmit, pending] = useFormAction<RestockFormState>(releaseProfits, null);
   const cents = toCents(amount) ?? 0;
   const s = splitProfit(Math.max(0, cents), split.owner, split.manager);
+  const tooMuch = canPayOut !== null && cents - canPayOut >= 100; // Can pay out is in whole pesos
 
   if (!open) {
     return (
@@ -54,18 +64,18 @@ export function ReleaseForm({
           disabled={available <= 0}
           aria-expanded={false}
         >
-          Record distribution
+          Record a payout
         </button>
-        {available <= 0 && <p className="field__hint">{nothingSafe(owed, canPayBack, reserveDue)}</p>}
+        {available <= 0 && <p className="field__hint">{nothingAllowed(owed, canPayBack, reserveDue)}</p>}
       </div>
     );
   }
   return (
-    <form onSubmit={onSubmit} className="stack" aria-label="Record distribution">
+    <form onSubmit={onSubmit} className="stack" aria-label="Record a payout">
       <div className="form-grid form-grid--2">
         <div className="field">
           <label className="field__label" htmlFor="rel-amount">
-            Amount to distribute
+            Amount to pay out
           </label>
           <div className="input-affix">
             <span className="input-affix__prefix" aria-hidden="true">
@@ -80,10 +90,19 @@ export function ReleaseForm({
               onChange={(e) => setAmount(e.target.value)}
               required
               aria-invalid={state?.field === "amount" || undefined}
+              aria-describedby="rel-amount-warn rel-amount-h"
             />
           </div>
-          <p className="field__hint">
-            Up to <Money cents={available} />. Owner gets <Money cents={s.owner} />, manager <Money cents={s.manager} />.
+          <div id="rel-amount-warn" aria-live="polite">
+            {tooMuch && (
+              <p className="field__warn">
+                <Icon name="alert" />
+                {warning}
+              </p>
+            )}
+          </div>
+          <p className="field__hint" id="rel-amount-h">
+            Owner gets <Money cents={s.owner} />, manager <Money cents={s.manager} />. The app allows up to <Money cents={available} />.
           </p>
           <PlaceHint wallet={wallet} cents={cents} balances={balances} />
         </div>
@@ -103,7 +122,7 @@ export function ReleaseForm({
       )}
       <div className="btn-row">
         <button type="submit" className="btn btn--money btn--sm" disabled={pending} aria-busy={pending || undefined}>
-          Distribute <Money cents={Math.max(0, cents)} />
+          Pay out <Money cents={Math.max(0, cents)} />
         </button>
         <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(false)} disabled={pending}>
           Cancel

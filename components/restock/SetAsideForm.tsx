@@ -1,9 +1,9 @@
 "use client";
 
-// Finance → Inventory reserve: decide how much the business keeps for the next restock. Owners and managers.
+// Money → Money set aside for the next batch (the inventory reserve): decide how much. Owners and managers.
 // Orders and deliveries the company fund pays for, recorded after the decision, use it up; then this asks again.
-// planLine: what to keep from the Next batch plan's range ("Batch 5: Suggested ₱6,071, at least ₱4,997 (Restock → Next
-// batch)."), shown whether the form is open or not; none without a range. planTarget: that amount (the Suggested, or
+// planLine: what to set aside, from the Next batch plan's range ("Batch 5: Suggested ₱6,071, at least ₱4,997 (Stock →
+// Next batch)."), shown whether the form is open or not; none without a range. planTarget: that amount (the Suggested, or
 // the Minimum when the fund pays less), where the amount starts and the first quick amount.
 import { useState, type ReactNode } from "react";
 import { setRestockSetAside, type RestockFormState } from "@/app/(staff)/restock/actions";
@@ -15,7 +15,7 @@ import { useFormAction } from "@/lib/use-form-action";
 
 export type SetAside = {
   needsDecision: boolean;
-  /** Still kept for the next restock (decided amount − what batches since used). */
+  /** Still set aside for the next batch (decided amount − what batches since used). */
   kept: number;
   setAside: number;
   used: number;
@@ -52,26 +52,26 @@ export function SetAsideForm({
   ].filter((p): p is { label: string; cents: number } => p !== null);
 
   return (
-    <div className="stack stack-2" id="next-restock">
+    <div className="stack stack-2">
       {s.needsDecision && (
         <div className="notice notice--info" role="status">
           <Icon name="info" />
           <div>
             <p className="notice__title">
               {s.setAt === null
-                ? "How much should the business keep for the next restock?"
-                : `Batch ${s.lastBatchNo} was ordered, and the company fund pays for it (now or on pick-up). How much should the business keep for the next one?`}
+                ? "How much should the shop set aside for the next batch?"
+                : `Batch ${s.lastBatchNo} was ordered, and the company fund pays for it (now or on pick-up). How much should the shop set aside for the next one?`}
             </p>
-            <p>What you keep is held back from distributions until the next order uses it.</p>
+            <p>What you set aside is held back from payouts until the next order uses it.</p>
           </div>
         </div>
       )}
       {s.setAt !== null && (
         <p className="t-sm">
-          Keeping <strong>
+          Set aside:{" "}
+          <strong>
             <Money cents={s.kept} />
-          </strong>{" "}
-          for the next restock
+          </strong>
           {s.used > 0 && (
             <>
               {" "}
@@ -97,7 +97,7 @@ export function SetAsideForm({
           </button>
         </div>
       ) : (
-        <form onSubmit={onSubmit} className="stack" aria-label="Keep for the next restock">
+        <form onSubmit={onSubmit} className="stack" aria-label="Set money aside for the next batch">
           <div className="pick-chips" role="group" aria-label="Quick amounts">
             {picks.map((p) => (
               <button
@@ -114,7 +114,7 @@ export function SetAsideForm({
           <div className="form-grid form-grid--2">
             <div className="field">
               <label className="field__label" htmlFor="sa-amount">
-                Keep for the next restock
+                Set aside for the next batch
               </label>
               <div className="input-affix">
                 <span className="input-affix__prefix" aria-hidden="true">
@@ -141,7 +141,7 @@ export function SetAsideForm({
                   </>
                 ) : (
                   <>
-                    That&apos;s <Money cents={-left} /> more than the spare cash now. Nothing can be distributed until sales
+                    That&apos;s <Money cents={-left} /> more than the spare cash now. Nothing can be paid out until sales
                     cover it.
                   </>
                 )}
@@ -162,7 +162,7 @@ export function SetAsideForm({
           )}
           <div className="btn-row">
             <button type="submit" className="btn btn--primary" aria-busy={pending || undefined} disabled={pending}>
-              Keep this amount
+              Set this amount aside
             </button>
             {!s.needsDecision && (
               <button type="button" className="btn btn--ghost" onClick={() => setOpen(false)} disabled={pending}>

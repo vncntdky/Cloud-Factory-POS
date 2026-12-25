@@ -1,6 +1,6 @@
 "use client";
 
-// Money forms on Sales → Finance and wherever money goes out or comes in:
+// Money forms on Sales → Money and wherever money goes out or comes in:
 //   WalletChoice    Paid from / Put into: Cash · GCash · Maya · Bank (every money-out, and capital)
 //   PlaceHint       "The register holds ₱X in the records" / "GCash holds only ₱X in the records"
 //   PayBackForm     the owner: pay the owner back, up to Can pay back now

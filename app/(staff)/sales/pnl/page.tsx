@@ -1,12 +1,16 @@
-// Sales → Finance (owners and managers): the shop's statements, worked out live from sales, stock,
-// batches, expenses, owner capital and distributions (finance_report, supabase/migrations/…_finance.sql).
-//   Overview       safe to distribute, key numbers, the cash bridge, next restock, distributions, who owes
-//   Profit & loss  accrual: counted when sold (cost = landed cost of the pieces sold)
-//   Cash flow      cash: counted when money moves
-//   Balance        what the business holds = what it owes (tax, suppliers, the owner) + the owners' share; owner money
-//   Batches        each batch's running profit and loss line by line, the running total, expenses
-// The Overview also shows Where the money is today (the register, GCash, Maya, the bank; Move to cash; counts) and
-// Owed to the owner (Pay back): supabase/migrations/20261208000000_owner_pay_back_and_gcash.sql.
+// Sales → Money and the books (owners and managers), worked out live from sales, stock, batches, expenses, owner capital
+// and payouts (finance_report, supabase/migrations/…_finance.sql). One address, /sales/pnl, with ?view=:
+//   (none)         Money: Can pay out and Cash on hand; Where the money is (#register: the register, GCash, Maya, the
+//                  bank; Move to cash; counts); Payouts (#distributions, with the sum behind Can pay out); Money set aside
+//                  for the next batch (#next-restock); Owed to the owner (#owed: Pay back); Expenses; Settings (#settings)
+//   pl             Reports → Profit & loss  accrual: counted when sold (cost = landed cost of the pieces sold)
+//   cash           Reports → Cash flow      cash: counted when money moves
+//   balance        Reports → Balance        what the business holds = what it owes (tax, suppliers, the owner) + the
+//                                           owners' share; owner money (#capital)
+//   batches        Reports → Profit by batch: each batch's profit and loss line by line, the running total, expenses
+// Can pay out is the one payout figure (home_today's payout, the words in lib/risk.ts); what the app allows (Safe to
+// distribute) is the database's own limit (payout_limits).
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
@@ -23,18 +27,22 @@ import { CapitalForm } from "@/components/finance/CapitalForm";
 import { EditCapital, EditPayBack, EditRelease } from "@/components/finance/EditForms";
 import { CountForm, MoveToCashForm, OwnerMarkButton, PayBackForm, type Balances } from "@/components/finance/MoneyForms";
 import { Status } from "@/components/reports/Status";
+import { StepBridge } from "@/components/reports/StepBridge";
 import { CashBridge } from "@/components/finance/CashBridge";
-import { FinanceNav } from "@/components/finance/FinanceNav";
+import { LandOn } from "@/components/finance/LandOn";
 import { Line } from "@/components/finance/Line";
+import { PayoutSum } from "@/components/finance/PayoutSum";
 import { PeriodSelect } from "@/components/finance/PeriodSelect";
 import { TaxRateForm } from "@/components/finance/TaxRateForm";
+import { HomeTiles } from "@/components/home/HomeTiles";
+import { ReportTop } from "@/components/reports/ReportTop";
 import { SalesNav } from "@/components/sales/SalesNav";
 import { ExpenseForm, SplitForm } from "@/components/restock/PnlForms";
 import { ReleaseForm } from "@/components/restock/ReleaseForm";
 import { SetAsideForm } from "@/components/restock/SetAsideForm";
 import { deleteCapital, deleteCashMove, deleteCount, deletePayBack, undoRelease } from "@/app/(staff)/restock/actions";
 import { requireActiveStaff, type ServerSupabase } from "@/lib/auth";
-import { NEXT_BATCH_HREF, reserveFor, reserveForText, reserveTarget, type BatchPlan } from "@/lib/batch-plan";
+import { NEXT_BATCH_HREF, reserveForText, reserveTarget, type ReserveFor } from "@/lib/batch-plan";
 import { friendlyError } from "@/lib/db-errors";
 import {
   balance,
@@ -44,29 +52,44 @@ import {
   periodOptions,
   placeBalances,
   profitAndLoss,
-  receivablesAging,
   type FinanceNow,
   type FinanceReport,
   type MoneyCount,
 } from "@/lib/finance";
 import { PAYMENT_METHOD_LABELS, pesos, type SaleMethod } from "@/lib/format";
+import { cashHint, readToday, tiles } from "@/lib/home";
 import { can } from "@/lib/permissions";
 import { EXPENSE_CATEGORIES, shareLabel, splitProfit } from "@/lib/pnl";
+import { canPayOut, payoutWarning } from "@/lib/risk";
 import { ownerMoneyChip } from "@/lib/supplier-payments";
 import { addDays, formatManilaDate, manilaToday } from "@/lib/time";
-import { fromWalletText, intoWalletText, isNonCash, isPlace, placeName, walletLabel, type NonCash, type Place, type Wallet } from "@/lib/wallets";
+import {
+  fromWalletText,
+  intoWalletText,
+  isNonCash,
+  isPlace,
+  placeName,
+  walletLabel,
+  type NonCash,
+  type Place,
+  type Wallet,
+} from "@/lib/wallets";
 import { batchStatement, batchTitle, loadBatchStatements, loadBatches, totals } from "../../restock/data";
 
 export const dynamic = "force-dynamic";
 
 const VIEWS = [
-  { id: "overview", label: "Overview" },
-  { id: "pl", label: "Profit & loss" },
-  { id: "cash", label: "Cash flow" },
-  { id: "balance", label: "Balance" },
-  { id: "batches", label: "Batches" },
+  { id: "money", title: "Money" },
+  { id: "pl", title: "Profit & loss" },
+  { id: "cash", title: "Cash flow" },
+  { id: "balance", title: "Balance" },
+  { id: "batches", title: "Profit by batch" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
+/** The three statements that follow the month picked (?period=). */
+type Statement = Exclude<View, "money" | "batches">;
+
+const viewOf = (id: string | undefined) => VIEWS.find((v) => v.id === id) ?? VIEWS[0];
 
 type SP = {
   view?: string;
@@ -192,30 +215,276 @@ async function loadReport(supabase: ServerSupabase, period: string | undefined, 
   return { report: data as FinanceReport | null, error, value };
 }
 
-export default async function FinancePage({ searchParams }: { searchParams: Promise<SP> }) {
+/** The card a save was made in (its notice shows there), from what the action put in the address. */
+function savedCard(view: View, sp: SP): string | null {
+  if (view === "money") {
+    if (sp.released) return "distributions";
+    if (sp.kept) return "next-restock";
+    if (sp.paidback) return "owed";
+    if (sp.moved || sp.counted) return "register";
+    if (sp.tax || sp.split) return "settings";
+  }
+  if (view === "balance" && sp.capital) return "capital";
+  if (view === "pl" && sp.tax) return "pl";
+  return null;
+}
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SP> }): Promise<Metadata> {
+  return { title: viewOf((await searchParams).view).title };
+}
+
+export default async function MoneyPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireActiveStaff();
-  if (!can(profile, "seeCosts")) return <NotAllowed title="Finance" what="Finance" />;
   const sp = await searchParams;
-  const view: View = (VIEWS.find((v) => v.id === sp.view)?.id ?? "overview") as View;
+  const { id: view, title } = viewOf(sp.view);
+  if (!can(profile, "seeCosts")) return <NotAllowed title={title} what="This page" />;
   const today = manilaToday();
   const isOwner = can(profile, "editSettings");
 
   return (
     <>
-      <Topbar title="Finance" />
+      {view === "money" ? <Topbar title={title} /> : <ReportTop title={title} />}
       <Main>
         <div className="stack stack-6 fin">
-          <SalesNav current="finance" />
-          <FinanceNav current={view} profile={profile} period={sp.period} />
-          {view === "batches" ? (
+          <SalesNav current={view === "money" ? "money" : "reports"} />
+          {view === "money" ? (
+            <MoneyView supabase={supabase} sp={sp} today={today} isOwner={isOwner} />
+          ) : view === "batches" ? (
             <BatchesView supabase={supabase} isOwner={isOwner} sp={sp} />
           ) : (
             <StatementsView supabase={supabase} view={view} sp={sp} today={today} isOwner={isOwner} />
           )}
+          <LandOn id={savedCard(view, sp)} stamp={Date.now()} />
         </div>
       </Main>
     </>
   );
+}
+
+/**
+ * Money: what can be paid out and where the cash is, then what is done with it. Everything here is as of now: no period.
+ */
+async function MoneyView({ supabase, sp, today, isOwner }: { supabase: ServerSupabase; sp: SP; today: string; isOwner: boolean }) {
+  // Everyone who can open this page sees costs (the page checks), so the next batch's amounts can show here. home_today
+  // has the payout figure and the batch to set money aside for, worked out together, so the two always agree.
+  const [reportRes, todayRes, fundsRes, releasesRes, splitRes, repaymentsRes, movesRes, countsRes] = await Promise.all([
+    supabase.rpc("finance_report", { p_from: "2020-01-01", p_to: today }),
+    supabase.rpc("home_today"),
+    supabase.rpc("company_funds"),
+    supabase
+      .from("fund_releases")
+      .select("id, amount_cents, owner_cents, manager_cents, note, released_on, wallet")
+      .order("released_on", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase.from("settings").select("split_owner_parts, split_manager_parts").maybeSingle(),
+    // Pay-backs to the owner, the last moves to cash and the last counts.
+    supabase
+      .from("owner_repayments")
+      .select("id, amount_cents, paid_on, wallet, note")
+      .order("paid_on", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("cash_moves")
+      .select("id, from_wallet, amount_cents, moved_on, note, created_at, fee:expenses(amount_cents)")
+      .order("moved_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(10),
+    supabase
+      .from("money_counts")
+      .select("id, place, kind, counted_cents, expected_cents, counted_on, created_at, note")
+      .order("created_at", { ascending: false })
+      .limit(10),
+  ]);
+  const report = reportRes.data as FinanceReport | null;
+  if (reportRes.error || !report) {
+    return <Notice danger>Couldn&apos;t load the money. {friendlyError(reportRes.error)}</Notice>;
+  }
+  const split = splitOf(splitRes.data);
+  const parts = split.owner + split.manager;
+  const now = report.now;
+  // The one payout figure; null when it couldn't be worked out just now (the rest of the page still shows).
+  const risk = todayRes.error ? null : readToday(todayRes.data);
+  // What the app allows: the database refuses more than this.
+  const safe = Math.max(0, Number(now.safe_to_distribute));
+  // Owed to the owner: tax → suppliers → the money set aside → the owner → payouts (none while anything is owed).
+  const owed = Math.max(0, Number(now.owed_owner ?? 0));
+  const canPayBack = Math.max(0, Number(now.can_pay_back ?? 0));
+  const afterReserves = now.after_reserves === undefined || now.after_reserves === null ? null : Number(now.after_reserves);
+  const reserveDue = now.reserve_due === true;
+  const places = moneyPlaces(now);
+  const balances: Balances = placeBalances(now);
+  const repayments = (repaymentsRes.data ?? []) as Repayment[];
+  // Home's own tiles, so the two pages always say the same: what can be paid out, and the cash with where it is.
+  const top = [
+    ...tiles(risk, null, isOwner).filter((t) => t.key === "payout"),
+    {
+      key: "cash",
+      label: "Cash on hand",
+      cents: places.cash,
+      hint: cashHint({
+        cents: places.cash,
+        register_cents: places.register,
+        gcash_cents: balances.gcash ?? 0,
+        maya_cents: balances.maya ?? 0,
+        bank_cents: balances.bank ?? 0,
+      }),
+      href: "/sales/pnl#register",
+      alert: places.register < 0,
+    },
+  ];
+
+  return (
+    <>
+      <div className="fin-top">
+        <HomeTiles tiles={top} />
+      </div>
+
+      <div className="fin-grid">
+        <WhereTheMoneyIs
+          places={places}
+          reg={now.register ?? null}
+          cash={places.cash}
+          moves={(movesRes.data ?? []) as CashMove[]}
+          counts={(countsRes.data ?? []) as CountRow[]}
+          isOwner={isOwner}
+          today={today}
+          sp={sp}
+        />
+
+        <div className="stack stack-6">
+          <section className="card stack" id="distributions" aria-labelledby="dist-t">
+            <div className="card__head">
+              <h2 className="card__title" id="dist-t">
+                Payouts
+              </h2>
+              <Basis>Today</Basis>
+            </div>
+            {sp.released === "1" && <Notice>Payout recorded.</Notice>}
+            {sp.released === "undone" && <Notice>Payout undone: the money is back in the business.</Notice>}
+            {sp.released === "error" && <Notice danger>Couldn&apos;t change that payout. Try again.</Notice>}
+            {sp.released === "edited" && <Notice>Payout updated.</Notice>}
+            {risk ? (
+              <PayoutSum now={now} risk={risk} />
+            ) : (
+              <p className="t-sm text-alert">
+                Couldn&apos;t work out Can pay out just now. Reload to try again. The app allows up to <Money cents={safe} />, but the
+                next batch comes first.
+              </p>
+            )}
+            <p className="t-sm">
+              <Link href="/sales/risk#payout" className="tap-link" style={{ position: "relative", fontWeight: 600 }}>
+                Before a payout, read Risks
+                <LinkPending />
+              </Link>
+            </p>
+            {isOwner ? (
+              <ReleaseForm
+                available={safe}
+                canPayOut={risk ? canPayOut(risk.payout) : null}
+                warning={risk ? payoutWarning(risk) : ""}
+                split={split}
+                owed={owed}
+                canPayBack={canPayBack}
+                reserveDue={reserveDue}
+                balances={balances}
+              />
+            ) : (
+              <p className="t-sm muted">Only the owner records payouts.</p>
+            )}
+            <ReleasedList releases={(releasesRes.data ?? []) as Release[]} isOwner={isOwner} safe={safe} split={split} today={today} />
+          </section>
+
+          <section className="card stack" id="next-restock" aria-labelledby="restock-t">
+            <div className="card__head">
+              <h2 className="card__title" id="restock-t">
+                Money set aside for the next batch
+              </h2>
+              <Basis>Today</Basis>
+            </div>
+            {sp.kept === "1" && <p className="t-sm notice-inline">Saved: that money is set aside for the next batch.</p>}
+            {/* Spare cash before this money is set aside (after what is owed to the owner). */}
+            <ReserveCard
+              funds={fundsRes.data as Funds | null}
+              spare={Number(now.cash) - Number(now.tax_reserve) - Number(now.supplier_reserve ?? 0) - owed}
+              target={risk?.payout.reserve_for ?? null}
+            />
+          </section>
+
+          {(owed > 0 || repayments.length > 0 || sp.paidback) && (
+            <OwedCard
+              owed={owed}
+              canPayBack={canPayBack}
+              afterReserves={afterReserves}
+              reserveDue={reserveDue}
+              repayments={repayments}
+              balances={balances}
+              isOwner={isOwner}
+              today={today}
+              sp={sp}
+            />
+          )}
+        </div>
+      </div>
+
+      <Link className="card pnl-link" href="/restock/expenses">
+        <span className="stack stack-2 grow">
+          <span className="card__title">Expenses</span>
+          <span className="t-sm muted">Salaries, rent, utilities, fees and the rest: see them, add one or change one.</span>
+        </span>
+        <Icon name="chevron-right" />
+        <LinkPending />
+      </Link>
+
+      <section className="card stack" id="settings" aria-labelledby="set-t">
+        <div className="card__head">
+          <h2 className="card__title" id="set-t">
+            Settings
+          </h2>
+          {isOwner && <span className="chip chip--ok">Owner only</span>}
+        </div>
+        {sp.tax === "saved" && <p className="t-sm notice-inline">Tax rate saved.</p>}
+        {sp.split === "saved" && <p className="t-sm notice-inline">Profit split saved.</p>}
+        <dl className="cost-list">
+          <dt>
+            Percentage tax on net sales
+            <span className="fin-hint">
+              {risk && !risk.tax.confirmed ? "not confirmed yet: ask your accountant, then save the rate" : "for the tax estimate"}
+            </span>
+          </dt>
+          <dd>{(Number(report.end.tax_rate_bp) / 100).toString()}%</dd>
+          <dt>
+            Profit split
+            <span className="fin-hint">how each payout is shared</span>
+          </dt>
+          <dd>
+            owner {shareLabel(split.owner, parts)}, manager {shareLabel(split.manager, parts)}
+          </dd>
+        </dl>
+        {isOwner ? (
+          <>
+            <div className="stack stack-2">
+              <TaxRateForm bp={Number(report.end.tax_rate_bp)} returnTo="/sales/pnl" />
+              <SplitForm returnTo="/sales/pnl" owner={split.owner} manager={split.manager} />
+            </div>
+            <p className="t-sm muted">
+              Everything else is edited where it lives: payouts, pay-backs to the owner and the money set aside above, owner
+              money (to be paid back or kept in) on{" "}
+              <Link href="/sales/pnl?view=balance#capital">Reports → Balance</Link>, expenses under Expenses, and each
+              batch&apos;s costs and details on its page.
+            </p>
+          </>
+        ) : (
+          <p className="t-sm muted">Only the owner changes these.</p>
+        )}
+      </section>
+    </>
+  );
+}
+
+/** The profit split from settings (2 : 1 until it loads). */
+function splitOf(row: unknown) {
+  const r = row as { split_owner_parts: number; split_manager_parts: number } | null;
+  return { owner: r?.split_owner_parts ?? 2, manager: r?.split_manager_parts ?? 1 };
 }
 
 async function StatementsView({
@@ -226,37 +495,13 @@ async function StatementsView({
   isOwner,
 }: {
   supabase: ServerSupabase;
-  view: Exclude<View, "batches">;
+  view: Statement;
   sp: SP;
   today: string;
   isOwner: boolean;
 }) {
-  // Finance is only for roles that see costs (the page checks), so the Next batch plan's amounts can show here: on the
-  // Overview, for the line under the inventory reserve. Asked for with the other calls (about 0.2 s, in parallel).
-  const [
-    { report, error, value },
-    fundsRes,
-    planRes,
-    releasesRes,
-    splitRes,
-    capitalRes,
-    ownerBatchesRes,
-    batchNosRes,
-    repaymentsRes,
-    movesRes,
-    countsRes,
-  ] = await Promise.all([
+  const [{ report, error, value }, capitalRes, ownerBatchesRes, batchNosRes] = await Promise.all([
     loadReport(supabase, sp.period, today),
-    view === "overview" ? supabase.rpc("company_funds") : Promise.resolve({ data: null }),
-    view === "overview" ? supabase.rpc("batch_plan") : Promise.resolve({ data: null, error: null }),
-    view === "overview"
-      ? supabase
-          .from("fund_releases")
-          .select("id, amount_cents, owner_cents, manager_cents, note, released_on, wallet")
-          .order("released_on", { ascending: false })
-          .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] }),
-    supabase.from("settings").select("split_owner_parts, split_manager_parts").maybeSingle(),
     view === "balance"
       ? supabase
           .from("capital_contributions")
@@ -271,52 +516,15 @@ async function StatementsView({
           .order("paid_on")
       : Promise.resolve({ data: [] }),
     view === "balance" ? supabase.from("stock_batches").select("id, batch_no") : Promise.resolve({ data: [] }),
-    // Overview: pay-backs to the owner, the last moves to cash and the last counts (Where the money is).
-    view === "overview"
-      ? supabase
-          .from("owner_repayments")
-          .select("id, amount_cents, paid_on, wallet, note")
-          .order("paid_on", { ascending: false })
-          .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] }),
-    view === "overview"
-      ? supabase
-          .from("cash_moves")
-          .select("id, from_wallet, amount_cents, moved_on, note, created_at, fee:expenses(amount_cents)")
-          .order("moved_on", { ascending: false })
-          .order("created_at", { ascending: false })
-          .limit(10)
-      : Promise.resolve({ data: [] }),
-    view === "overview"
-      ? supabase
-          .from("money_counts")
-          .select("id, place, kind, counted_cents, expected_cents, counted_on, created_at, note")
-          .order("created_at", { ascending: false })
-          .limit(10)
-      : Promise.resolve({ data: [] }),
   ]);
   if (error || !report) {
-    return <Notice danger>Couldn&apos;t load the finances. {friendlyError(error)}</Notice>;
+    return <Notice danger>Couldn&apos;t load this report. {friendlyError(error)}</Notice>;
   }
-  const splitRow = splitRes.data as { split_owner_parts: number; split_manager_parts: number } | null;
-  const split = { owner: splitRow?.split_owner_parts ?? 2, manager: splitRow?.split_manager_parts ?? 1 };
-  const parts = split.owner + split.manager;
   const pl = profitAndLoss(report);
   const cf = cashFlow(report);
   const bs = balance(report);
   const batchNo = new Map(((batchNosRes.data ?? []) as { id: string; batch_no: number }[]).map((b) => [b.id, b.batch_no]));
-  const now = report.now;
-  const reg = now.register ?? null;
-  const safe = Math.max(0, Number(now.safe_to_distribute));
-  const shares = splitProfit(safe, split.owner, split.manager);
   const toLabel = formatDay(report.to);
-  // Owed to the owner: tax → suppliers → inventory reserve → the owner → payouts (no payout while anything is owed).
-  const owed = Math.max(0, Number(now.owed_owner ?? 0));
-  const canPayBack = Math.max(0, Number(now.can_pay_back ?? 0));
-  const afterReserves = now.after_reserves === undefined || now.after_reserves === null ? null : Number(now.after_reserves);
-  const reserveDue = now.reserve_due === true;
-  const places = moneyPlaces(now);
-  const balances: Balances = placeBalances(now);
   const bridge = [
     { label: "Opening cash", cents: cf.opening, kind: "total" as const },
     { label: "Owner money in", cents: cf.capitalCash, kind: "in" as const },
@@ -324,10 +532,11 @@ async function StatementsView({
     { label: "Paid for stock", cents: cf.stockPaid, kind: "out" as const },
     { label: "Operating expenses", cents: cf.opex, kind: "out" as const },
     { label: "Taxes paid", cents: cf.taxPaid, kind: "out" as const },
-    { label: "Owner draws", cents: cf.distributions, kind: "out" as const },
+    { label: "Payouts", cents: cf.distributions, kind: "out" as const },
     ...(cf.repaid !== 0 ? [{ label: "Paid back to the owner", cents: cf.repaid, kind: "out" as const }] : []),
     { label: "Closing cash", cents: cf.closing, kind: "total" as const },
   ];
+  const bridgeLabel = `Cash bridge: opening ${cf.opening / 100} pesos, closing ${cf.closing / 100} pesos`;
 
   return (
     <>
@@ -337,252 +546,6 @@ async function StatementsView({
           {view === "balance" ? `As of ${toLabel}` : `${formatDay(report.from < (report.first_day ?? report.from) ? report.first_day ?? report.from : report.from)} – ${toLabel}`}
         </span>
       </div>
-
-      {view === "overview" && (
-        <>
-          {sp.released === "1" && <Notice>Distribution recorded.</Notice>}
-          {sp.released === "undone" && <Notice>Distribution undone: the money is back in the business.</Notice>}
-          {sp.released === "error" && <Notice danger>Couldn&apos;t change that distribution. Try again.</Notice>}
-          {sp.released === "edited" && <Notice>Distribution updated.</Notice>}
-          <KpiGrid aria-label="Key numbers">
-            <Kpi
-              variant="hero"
-              wide
-              label="Safe to distribute"
-              value={<Money cents={safe} />}
-              meta={
-                owed > 0 && safe === 0 ? (
-                  "today · the owner is paid back first"
-                ) : (
-                  <>
-                    today · owner <Money cents={shares.owner} /> · manager <Money cents={shares.manager} />
-                  </>
-                )
-              }
-              href="#distributions"
-            />
-            <Kpi
-              wide
-              label="Should be in the register"
-              variant={places.register < 0 ? "alert" : undefined}
-              value={<Money cents={places.register} />}
-              meta={
-                <>
-                  cash in the drawer
-                  {places.rows.map((r) => (
-                    <span key={r.id}>
-                      {" "}
-                      · {walletLabel(r.id)} <Money cents={Number(r.place.cents)} />
-                    </span>
-                  ))}
-                </>
-              }
-              href="#register"
-            />
-            {owed > 0 && (
-              <Kpi
-                wide
-                variant="due"
-                label="Owed to the owner"
-                value={<Money cents={owed} />}
-                meta={
-                  <>
-                    can pay back now <Money cents={canPayBack} />
-                  </>
-                }
-                href="#owed"
-              />
-            )}
-            <Kpi label="Net sales" value={<Money cents={pl.net} />} meta="after discounts" />
-            <Kpi label="Gross margin" value={pct(pl.grossMargin)} meta="after landed cost of goods sold" />
-            <Kpi
-              label="Net profit (est.)"
-              variant={pl.netProfit < 0 ? "alert" : undefined}
-              value={<Money cents={pl.netProfit} />}
-              meta={pl.netMargin === null ? "no sales yet" : `${pct(pl.netMargin)} of net sales, after tax`}
-              href={href2("pl", sp)}
-            />
-            <Kpi label="Closing cash" value={<Money cents={cf.closing} />} meta="register, GCash, Maya and bank" href={href2("cash", sp)} />
-          </KpiGrid>
-
-          <section className="card stack" aria-labelledby="bridge-t">
-            <div className="card__head">
-              <h2 className="card__title" id="bridge-t">
-                Where the cash went
-              </h2>
-              <Basis>Cash</Basis>
-            </div>
-            <CashBridge
-              steps={bridge}
-              label={`Cash bridge: opening ${cf.opening / 100} pesos, closing ${cf.closing / 100} pesos`}
-            />
-            <p className="t-sm muted">
-              Counted when money moves. Owner money in is cash the owners put in. Stock the owners paid the supplier for
-              themselves isn&apos;t cash, so it isn&apos;t here: it is owner money on Balance.
-            </p>
-          </section>
-
-          <WhereTheMoneyIs
-            places={places}
-            reg={reg}
-            cash={Number(now.cash)}
-            moves={(movesRes.data ?? []) as CashMove[]}
-            counts={(countsRes.data ?? []) as CountRow[]}
-            isOwner={isOwner}
-            today={today}
-            sp={sp}
-          />
-
-          {(owed > 0 || ((repaymentsRes.data ?? []) as Repayment[]).length > 0 || sp.paidback) && (
-            <OwedCard
-              owed={owed}
-              canPayBack={canPayBack}
-              afterReserves={afterReserves}
-              reserveDue={reserveDue}
-              repayments={(repaymentsRes.data ?? []) as Repayment[]}
-              balances={balances}
-              isOwner={isOwner}
-              today={today}
-              sp={sp}
-            />
-          )}
-
-          <div className="fin-grid">
-            <section className="card stack" id="distributions" aria-labelledby="dist-t">
-              <div className="card__head">
-                <h2 className="card__title" id="dist-t">
-                  Owner distributions
-                </h2>
-                <Basis>Today</Basis>
-              </div>
-              <dl className="cost-list">
-                <Line label="Profit kept in the business" hint="profit earned, less distributions" cents={Number(now.retained)} />
-                <Line label="Cash" cents={Number(now.cash)} sub />
-                <Line label="Tax reserve" hint="estimated tax not yet paid" cents={Number(now.tax_reserve)} out sub />
-                {Number(now.supplier_reserve ?? 0) !== 0 && (
-                  <Line label="Owed to suppliers" hint="orders and deliveries not paid yet" cents={Number(now.supplier_reserve)} out sub />
-                )}
-                <Line label="Inventory reserve" hint="kept for the next restock" cents={Number(now.inventory_reserve)} out sub />
-                {afterReserves !== null && <Line label="Cash after tax, suppliers and the reserve" cents={afterReserves} total />}
-                {owed > 0 && <Line label="Owed to the owner" hint="paid back first" cents={owed} out sub />}
-                <Line label="Spare cash" cents={Number(now.spare_cash)} total />
-                <Line
-                  label="Safe to distribute"
-                  hint={`the lower of profit kept and spare cash${owed > 0 ? "; ₱0 until the owner is paid back" : ""}`}
-                  cents={safe}
-                  total
-                />
-              </dl>
-              <p className="t-sm">
-                <Link href="/sales/risk#payout" className="tap-link" style={{ position: "relative", fontWeight: 600 }}>
-                  Before a payout, read Risk → Payout
-                  <LinkPending />
-                </Link>
-              </p>
-              {isOwner ? (
-                <ReleaseForm
-                  available={safe}
-                  split={split}
-                  owed={owed}
-                  canPayBack={canPayBack}
-                  reserveDue={reserveDue}
-                  balances={balances}
-                />
-              ) : (
-                <p className="t-sm muted">Only the owner records distributions.</p>
-              )}
-              <ReleasedList
-                releases={(releasesRes.data ?? []) as Release[]}
-                isOwner={isOwner}
-                safe={safe}
-                split={split}
-                today={today}
-              />
-            </section>
-
-            <div className="stack stack-6">
-              <section className="card stack" aria-labelledby="restock-t">
-                <div className="card__head">
-                  <h2 className="card__title" id="restock-t">
-                    Inventory reserve
-                  </h2>
-                  <Basis>Today</Basis>
-                </div>
-                {sp.kept === "1" && <p className="t-sm notice-inline">Saved: the business keeps that for the next restock.</p>}
-                {/* Spare cash before this reserve, as the Distributions card counts it (after what is owed to the
-                    owner), so "Leaves ₱X of spare cash" is the Spare cash line there once it is kept. */}
-                <ReserveCard
-                  funds={fundsRes.data as Funds | null}
-                  spare={Number(now.cash) - Number(now.tax_reserve) - Number(now.supplier_reserve ?? 0) - owed}
-                  plan={planRes.error ? null : (planRes.data as BatchPlan | null)}
-                />
-              </section>
-
-              <section className="card stack" aria-labelledby="ar-t">
-                <div className="card__head">
-                  <h2 className="card__title" id="ar-t">
-                    Receivables by age
-                  </h2>
-                  <Basis>Today</Basis>
-                </div>
-                <dl className="cost-list">
-                  {receivablesAging(report).map((b) => (
-                    <Line
-                      key={b.label}
-                      label={b.label}
-                      hint={
-                        b.items.length > 0
-                          ? b.items.map((x) => `${x.customer_name?.trim() || "No name"} ₱${(x.cents / 100).toLocaleString("en-PH")}`).join(" · ")
-                          : undefined
-                      }
-                      cents={b.cents}
-                    />
-                  ))}
-                </dl>
-                <Link className="text-btn" href="/collectibles">
-                  Collect in Collectibles
-                </Link>
-              </section>
-            </div>
-          </div>
-
-          {isOwner && (
-            <section className="card stack" id="settings" aria-labelledby="set-t">
-              <div className="card__head">
-                <h2 className="card__title" id="set-t">
-                  Finance settings
-                </h2>
-                <span className="chip chip--ok">Owner only</span>
-              </div>
-              {sp.tax === "saved" && <p className="t-sm notice-inline">Tax rate saved.</p>}
-              {sp.split === "saved" && <p className="t-sm notice-inline">Profit split saved.</p>}
-              <dl className="cost-list">
-                <dt>
-                  Percentage tax on net sales
-                  <span className="fin-hint">used for the tax estimate and the tax reserve</span>
-                </dt>
-                <dd>{(Number(report.end.tax_rate_bp) / 100).toString()}%</dd>
-                <dt>
-                  Profit split
-                  <span className="fin-hint">how each distribution is shared</span>
-                </dt>
-                <dd>
-                  owner {shareLabel(split.owner, parts)}, manager {shareLabel(split.manager, parts)}
-                </dd>
-              </dl>
-              <div className="stack stack-2">
-                <TaxRateForm bp={Number(report.end.tax_rate_bp)} returnTo="/sales/pnl" />
-                <SplitForm returnTo="/sales/pnl" owner={split.owner} manager={split.manager} />
-              </div>
-              <p className="t-sm muted">
-                Everything else is edited where it lives: distributions, pay-backs to the owner and the inventory reserve
-                above, owner money (to be paid back or kept in) on Balance, expenses under Restock → Expenses, and each
-                batch&apos;s costs and details on its page.
-              </p>
-            </section>
-          )}
-        </>
-      )}
 
       {view === "pl" && (
         <section className="card stack" id="pl" aria-labelledby="pl-t">
@@ -647,7 +610,13 @@ async function StatementsView({
             </h2>
             <Basis>Cash</Basis>
           </div>
-          <CashBridge steps={bridge} label={`Cash bridge: opening ${cf.opening / 100} pesos, closing ${cf.closing / 100} pesos`} />
+          {/* On a phone one row per step (the steps with money in them), so nothing has to be scrolled sideways. */}
+          <div className="hide-phone">
+            <CashBridge steps={bridge} label={bridgeLabel} />
+          </div>
+          <div className="only-phone">
+            <StepBridge steps={bridge.filter((s) => s.kind === "total" || s.cents !== 0)} label={bridgeLabel} />
+          </div>
           <dl className="cost-list">
             <Line label="Opening cash" cents={cf.opening} total />
             <Line label="Owner money in" hint="capital put in, to be paid back or kept in" cents={cf.capitalCash} />
@@ -658,7 +627,7 @@ async function StatementsView({
             <Line label="Paid for stock" hint="to suppliers from the company fund: goods and restocking costs, on the day paid" cents={cf.stockPaid} out />
             <Line label="Operating expenses" cents={cf.opex} out />
             <Line label="Taxes paid" cents={cf.taxPaid} out />
-            <Line label="Owner distributions" cents={cf.distributions} out />
+            <Line label="Payouts" hint="profit paid out to the owner and the manager" cents={cf.distributions} out />
             {cf.repaid !== 0 && <Line label="Paid back to the owner" hint="not an expense and not a payout" cents={cf.repaid} out />}
             <Line label="Closing cash" cents={cf.closing} total />
           </dl>
@@ -678,11 +647,6 @@ async function StatementsView({
 
       {view === "balance" && (
         <>
-          {sp.capital === "added" && <Notice>Capital recorded.</Notice>}
-          {sp.capital === "removed" && <Notice>Capital entry removed.</Notice>}
-          {sp.capital === "edited" && <Notice>Capital entry updated.</Notice>}
-          {sp.capital === "error" && <Notice danger>Couldn&apos;t change that capital entry. Try again.</Notice>}
-          {sp.capital === "marked" && <Notice>Saved: owner money marked.</Notice>}
           <section className="card stack" aria-labelledby="bs-t">
             <div className="card__head">
               <h2 className="card__title" id="bs-t">
@@ -706,7 +670,7 @@ async function StatementsView({
               {bs.owedOwner !== 0 && <Line label="Owed to the owner" hint="owner money to be paid back" cents={bs.owedOwner} sub />}
               <Line label="Owner capital" hint="kept in the shop" cents={bs.capital} sub />
               <Line label="Profit earned" cents={bs.profitEarned} sub />
-              <Line label="Owner distributions" cents={bs.distributions} out sub />
+              <Line label="Payouts" hint="profit paid out" cents={bs.distributions} out sub />
               <Line label="Owed + owners' share" cents={bs.taxPayable + bs.owedSuppliers + bs.owedOwner + bs.ownersShare} total />
             </dl>
             <p className="t-sm muted">{ownerMoneyText(bs)}</p>
@@ -760,6 +724,11 @@ async function StatementsView({
                 kept in <Money cents={bs.capital} /> · owed <Money cents={bs.owedOwner} />
               </span>
             </div>
+            {sp.capital === "added" && <Notice>Capital recorded.</Notice>}
+            {sp.capital === "removed" && <Notice>Capital entry removed.</Notice>}
+            {sp.capital === "edited" && <Notice>Capital entry updated.</Notice>}
+            {sp.capital === "error" && <Notice danger>Couldn&apos;t change that capital entry. Try again.</Notice>}
+            {sp.capital === "marked" && <Notice>Saved: owner money marked.</Notice>}
             <ul className="list list--plain" role="list">
               {(
                 (ownerBatchesRes.data ?? []) as {
@@ -858,11 +827,31 @@ async function StatementsView({
           </section>
         </>
       )}
-      <p className="t-sm muted">
-        Split for distributions: owner {shareLabel(split.owner, parts)}, manager {shareLabel(split.manager, parts)}.
-      </p>
+      <SamePeriod view={view} period={sp.period} />
     </>
   );
+}
+
+/** The other two statements for the period on screen (the Reports list opens each since opening). */
+function SamePeriod({ view, period }: { view: Statement; period?: string }) {
+  const others = VIEWS.filter((v) => v.id !== view && v.id !== "money" && v.id !== "batches");
+  return (
+    <nav className="row row--wrap" aria-label="Same period">
+      <span className="t-sm muted">Same period:</span>
+      {others.map((v) => (
+        <Link key={v.id} className="text-btn" style={{ position: "relative" }} href={statementHref(v.id, period)}>
+          {v.title}
+          <LinkPending />
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function statementHref(view: View, period?: string) {
+  const q = new URLSearchParams({ view });
+  if (period) q.set("period", period);
+  return `/sales/pnl?${q.toString()}`;
 }
 
 /** "The owners put in ₱A: ₱R paid back, ₱O owed, to be paid back, ₱K kept in; the business now holds ₱X." */
@@ -1088,7 +1077,7 @@ function WhereTheMoneyIs({
       )}
 
       <dl className="cost-list">
-        <Line label="All money" hint="same as Closing cash" cents={cash} total />
+        <Line label="Cash on hand" hint="the register, GCash, Maya and the bank" cents={cash} total />
       </dl>
 
       <MoveToCashForm places={places.rows.map(({ id, place }) => ({ id, cents: Number(place.cents) }))} today={today} />
@@ -1105,11 +1094,11 @@ function WhereTheMoneyIs({
                     <li key={m.id} className="list-row list-row--compact list-row--wrap">
                       <span className="list-row__main">
                         <span className="list-row__title">
-                          <span>
+                          <span style={{ whiteSpace: "normal" }}>
                             <Money cents={Number(m.amount_cents)} /> moved to cash from {placeName(m.from_wallet)}
                           </span>
                         </span>
-                        <span className="list-row__meta">
+                        <span className="list-row__meta list-row__meta--wrap">
                           {formatManilaDate(m.moved_on)}
                           {fee !== 0 && (
                             <>
@@ -1137,13 +1126,13 @@ function WhereTheMoneyIs({
                   <li key={c.id} className="list-row list-row--compact list-row--wrap">
                     <span className="list-row__main">
                       <span className="list-row__title">
-                        <span>
+                        <span style={{ whiteSpace: "normal" }}>
                           {placeName(c.place, true)} counted <Money cents={Number(c.counted_cents)} />
                           {/* A register count only checks the drawer: no opening count there. */}
                           {c.kind === "opening" && c.place !== "register" ? " (opening count)" : ""}
                         </span>
                       </span>
-                      <span className="list-row__meta">
+                      <span className="list-row__meta list-row__meta--wrap">
                         {formatManilaDate(c.counted_on)} · the records said <Money cents={Number(c.expected_cents)} /> ·{" "}
                         {diffWords(Number(c.counted_cents) - Number(c.expected_cents))}
                         {c.note && ` · ${c.note}`}
@@ -1175,7 +1164,7 @@ function WhereTheMoneyIs({
             <Line label="Paid for stock" hint="to suppliers from the company fund, paid from the register" cents={r("stock")} out />
             <Line label="Expenses" hint="paid from the register" cents={r("expenses")} out />
             {r("tax_paid") !== 0 && <Line label="Taxes paid" cents={r("tax_paid")} out />}
-            {r("distributions") !== 0 && <Line label="Owner distributions" cents={r("distributions")} out />}
+            {r("distributions") !== 0 && <Line label="Payouts" cents={r("distributions")} out />}
             {r("repaid") !== 0 && <Line label="Paid back to the owner" cents={r("repaid")} out />}
             {r("count_adjust") !== 0 && (
               <Line label="GCash, Maya and bank counts" hint="what the counts found short (+) or over (−)" cents={r("count_adjust")} />
@@ -1193,13 +1182,13 @@ function WhereTheMoneyIs({
         <li>Off by anything recorded as Cash that was paid from GCash, Maya or Bank, or the other way round: edit its Paid from.</li>
       </ul>
       <p className="t-sm muted">
-        For today only, see <Link href="/sales">Daily sales</Link>.
+        For today only, see <Link href="/sales">Sales → Today</Link>.
       </p>
     </section>
   );
 }
 
-/** Owed to the owner: what is owed, what can be paid back now (after tax, suppliers and the reserve), Pay back, pay-backs. */
+/** Owed to the owner: what is owed, what can be paid back now (after tax, suppliers and the money set aside), Pay back, pay-backs. */
 function OwedCard({
   owed,
   canPayBack,
@@ -1236,10 +1225,10 @@ function OwedCard({
       {sp.paidback === "error" && <Notice danger>Couldn&apos;t change that pay-back. Try again.</Notice>}
       <dl className="cost-list">
         <Line label="Owed to the owner" hint="owner money to be paid back" cents={owed} />
-        {afterReserves !== null && <Line label="Cash after tax, suppliers and the reserve" cents={afterReserves} sub />}
+        {afterReserves !== null && <Line label="Cash after tax, suppliers and the money set aside" cents={afterReserves} sub />}
         <Line
           label="Can pay back now"
-          hint={reserveDue && owed > 0 ? "₱0 while the next reserve is due" : "the lower of the two"}
+          hint={reserveDue && owed > 0 ? "₱0 until money is set aside for the next batch" : "the lower of the two"}
           cents={canPayBack}
           total
         />
@@ -1248,11 +1237,11 @@ function OwedCard({
         <p className="t-sm">
           {reserveDue ? (
             <>
-              Set the inventory reserve for the next order first (<a href="#next-restock">Inventory reserve</a>). Pay back
-              then opens once cash after tax, suppliers and that reserve is above ₱0.
+              Set money aside for the next batch first (<a href="#next-restock">Money set aside</a>). Pay back then opens
+              once cash after tax, suppliers and that money is above ₱0.
             </>
           ) : (
-            "No cash is left after tax, suppliers and the inventory reserve yet."
+            "No cash is left after tax, suppliers and the money set aside yet."
           )}
         </p>
       )}
@@ -1280,7 +1269,7 @@ function OwedCard({
                       <Money cents={Number(x.amount_cents)} />
                     </span>
                   </span>
-                  <span className="list-row__meta">
+                  <span className="list-row__meta list-row__meta--wrap">
                     {formatManilaDate(x.paid_on)}
                     {fromWalletText(x.wallet) && ` · ${fromWalletText(x.wallet)}`}
                     {x.note && ` · ${x.note}`}
@@ -1307,16 +1296,9 @@ function OwedCard({
   );
 }
 
-function href2(v: View, sp: SP) {
-  const q = new URLSearchParams({ view: v });
-  if (sp.period) q.set("period", sp.period);
-  return `/sales/pnl?${q.toString()}`;
-}
-
-function ReserveCard({ funds, spare, plan }: { funds: Funds | null; spare: number; plan: BatchPlan | null }) {
-  if (!funds) return null;
-  // What to keep, from the Next batch plan's range (none without a range, or when the plan didn't load).
-  const target = plan ? reserveFor(plan) : null;
+/** Money set aside for the next batch: what the plan says to set aside (none without a range, or when it didn't load), then the form. */
+function ReserveCard({ funds, spare, target }: { funds: Funds | null; spare: number; target: ReserveFor | null }) {
+  if (!funds) return <p className="t-sm text-alert">Couldn&apos;t load what is set aside. Reload to try again.</p>;
   return (
     <SetAsideForm
       planTarget={target ? reserveTarget(target) : null}
@@ -1325,7 +1307,7 @@ function ReserveCard({ funds, spare, plan }: { funds: Funds | null; spare: numbe
           <>
             {reserveForText(target)} (
             <Link href={NEXT_BATCH_HREF} style={{ position: "relative" }}>
-              Restock → Next batch
+              Stock → Next batch
               <LinkPending />
             </Link>
             ).
@@ -1364,9 +1346,9 @@ function ReleasedList({
   const manager = releases.reduce((s, r) => s + r.manager_cents, 0);
   return (
     <div className="stack stack-2">
-      <h3 className="eyebrow">Distributed</h3>
+      <h3 className="eyebrow">Paid out</h3>
       {releases.length === 0 ? (
-        <p className="t-sm muted">Nothing distributed yet.</p>
+        <p className="t-sm muted">Nothing paid out yet.</p>
       ) : (
         <ul className="list list--plain" role="list">
           {releases.map((r) => (
@@ -1377,7 +1359,7 @@ function ReleasedList({
                     <Money cents={r.amount_cents} />
                   </span>
                 </span>
-                <span className="list-row__meta">
+                <span className="list-row__meta list-row__meta--wrap">
                   {formatManilaDate(r.released_on)} · owner <Money cents={r.owner_cents} /> · manager <Money cents={r.manager_cents} />
                   {fromWalletText(r.wallet) && ` · ${fromWalletText(r.wallet)}`}
                   {r.note && ` · ${r.note}`}
@@ -1389,7 +1371,7 @@ function ReleasedList({
               {isOwner && (
                 <form action={undoRelease}>
                   <input type="hidden" name="id" value={r.id} />
-                  <button type="submit" className="icon-btn" aria-label="Undo this distribution">
+                  <button type="submit" className="icon-btn" aria-label="Undo this payout">
                     <Icon name="undo" />
                   </button>
                 </form>
@@ -1473,14 +1455,14 @@ async function BatchesView({ supabase, isOwner, sp }: { supabase: ServerSupabase
         <div className="notice notice--danger" role="alert">
           <Icon name="alert" />
           <div>
-            <p className="notice__title">Couldn&apos;t load the P&amp;L.</p>
+            <p className="notice__title">Couldn&apos;t load the batches&apos; profit.</p>
             <p>{friendlyError(error ?? statementsError ?? settingsRes.error)}</p>
           </div>
         </div>
       ) : ledger.length === 0 ? (
         <EmptyState
           title="No batches yet."
-          text="Each batch gets its own profit and loss. Order stock under Restock (or receive a delivery that's already here), then add its expenses on the batch's page."
+          text="Each batch gets its own profit and loss. Order stock (or receive a delivery that's already here), then add its expenses on the batch's page."
           action={
             <Link className="btn btn--money" href="/restock/order">
               <Icon name="plus" />
@@ -1658,8 +1640,8 @@ async function BatchesView({ supabase, isOwner, sp }: { supabase: ServerSupabase
             </div>
             <p className="t-sm muted">
               Tap a batch for every line behind its number. Owner and manager are their shares of each batch&apos;s net
-              profit so far, before general expenses. A guide, not a payout: what can be paid out is on Overview → Safe to
-              distribute.
+              profit so far, before general expenses. A guide, not a payout: what can be paid out is on{" "}
+              <Link href="/sales/pnl#distributions">Money</Link>.
             </p>
           </section>
 

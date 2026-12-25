@@ -1,4 +1,4 @@
-// Opportunity cost: each empty stretch, newest first, as a card: when, batch · days · pesos, and one paragraph
+// Empty shelves: each empty stretch, newest first, as a card: when, batch · days · pesos, and one paragraph
 // that says why ("Ordered late …. Then the supplier was slower than usual …" in the same paragraph). Owner: P5.
 // The heading and the paragraph come from lib/opportunity.ts (stretchHead, stretchStory).
 export type StretchItem = { key: string; when: string; meta: string; story: string; open: boolean };

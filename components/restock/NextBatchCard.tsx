@@ -1,8 +1,8 @@
-// Restock → Reorder: the Next batch card. The per-batch plan (batch_plan(), worked out in the database) in plain
-// words: by when to order, a Minimum, the Suggested order and a Maximum (the range: what the shelf needs and what the
-// fund pays on pick-up), its status with words, the list by flavour, Order this (Order stock ?plan=1 starts at the
-// suggestion) and Copy order list. A plan without a range (no batch yet, too early, no money cap) shows the order as
-// before. Owners and managers. Owner: package P8.
+// Stock → Next batch: the plan's card. The per-batch plan (batch_plan(), worked out in the database) in plain words: by
+// when to order (or sooner, at so many pods left: the day keeps a spare), a Minimum, the Suggested order and a Maximum
+// (the range: what the shelf needs and what the fund pays on pick-up), its status with words, the list by flavour, Order
+// this (Order stock ?plan=1 starts at the suggestion) and Copy order list. A plan without a range (no batch yet, too
+// early, no money cap) shows the order as before. Owners and managers. Owner: package P8.
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Kpi, KpiGrid } from "@/components/Kpi";
@@ -30,6 +30,7 @@ import {
   rangeReasonLines,
   rangeTiles,
   rangeWords,
+  spareText,
   type BatchPlan,
   type BatchRange,
   type RangeLine,
@@ -39,10 +40,7 @@ import { friendlyError, type DbError } from "@/lib/db-errors";
 export function NextBatchCard({ plan, error, shopName }: { plan: BatchPlan | null; error: DbError | null; shopName: string }) {
   if (!plan) {
     return (
-      <section className="stack stack-3 plan" aria-labelledby="plan-next-t" id="next-batch">
-        <h2 className="plan__title" id="plan-next-t">
-          Next batch
-        </h2>
+      <section className="stack stack-3 plan" aria-label="The plan" id="next-batch">
         <div className="notice notice--danger" role="alert">
           <Icon name="alert" />
           <div>
@@ -57,10 +55,9 @@ export function NextBatchCard({ plan, error, shopName }: { plan: BatchPlan | nul
   if (!plan.current_batch) {
     return (
       <section className="stack stack-3 plan" aria-labelledby="plan-next-t" id="next-batch">
-        <h2 className="plan__title" id="plan-next-t">
-          Next batch
+        <h2 className="plan-lead" id="plan-next-t">
+          {planAnswer(plan)}
         </h2>
-        <p className="plan-lead">{planAnswer(plan)}</p>
         {plan.rule.reason && <p className="t-sm muted">{plan.rule.reason}</p>}
       </section>
     );
@@ -72,9 +69,6 @@ export function NextBatchCard({ plan, error, shopName }: { plan: BatchPlan | nul
 
   return (
     <section className="stack stack-3 plan" aria-labelledby="plan-next-t" id="next-batch">
-      <h2 className="plan__title" id="plan-next-t">
-        Next batch
-      </h2>
       {range ? <RangeTop plan={plan} range={range} /> : <PlanTop plan={plan} />}
 
       {rows.length > 0 && (
@@ -134,6 +128,7 @@ export function NextBatchCard({ plan, error, shopName }: { plan: BatchPlan | nul
 function RangeTop({ plan, range }: { plan: BatchPlan; range: BatchRange }) {
   const n = plan.target.batch_no;
   const when = planWhen(plan);
+  const spare = spareText(plan);
   const words = rangeWords(plan, range);
   const each = eachFlavourLine(plan, range);
   const hints = rangeHints(plan, range);
@@ -141,7 +136,10 @@ function RangeTop({ plan, range }: { plan: BatchPlan; range: BatchRange }) {
   return (
     <>
       <div className="plan-when">
-        <p className="plan-lead">{when.text}</p>
+        <h2 className="plan-lead" id="plan-next-t">
+          {when.text}
+        </h2>
+        {spare && <p className="t-sm plan-spare">{spare}</p>}
         {(plan.target.order_by_status !== null || when.when || when.arrives) && (
           <p className="plan-when__meta">
             <Status rag={plan.target.order_by_status} />
@@ -216,7 +214,7 @@ function RangeTop({ plan, range }: { plan: BatchPlan; range: BatchRange }) {
   );
 }
 
-/** A reason line; "Risk → Money" in it is a link to the fund on pick-up. */
+/** A reason line; "Risks" in it is a link to the fund on pick-up. */
 function ReasonText({ line }: { line: RangeLine }) {
   const at = line.link ? line.text.indexOf(line.link.text) : -1;
   if (!line.link || at < 0) return <>{line.text}</>;
@@ -234,9 +232,13 @@ function PlanTop({ plan }: { plan: BatchPlan }) {
   const capped = cappedText(plan);
   const by = orderByTile(plan);
   const money = moneyTile(plan);
+  const spare = spareText(plan);
   return (
     <>
-      <p className="plan-lead">{planAnswer(plan)}</p>
+      <h2 className="plan-lead" id="plan-next-t">
+        {planAnswer(plan)}
+      </h2>
+      {spare && <p className="t-sm plan-spare">{spare}</p>}
       {plan.order.pieces === 0 && plan.rule.reason && <p className="t-sm muted">{plan.rule.reason}</p>}
 
       <KpiGrid aria-label={`Batch ${plan.target.batch_no}`} className="plan-kpis">

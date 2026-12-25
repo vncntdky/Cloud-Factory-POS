@@ -1,5 +1,5 @@
-// The owner's batch report (Sales → Finance → Report): one batch, compared with another, worked out from
-// the batch's statement (batch_statements + its expenses, the same as Finance → Batches) and batch_report
+// The owner's batch report (Sales → Reports → Batch report): one batch, compared with another, worked out from
+// the batch's statement (batch_statements + its expenses, the same as Reports → Profit by batch) and batch_report
 // (each day's sales, flavours, who owes, how it was paid). Pure: the page loads, this only calculates.
 import type { Batch, BatchStatement } from "@/app/(staff)/restock/data";
 import { addDays } from "@/lib/time";

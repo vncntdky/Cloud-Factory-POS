@@ -19,7 +19,12 @@ export type RiskReport = {
     pickup: { from: string; to: string; mean_cents: number; p5_cents: number; p20_cents: number; p50_cents: number;
       p_short: number; e_short_cents: number; wait_days: number; wait_cost_cents: number };
     what_if: { fast_delivery_p_short: number; slow_collections_p_short: number };
-    status: { at_order: Rag; pickup: Rag; wait: Rag } };
+    status: { at_order: Rag; pickup: Rag; wait: Rag };
+    // Home's Next batch card (20261225040000; absent in older reports): the plan's order, or what is on the way. The
+    // order-by day and the pods to order at are null with a batch on the way; expected_on and days_late only then.
+    pods?: number; devices?: number; order_by?: string | null; order_by_status?: Rag; order_at_pods?: number | null;
+    pods_left?: number | null; expected_on?: string | null; days_late?: number | null;
+    to_pay?: number[] | null };   // every batch on the way still to pay
   credit: { paid_count: number; guess: boolean; usual_days: number; late_after: number; very_late_after: number;
     owed_cents: number; owed_sales: number; owed_buyers: number; usual_cents: number; late_cents: number; very_late_cents: number;
     late_sales: number; very_late_sales: number; oldest_days: number; days_of_sales: number | null;
@@ -32,25 +37,60 @@ export type RiskReport = {
     if_ordered_now: null | { empty_days: number; cents: number; spread_empty_days: number; spread_cents: number };
     delay_day_cents: number | null;
     late_batches: { batch_no: number; due_at: string; days_past_due: number; status: Rag }[] };
+  // suggested_cents = can_pay_out_cents and hold_cents = kept_for_batch_cents since 25 Dec (one payout figure).
   payout: { safe_cents: number; hold_cents: number; suggested_cents: number; running_costs_month_cents: number;
     running_costs_guess: boolean; reserve_cents: number; next_batch_cents: number | null;
-    // The batch Restock → Next batch plans (with a batch on the way, the one after it): its Suggested and Minimum.
+    // The batch Stock → Next batch plans (with a batch on the way, the one after it): its Suggested and Minimum.
     // Null when the plan has no range. status.reserve: red below the Minimum, amber below the Suggested, else green.
     reserve_for: { batch_no: number; suggested_cents: number; min_cents: number } | null;
     last_release: { cents: number; on: string } | null; status: { suggested: Rag; reserve: Rag };
     // Owed to the owner (20261208000000; absent in older reports): payouts wait until it is ₱0.
-    owed_owner_cents?: number; can_pay_back_cents?: number; reserve_due?: boolean };
+    owed_owner_cents?: number; can_pay_back_cents?: number; reserve_due?: boolean;
+    // The one payout figure (20261225040000; absent in older reports). kept_for_batch_cents: the largest of the reserve
+    // still kept and the next batch's Suggested and Minimum (reserve_for). can_pay_out_cents = 0 while the owner is owed,
+    // else max(0, the lower of the profit kept and cash − tax_cents − suppliers_cents − kept_for_batch_cents). Both are
+    // whole pesos (the batch rounded up, the payout down). owner_cents + manager_cents = it. why: what makes it ₱0, else
+    // null. safe_cents stays what the app allows.
+    can_pay_out_cents?: number; kept_for_batch_cents?: number; owner_cents?: number; manager_cents?: number;
+    tax_cents?: number; suppliers_cents?: number; why?: PayoutWhy | null };
   concentration: { suppliers: number; top_supplier_share: number | null; lines_on_shelf: number; lines: string[];
     week_without_delivery_cents: number | null; status: { supplier: Rag; lines: Rag } };
   tax: { rate_bp: number; confirmed: boolean; at_3pct_to_date_cents: number; at_3pct_month_cents: number; status: Rag };
+  // Home's lines, already in order: Act now first (20261225040000; absent in older reports).
+  to_do?: ToDo[];
+};
+
+/** Why nothing can be paid out: the owner is owed, no profit is kept, there is no cash, tax and suppliers take all of it
+ *  (bills), or the next batch needs it. */
+export type PayoutWhy = "owner_owed" | "no_profit" | "no_cash" | "bills" | "next_batch";
+
+/** One line of Home's To do: what to do and the figures its words need (each only on the lines that use it). */
+export type ToDo = {
+  id: "order_now" | "batch_late" | "pickup_short" | "set_aside" | "collect" | "order_by" | "pay_owner" | "tax_rate";
+  status: Rag;
+  batch_no?: number; batch_id?: string; order_by?: string; days?: number; p_short?: number;
+  suggested_cents?: number; min_cents?: number; kept_cents?: number;
+  cents?: number; sales?: number; late?: "late" | "very_late";
+  on_the_way?: number | null;   // order_now: the batch already on the way, which may not last until this one comes
+};
+
+type NextBatchReport = NonNullable<RiskReport["next_batch"]>;
+
+/**
+ * home_today(): what Home and Money read. The same keys and values as risk_report(), less what only Risks shows (the
+ * register, the supplier and the money questions about waiting), so it comes back in about half the time.
+ */
+export type HomeToday = Pick<RiskReport, "run_at" | "today" | "credit" | "stock" | "payout" | "tax" | "to_do"> & {
+  next_batch: null | (Omit<NextBatchReport, "wait_days_at_order" | "wait_cost_at_order_cents" | "what_if" | "pickup" | "status"> & {
+    pickup: Omit<NextBatchReport["pickup"], "wait_days" | "wait_cost_cents">; status: Omit<NextBatchReport["status"], "wait"> });
 };
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-// The Risk page's figures and sentences (Sales → Finance → Risk). Pure: everything comes from the report, and
+// The Risks page's figures and sentences (Sales → Reports → Risks). Pure: everything comes from the report, and
 // "now" is the report's run_at, so the page reads the same however long it stays open. Statuses come from SQL.
 //
 // `facts` is free-form per risk. The page reads only these keys, each optional (it falls back to the typed blocks):
-//   R1 arrival_at (ISO moment the next batch comes if ordered now / is due), days (empty days)
+//   R1 arrival_at (ISO moment the next batch comes if ordered now / is due), days (the empty days when it happens)
 //   R4 usual_days, fastest_days, slowest_days (the delivery triangle)
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -59,6 +99,17 @@ export const LIKELIHOOD_CHOICES = [0, 5, 10, 20, 25, 50, 75, 100];
 
 /** The risks whose likelihood the owner sets (the database refuses the others). */
 export const OWNER_SET: RiskId[] = ["R3", "R5", "R6"];
+
+/** What each risk is about, in a word or two: the page never shows the codes (R1 to R7). */
+const RISK_SHORT: Record<RiskId, string> = {
+  R1: "empty shelf",
+  R2: "fund",
+  R3: "tax",
+  R4: "delivery",
+  R5: "supplier",
+  R6: "payout",
+  R7: "bad debt",
+};
 
 // ───────── Formatting ─────────
 
@@ -97,7 +148,7 @@ export function daysBetween(a: string, b: string): number {
   return (new Date(b).getTime() - new Date(a).getTime()) / 86_400_000;
 }
 
-/** "R3", "R3 and R5", "R3, R5 and R6". */
+/** "tax", "tax and supplier", "tax, supplier and payout". */
 export function listing(xs: string[]): string {
   if (xs.length <= 1) return xs.join("");
   return `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
@@ -130,6 +181,11 @@ function emptyDay(r: RiskReport): number | null {
 function asDays(r: RiskReport, cents: number): number | null {
   const d = r.empty_day_cents;
   return d && d > 0 ? cents / d : null;
+}
+
+/** When the pods on the shelf run out at their pace. stock.empty_at also counts the pods on the way, once they come. */
+function shelfEmptyAt(r: RiskReport): string | null {
+  return str(r.register.find((x) => x.id === "R1")?.facts, "empty_at") ?? r.stock.empty_at;
 }
 
 /** The order-by moment has passed (or there is none) and nothing is on the way: order today. */
@@ -181,9 +237,9 @@ export function riskBasis(row: RiskRow, r: RiskReport): string {
       const s = r.stock;
       const out: string[] = [];
       if (s.pods_on_hand <= 0) out.push("No pods on the shelf now.");
-      else if (s.pace !== null && s.days_left !== null && s.empty_at)
+      else if (s.pace !== null && s.days_left !== null && shelfEmptyAt(r))
         out.push(
-          `${s.pods_on_hand} pods at about ${s.pace.toFixed(1)} a day last about ${days(s.days_left)}, to about ${moment(s.empty_at)}.`,
+          `${s.pods_on_hand} pods at about ${s.pace.toFixed(1)} a day last about ${days(s.days_left)}, to about ${moment(shelfEmptyAt(r))}.`,
         );
       const arrival = str(row.facts, "arrival_at");
       const gap = num(row.facts, "days") ?? asDays(r, row.impact_cents);
@@ -192,9 +248,12 @@ export function riskBasis(row: RiskRow, r: RiskReport): string {
           ? `${B} is on the way${arrival ? `, due about ${moment(arrival)}` : ""}.`
           : `Ordered now, ${b} comes ${arrival ? `about ${moment(arrival)}` : "after the usual delivery"}.`;
       if (gap === null) out.push(lead);
-      else if (gap > 0) out.push(`${lead} The shelf is empty about ${days(gap)} before it comes${perDay !== null ? `, at ${perDayText}` : ""}.`);
-      else out.push(`${lead} It should come before the shelf empties.`);
-      if (row.likelihood > 0 && row.likelihood < 1) out.push(`It comes too late ${pct(row.likelihood)} of the time, given how long deliveries take.`);
+      else {
+        const at = `about ${days(gap)}${perDay !== null ? `, at ${perDayText}` : ""}`;
+        if (row.likelihood >= 0.9995) out.push(`${lead} The shelf is empty first, for ${at}.`);
+        else if (row.likelihood < 0.0005) out.push(`${lead} It should come before the shelf empties.`);
+        else out.push(`${lead} Pods sell in bursts and deliveries vary: the shelf empties first ${pct(row.likelihood)} of the time, for ${at}.`);
+      }
       return out.join(" ");
     }
     case "R2": {
@@ -202,15 +261,17 @@ export function riskBasis(row: RiskRow, r: RiskReport): string {
       if (!nb) return "No batch to pay for yet.";
       const k = nb.pickup;
       const wait = asDays(r, row.impact_cents);
+      const held = `Paid on pick-up (between ${dayOf(k.from)} and ${dayOf(k.to)}), the fund holds about ${peso0(k.mean_cents)} on average, `;
+      if (pct(k.p_short) === "0%") return `${held}and almost never less than ${b}'s ${peso0(nb.cost_cents)}.`;
       return (
-        `Paid on pick-up (between ${dayOf(k.from)} and ${dayOf(k.to)}), the fund holds about ${peso0(k.mean_cents)} on average, ` +
-        `but ${pct(k.p_short)} of the time less than ${b}'s ${peso0(nb.cost_cents)}.` +
+        `${held}but ${pct(k.p_short)} of the time less than ${b}'s ${peso0(nb.cost_cents)}.` +
         (wait !== null && wait > 0 ? ` Then the order waits about ${days(wait)} for the money, at ${perDayText}.` : "")
       );
     }
     case "R3": {
       const t = r.tax;
       if (t.rate_bp > 0) return `The tax rate is set at ${t.rate_bp / 100}%, so the tax is already counted and set aside.`;
+      if (row.likelihood === 0) return "The tax rate is confirmed at 0%: no percentage tax is due.";
       return (
         `The tax rate is set to 0% until the accountant confirms it. At 3%: ${peso0(t.at_3pct_to_date_cents)} on net sales so far, ` +
         `then about ${peso0(t.at_3pct_month_cents)} a month.`
@@ -260,18 +321,24 @@ export function riskAction(row: RiskRow, r: RiskReport, isOwner = true): string 
     case "R1":
       if (r.next_batch?.source === "on_the_way") return `Ask the supplier for ${b}'s pick-up day.`;
       if (orderOverdue(r))
-        return `Record the ${b} order today.${emptyDay(r) !== null ? ` Each day's delay adds about ${peso0(emptyDay(r))}.` : ""}`;
+        return `Record the ${b} order today.${emptyDay(r) !== null ? ` Each day's delay can cost up to ${peso0(emptyDay(r))}.` : ""}`;
       return `Order ${b} by ${r.stock.order_by ? deadlineText(r.stock.order_by) : "its order-by day"}.`;
-    case "R2":
-      return `Ask to pay on pick-up, chase what buyers owe, and hold payouts until ${b} is paid.`;
+    case "R2": {
+      // The payout advice follows the one figure: nothing yet, or no more than Can pay out.
+      const can = canPayOut(r.payout);
+      const hold = can > 0 ? `pay out no more than ${peso0(can)} (Can pay out)` : `hold payouts until ${b} is paid`;
+      return `Ask to pay on pick-up, chase what buyers owe, and ${hold}.`;
+    }
     case "R3":
-      return isOwner ? "Ask the accountant, then set the tax rate in Finance settings." : "Ask the accountant, then ask the owner to set the tax rate.";
+      return isOwner
+        ? "Ask the accountant, then save the tax rate on Money → Settings (0% too, if none is due)."
+        : "Ask the accountant, then ask the owner to save the tax rate.";
     case "R4":
       return "Ask for the pick-up day when you order, and record the order's day and time.";
     case "R5":
       return "Ask the supplier about stock for the next batch, and find a backup supplier.";
     case "R6":
-      return "Pay out no more than the suggested payout below. Right after each order is recorded, set the reserve for the next batch: its Suggested on Restock → Next batch, at least its Minimum.";
+      return "Keep payouts within Can pay out (below). Right after each order is recorded, set money aside for the next batch: its Suggested on Stock → Next batch, at least its Minimum.";
     case "R7": {
       const c = r.credit;
       if (c.very_late_cents > 0) return `Chase the Very late ${peso0(c.very_late_cents)} first.`;
@@ -315,16 +382,18 @@ export function reviewDueIds(r: RiskReport): RiskId[] {
   return due.length > 0 || !r.review.due ? due : [...OWNER_SET];
 }
 
-/** The amber notice while the weekly review is due. */
+/** The amber notice while the weekly review is due: "… set how likely the tax, supplier and payout risks are." */
 export function reviewDueText(r: RiskReport): string | null {
   if (!r.review.due) return null;
-  return `Not reviewed this week. Owner: set ${listing(reviewDueIds(r))} at the Monday review.`;
+  const ids = reviewDueIds(r);
+  const names = listing(ids.map((id) => RISK_SHORT[id]));
+  return `Not reviewed this week. Owner: at the Monday review, set how likely the ${names} ${ids.length === 1 ? "risk is" : "risks are"}.`;
 }
 
 /** After saving a likelihood (?reviewed=R5). */
 export function reviewedText(r: RiskReport, id: RiskId): { title: string; text: string } {
   const row = r.register.find((x) => x.id === id);
-  const name = `${id}, ${riskTitle(id, r)}`;
+  const name = riskTitle(id, r);
   if (row?.likelihood_from === "owner" && row.reviewed)
     return { title: `Saved: ${name}.`, text: `It now counts as ${row.reviewed.likelihood_pct}% likely; its expected loss and rank use your figure.` };
   return { title: `Saved: ${name}.`, text: "Its expected loss and rank use your figure from now on." };
@@ -353,7 +422,7 @@ export function answer(r: RiskReport, isOwner = true): { rag: Rag; text: string 
         rag: top.status,
         text:
           `Top risk: ${b} isn't ordered${r.stock.order_by ? `, and its order-by day was ${deadlineText(r.stock.order_by)}` : ""}.` +
-          ` Order today${delay !== null ? `: each day's delay costs about ${peso0(delay)}` : ""}.`,
+          ` Order today${delay !== null ? `: each day's delay can cost up to ${peso0(delay)}` : ""}.`,
       };
     return {
       rag: top.status,
@@ -377,7 +446,7 @@ export function asOf(r: RiskReport): string {
 export function totalMeta(r: RiskReport): string {
   const top = r.register[0];
   if (!top) return "No risks to weigh yet";
-  return `${r.register.length} risks; the top one, ${top.id}, is about ${peso0(top.expected_cents)}`;
+  return `${r.register.length} risks; the top one is about ${peso0(top.expected_cents)}`;
 }
 
 export function owedMeta(r: RiskReport): string {
@@ -418,7 +487,7 @@ export function moneyLead(r: RiskReport): string {
   const what =
     nb.source === "on_the_way"
       ? `${b} is on the way: ${peso0(nb.cost_cents)} still to pay.`
-      : `${b} costs about ${peso0(nb.cost_cents)} (the plan on Restock).`;
+      : `${b} costs about ${peso0(nb.cost_cents)} (the plan on Stock → Next batch).`;
   const k = nb.pickup;
   const gap = k.p20_cents - nb.cost_cents;
   const p20 =
@@ -558,12 +627,13 @@ export function overdueHint(r: RiskReport): string {
 export function daysLeftHint(r: RiskReport): string {
   const s = r.stock;
   if (s.pods_on_hand <= 0) return "no pods on the shelf";
-  if (s.pace === null || !s.empty_at) return `${s.pods_on_hand} pods; not enough sales yet to tell the pace`;
-  return `${s.pods_on_hand} pods at about ${s.pace.toFixed(1)} a day: empty about ${moment(s.empty_at)}`;
+  const empty = shelfEmptyAt(r);
+  if (s.pace === null || !empty) return `${s.pods_on_hand} pods; not enough sales yet to tell the pace`;
+  return `${s.pods_on_hand} pods at about ${s.pace.toFixed(1)} a day: empty about ${moment(empty)}`;
 }
 
 /** The Order by line's value: the order-by day, by the deadline rule (before 06:00 it is the evening before), as on
- *  Restock → Next batch. */
+ *  Stock → Next batch. */
 export function orderByDay(r: RiskReport): string {
   return r.stock.order_by ? deadlineText(r.stock.order_by) : "–";
 }
@@ -573,85 +643,216 @@ function podsAhead(r: RiskReport): string | null {
   return r.next_batch?.source === "on_the_way" ? `Batch ${r.next_batch.batch_no}'s pods` : null;
 }
 
-/** Under it, how far that day is, in Restock's words: "passed 3 days ago", "in 5 days", "today, by 18:53". */
+/** Under it, how far that day is, in Next batch's words: "passed 3 days ago", "in 5 days", "today, by 18:53"; and what
+ *  the day is: the last one when the pods outlast the delivery 9 times in 10. */
 export function orderByHint(r: RiskReport): string {
   const s = r.stock;
   if (!s.order_by) return "";
   const passed = s.order_by_status === "red" || daysBetween(s.order_by, r.run_at) >= 0;
   const when = deadlineWhen(s.order_by, r.today, passed);
   if (passed) return `${when}${r.next_batch?.source === "on_the_way" ? "" : ", with nothing on the way"}`;
-  const ahead = podsAhead(r);
-  return ahead
-    ? `${when}: a usual delivery before ${ahead} are expected to run out`
-    : `${when}: a usual delivery before the shelf is expected to empty`;
+  return `${when}: ordered by then, ${podsAhead(r) ?? "the pods"} outlast the delivery 9 times in 10`;
 }
 
-/** Under Each day's delay: once the order-by day has passed, a day's delay costs an empty day's profit; before it, a day
- *  costs nothing yet (₱0), so say until when and what it costs after, by the card's deadline rule: "₱0 until the
- *  order-by day, Sun 6 Dec; then about ₱490 a day". */
+/** Under Each day's delay: once the order-by day has passed, a day's delay can cost up to an empty day's profit; before it,
+ *  a day costs nothing yet (₱0), so say until when and what it can cost after, by the card's deadline rule: "₱0 until the
+ *  order-by day, Sun 6 Dec; then up to ₱490 a day". */
 export function delayHint(r: RiskReport): string {
   const s = r.stock;
   // ₱0 because the order-by day is still ahead (not because an empty day earns ₱0 after it has passed).
   if (s.delay_day_cents === 0 && s.order_by && daysBetween(r.run_at, s.order_by) > 0) {
-    const after = r.empty_day_cents !== null && r.empty_day_cents > 0 ? `; then about ${peso0(r.empty_day_cents)} a day` : "";
+    const after = r.empty_day_cents !== null && r.empty_day_cents > 0 ? `; then up to ${peso0(r.empty_day_cents)} a day` : "";
     return `₱0 until the order-by day, ${deadlineText(s.order_by)}${after}`;
   }
-  return "profit an empty day costs";
+  return "at most: the profit an empty day costs";
 }
 
 export function orderedNowHint(r: RiskReport): string {
   const x = r.stock.if_ordered_now;
   if (!x) return "";
-  if (x.empty_days <= 0 && x.spread_empty_days <= 0) {
+  if (x.spread_empty_days < 0.05) {
     const ahead = podsAhead(r);
-    return ahead ? `it should come before ${ahead} run out` : "it should come before the shelf empties";
+    return `it should come before ${ahead ? `${ahead} run out` : "the shelf empties"}${x.spread_cents >= 50 ? ", with a small chance it doesn't" : ""}`;
   }
-  return `empty about ${days(x.empty_days)} at the usual delivery, about ${days(x.spread_empty_days)} (${peso0(x.spread_cents)}) counting slower ones`;
+  return `empty about ${days(x.spread_empty_days)} on average, counting busy days and slow deliveries`;
 }
 
 export function lateBatchLine(b: RiskReport["stock"]["late_batches"][number]): string {
   return `Batch ${b.batch_no} was due ${moment(b.due_at)}: ${days(b.days_past_due)} past due.`;
 }
 
-// ───────── Payout ─────────
+// ───────── Can pay out (the one payout figure: Home, Money, Risks and the Weekly review say it the same way) ─────────
 
-export function holdHint(r: RiskReport): string {
+type Payout = RiskReport["payout"];
+
+/** What can be paid out now, in centavos. (A report from before 25 Dec has only its suggested payout.) */
+export function canPayOut(p: Payout): number {
+  return Math.max(0, p.can_pay_out_cents ?? p.suggested_cents);
+}
+
+/**
+ * What the next batch takes before any payout: the money set aside, its Suggested or its Minimum, whichever is most. The
+ * plan's own figure goes up to the whole peso, as Home, Next batch and the card for setting money aside show it.
+ */
+export function keptForBatch(p: Payout): number {
+  const cents = p.kept_for_batch_cents ?? Math.max(p.reserve_cents, p.reserve_for?.suggested_cents ?? 0, p.reserve_for?.min_cents ?? 0);
+  return cents > p.reserve_cents ? Math.ceil(cents / 100) * 100 : cents;
+}
+
+/** The batch money is kept for before a payout: "Batch 6" (with a batch on the way, the one after it), or "the next batch". */
+export function payoutBatch(p: Payout): string {
+  return p.reserve_for ? `Batch ${p.reserve_for.batch_no}` : "the next batch";
+}
+
+/** The batches on the way that are still to pay, by number: a payout waits for them too. */
+export function batchesToPay(r: HomeToday): number[] {
+  const nb = r.next_batch;
+  if (nb?.source !== "on_the_way") return [];
+  return nb.to_pay ?? (nb.cost_cents > 0 ? [nb.batch_no] : []);
+}
+
+/** What is still to pay before anything else, of tax and suppliers: only what there is. */
+function billNames(tax: number, suppliers: number): string[] {
+  return [...(tax > 0 ? ["tax"] : []), ...(suppliers > 0 ? ["suppliers"] : [])];
+}
+
+/** Everything a payout waits for: "Batch 6", or "Batches 6 and 7" while the one on the way is still to pay. */
+function payoutBatches(p: Payout, toPay: number[]): { names: string; many: boolean } {
+  const all = [...new Set([...toPay, ...(p.reserve_for ? [p.reserve_for.batch_no] : [])])].sort((a, b) => a - b);
+  if (all.length <= 1) return { names: all.length === 0 ? "the next batch" : `Batch ${all[0]}`, many: false };
+  // The space before the last number doesn't break: "Batches 6 and 7" stays on one line of a tile.
+  return { names: `Batches ${all.slice(0, -1).join(", ")} and\u00a0${all[all.length - 1]}`, many: true };
+}
+
+/**
+ * Under Can pay out: how it is shared, or why it is ₱0: "Batch 6 comes first", "you are paid back first". `toPay`: the
+ * batches on the way still to pay (batchesToPay), which come first as well. The two shares add up to the whole-peso figure
+ * above them: the owner's is the rest after the manager's, as a payout splits it.
+ */
+export function payOutHint(p: Payout, isOwner: boolean, toPay: number[] = []): string {
+  const can = canPayOut(p);
+  if (can > 0) {
+    if (p.manager_cents === undefined) return "today";
+    const manager = Math.round(p.manager_cents / 100) * 100;
+    return `owner ${peso0(Math.round(can / 100) * 100 - manager)} · manager ${peso0(manager)}`;
+  }
+  if (p.why === "owner_owed") return isOwner ? "you are paid back first" : "the owner is paid back first";
+  if (p.why === "no_profit") return "no profit kept yet";
+  if (p.why === "no_cash") return "no cash on hand";
+  // Tax, or the bill of a batch that has arrived, takes all of it before any money for the next one.
+  if (p.why === "bills" && toPay.length === 0) {
+    const b = billNames(p.tax_cents ?? 0, p.suppliers_cents ?? 0);
+    return `${listing(b)} ${b.length === 1 && b[0] === "tax" ? "comes" : "come"} first`;
+  }
+  const b = payoutBatches(p, toPay);
+  return capFirst(`${b.names} ${b.many ? "come" : "comes"} first`);
+}
+
+/** On the payout form, above Can pay out: "That takes money Batch 6 needs." */
+export function payoutWarning(r: HomeToday): string {
+  const b = payoutBatches(r.payout, batchesToPay(r));
+  return `That takes money ${b.names} ${b.many ? "need" : "needs"}.`;
+}
+
+/**
+ * The next batch's line in the sum behind Can pay out: "Batch 6 (next)" at its Suggested cost (its Minimum when the fund
+ * can't pay that much), or "Set aside for Batch 6" when more than that is set aside already.
+ */
+export function keptLine(p: Payout): { label: string; hint: string } {
+  const f = p.reserve_for;
+  if (!f) return { label: "Set aside for the next batch", hint: p.reserve_cents > 0 ? "no plan for it yet" : "nothing yet: there is no plan for it" };
+  const need = Math.max(f.suggested_cents, f.min_cents);
+  const name = f.suggested_cents >= f.min_cents ? "Suggested" : "Minimum";
+  // Up to the whole peso, as the card for setting money aside shows it.
+  if (p.reserve_cents > need) return { label: `Set aside for Batch ${f.batch_no}`, hint: `its ${name} is ${peso0(Math.ceil(need / 100) * 100)}` };
+  return { label: `Batch ${f.batch_no} (next)`, hint: `its ${name} cost` };
+}
+
+/**
+ * When the app's own limit (Safe to distribute) is above Can pay out: "The app allows up to ₱5,767 until you set money
+ * aside for Batch 6." Null once the money is set aside (the two are then the same).
+ */
+export function payoutLimitText(p: Payout): string | null {
+  // Less than a peso apart: Can pay out is in whole pesos.
+  if (p.safe_cents - canPayOut(p) < 100) return null;
+  return `The app allows up to ${peso0(p.safe_cents)} until you set ${p.reserve_cents > 0 ? "more" : "money"} aside for ${payoutBatch(p)}.`;
+}
+
+export type PayoutLine = { key: string; label: string; hint?: string; cents: number; out?: boolean; total?: boolean };
+
+/**
+ * The sum behind Can pay out, line by line, for Money → Payouts: cash, less tax not paid yet, what is owed to suppliers
+ * and the next batch (or what is set aside for it), and while the owner is owed, that too. The last line is the figure,
+ * and says why when it isn't the plain sum: ₱0 instead of a minus, or no more than the profit kept.
+ */
+export function payoutLines(m: { cash: number; tax: number; suppliers: number }, r: HomeToday): PayoutLine[] {
   const p = r.payout;
-  const guess = p.running_costs_guess ? ", a starting guess" : "";
-  return `what ${batchName(r)} may still need on pick-up, 4 times in 5, plus a month of running costs (${peso0(p.running_costs_month_cents)}${guess})`;
+  const kept = keptForBatch(p);
+  const left = m.cash - m.tax - m.suppliers - kept;
+  const can = canPayOut(p);
+  const owed = p.owed_owner_cents ?? 0;
+  const toPay = batchesToPay(r);
+  // What the missing money is for: the batches, and a bill that alone takes all the cash (tax, a batch that arrived unpaid).
+  const first = listing([...(toPay.length === 0 && left + kept < 0 ? billNames(m.tax, m.suppliers) : []), payoutBatches(p, toPay).names]);
+  const why =
+    can > 0
+      ? left - can >= 100 // less is the centavos: Can pay out is in whole pesos
+        ? "no more than the profit kept in the shop"
+        : payOutHint(p, false)
+      : p.why === "owner_owed"
+        ? "₱0 until the owner is paid back"
+        : p.why === "no_profit"
+          ? "no profit is kept in the shop yet"
+          : left < 0
+            ? `${peso0(-left)} more is needed for ${first} first`
+            : payOutHint(p, false, toPay);
+  return [
+    { key: "cash", label: "Cash on hand", hint: "the register, GCash, Maya and the bank", cents: m.cash },
+    { key: "tax", label: "Tax not paid yet", hint: "estimated", cents: m.tax, out: true },
+    { key: "suppliers", label: "Owed to suppliers", hint: "orders and deliveries not paid yet", cents: m.suppliers, out: true },
+    { key: "batch", ...keptLine(p), cents: kept, out: true },
+    ...(owed > 0 ? [{ key: "owner", label: "Owed to the owner", hint: "paid back first", cents: owed, out: true }] : []),
+    { key: "can", label: "Can pay out", hint: why, cents: can, total: true },
+  ];
+}
+
+/** Under Can pay out on Risks: the sum in words. */
+export function payOutSum(p: Payout): string {
+  if (p.why === "owner_owed") return "₱0 until the owner is paid back";
+  if (p.why === "no_profit") return "₱0: no profit is kept in the shop yet";
+  const kept = keptForBatch(p);
+  const less = kept > 0 ? `cash less tax, suppliers and ${payoutBatch(p)} (${peso0(kept)})` : "cash less tax and what is owed to suppliers";
+  return canPayOut(p) > 0 ? `${less}, never above the profit kept` : `${less}: nothing is left yet`;
+}
+
+function capFirst(t: string) {
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 /**
  * The hint under "Pay the owner back first" (the owner is paid back before any payout): "Owed ₱1,244; can pay back now
- * ₱0 (set the next reserve first). Payouts wait until it is ₱0." null when nothing is owed (or from an older report).
+ * ₱0 (set money aside for the next batch first). Payouts wait until it is ₱0." null when nothing is owed (or from an older report).
  */
 export function owedOwnerLine(r: RiskReport): string | null {
   const p = r.payout;
   const owed = p.owed_owner_cents ?? 0;
   if (owed <= 0) return null;
-  const why = p.reserve_due ? " (set the next reserve first)" : "";
+  const why = p.reserve_due ? " (set money aside for the next batch first)" : "";
   return `Owed ${peso0(owed)}; can pay back now ${peso0(p.can_pay_back_cents ?? 0)}${why}. Payouts wait until it is ₱0.`;
 }
 
-export function suggestedHint(r: RiskReport): string {
-  const p = r.payout;
-  if (p.safe_cents > p.suggested_cents)
-    return `Safe to distribute (${peso0(p.safe_cents)}) is higher: the app allows more than the next order can spare. Pay out no more than this.`;
-  return "the most to pay out now without leaving the next order short";
-}
-
 /**
- * The reserve against the batch Restock → Next batch plans (reserve_for; with a batch on the way, the one after it), by
+ * The money set aside against the batch Stock → Next batch plans (reserve_for; with a batch on the way, the one after it), by
  * its status: On track "Batch 5's Suggested is ₱5,701"; Watch "below Batch 5's Suggested ₱5,701 (at least ₱4,795)";
  * Act now "below Batch 5's Minimum ₱4,795: set it to ₱5,701". When the fund pays less than the Minimum (short), the
- * Minimum is what to keep. Without a range: "kept for the next restock".
+ * Minimum is what to keep. Without a range: "there is no plan for it yet".
  */
 export function reserveHint(r: RiskReport): string {
   const p = r.payout;
   const f = p.reserve_for;
-  if (!f) return "kept for the next restock";
+  if (!f) return "there is no plan for it yet";
   const b = `Batch ${f.batch_no}`;
-  // Up to the whole peso, as Finance → Inventory reserve shows them: keeping the figure shown is never below it.
+  // Up to the whole peso, as Money shows them (Money set aside for the next batch): the figure shown is never below it.
   const S = peso0(Math.ceil(f.suggested_cents / 100) * 100);
   const M = peso0(Math.ceil(f.min_cents / 100) * 100);
   const short = f.suggested_cents < f.min_cents;
@@ -663,7 +864,7 @@ export function reserveHint(r: RiskReport): string {
   return short ? `${b}'s Minimum is ${M}${held}` : `${b}'s Suggested is ${S}${held}`;
 }
 
-/** Finance → Overview → Inventory reserve, where the owner or manager sets it. */
+/** Money → Money set aside for the next batch, where the owner or manager sets it. */
 export const RESERVE_HREF = "/sales/pnl#next-restock";
 
 export function lastReleaseLine(r: RiskReport): string | null {
@@ -687,8 +888,9 @@ export function linesHint(r: RiskReport): string {
 
 export function taxHint(r: RiskReport, isOwner: boolean): string {
   const t = r.tax;
-  const who = isOwner ? "set it in Finance settings" : "the owner sets it in Finance settings";
+  const who = isOwner ? "set it on Money → Settings" : "the owner sets it on Money → Settings";
   if (t.rate_bp > 0) return `${t.confirmed ? "confirmed" : "not confirmed by the accountant yet"}; ${who}`;
+  if (r.register.some((x) => x.id === "R3" && x.likelihood === 0)) return `confirmed: no percentage tax is due; ${who}`;
   return `not confirmed by the accountant. At 3%: ${peso0(t.at_3pct_to_date_cents)} on sales so far, about ${peso0(t.at_3pct_month_cents)} a month; ${who}`;
 }
 
@@ -706,11 +908,12 @@ export function howLines(r: RiskReport): string[] {
       : "Pick-up falls between the fastest and slowest delivery on record, most likely the usual one.";
   return [
     "Expected loss = how likely × what it costs in pesos. The register is ranked by it, biggest first.",
-    `${listing(["R1", "R2", "R4", "R7"])} are worked out from the records. ${listing(OWNER_SET)} can't be: the owner sets how likely they are each Monday, and until then the page uses a stated guess.`,
+    `The ${listing((["R1", "R2", "R4", "R7"] as RiskId[]).map((id) => RISK_SHORT[id]))} risks are worked out from the records. The ${listing(OWNER_SET.map((id) => RISK_SHORT[id]))} ones can't be: the owner sets how likely they are each Monday, and until then the page uses a stated guess.`,
     `An empty day costs the profit the shelf earns in a day with stock: pieces sold a day × profit a piece${day}.`,
-    `The money odds: each buyer's balance comes in by pick-up or not, by how fast past buyers paid; balances past Very late are left out. Till sales and running costs until pick-up count at their average. ${delivery}`,
+    "The empty shelf has the same odds as the order-by day: how much the pods sold swings from day to day, and how long deliveries take.",
+    `The money odds: each buyer's balance comes in by pick-up or not, by how fast past buyers paid; balances past Very late are left out. Till sales and running costs until pick-up count at their average. The odds are the average of a slow, a usual and a fast week. ${delivery}`,
     "Late and Very late come from the shop's own credit sales paid in full: Late once 4 in 5 of them had been paid; Very late once 19 in 20 had been paid, and at least a week after Late (7 and 30 days until 10 are paid).",
     `Colours: Act now when a risk's expected loss is one empty day or more${day}; Watch from ₱100; On track below.`,
-    "The suggested payout is advice. Finance still allows up to Safe to distribute.",
+    `Can pay out = cash − tax not paid yet − what is owed to suppliers − ${payoutBatch(r.payout)} (its Suggested cost, or what is set aside when that is more), never above the profit kept, and ₱0 while the owner is owed. The app's own limit leaves out only the money already set aside.`,
   ];
 }

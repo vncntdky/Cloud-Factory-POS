@@ -1,0 +1,71 @@
+/* Home (app/(staff)/page.tsx, components/home/*): the page owners and managers open on. The app's tokens only; a status
+   always has words. One column on a phone and a tablet, two from 1024 px. */
+.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+
+/* Top right of the title: when the numbers are from, then Settings (phone only). */
+.home-asof { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.home-settings { gap: 6px; padding: 0 var(--space-2); }
+
+/* To do: the status, then what to do. The statuses take the same width, so the lines start together; long lines wrap. */
+.home-todo { position: relative; gap: 10px; }
+.home-todo > .chip { flex: none; justify-content: center; min-width: 68px; }
+.home-todo__text { flex: 1; min-width: 0; font-size: 16px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.home-todo__then { display: inline-block; }
+.home-todo__text:not(:has(.home-todo__then)) { text-wrap: balance; }
+/* "1 more": the rest of the list opens under it. */
+.home-more > summary { gap: 6px; color: var(--brand); font-weight: 600; font-size: 16px; line-height: 22px; list-style: none; cursor: pointer; }
+.home-more > summary::-webkit-details-marker { display: none; }
+.home-more > summary > svg { flex: none; }
+.home-more[open] > summary > svg { transform: rotate(180deg); }
+.home-more > ul { list-style: none; margin: 0; padding: 0; }
+.home-more > ul > li { border-top: 1px solid var(--line); }
+.home-todo-none { display: flex; align-items: center; gap: var(--space-3); font-weight: 600; }
+.home-todo-none > svg { flex: none; color: var(--brand); }
+
+/* The tiles: each part of a hint on its own line, a long one broken evenly. Where a tile is narrow (a small phone, four in
+   a row on a tablet) the longest label stays clear of its chevron. */
+.home-part { display: block; text-wrap: balance; }
+@media (max-width: 379.98px), (min-width: 768px) and (max-width: 1023.98px) { .home .kpi__label { letter-spacing: .03em; } }
+
+/* Next batch, and the batch on the shelf: what it is, one line in large type, then the detail. */
+.home-card { position: relative; display: flex; flex-direction: column; gap: var(--space-2); }
+.home-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 24px; }
+.home-card p { text-wrap: pretty; }
+.home-card .home-lead { font-size: 20px; line-height: 26px; font-weight: 600; overflow-wrap: anywhere; text-wrap: balance; }
+.home-lines { display: grid; gap: var(--space-2); font-size: 14px; line-height: 20px; }
+.home-lines > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.home-lines dd { font-weight: 600; }
+.home-lines__note { color: var(--ink-muted); white-space: nowrap; }
+
+/* This batch (the dot) against the batches before it at the same age (the band). */
+.home-range { position: relative; height: 10px; margin: 6px 0; border-radius: 5px; background: var(--surface-sunken); }
+.home-range__usual { position: absolute; top: 0; bottom: 0; min-width: 4px; border-radius: inherit; background: var(--brand-tint); }
+.home-range__now { position: absolute; top: -4px; width: 18px; height: 18px; margin-left: -9px; border: 3px solid var(--surface);
+  border-radius: 50%; background: var(--brand); }
+
+/* The month: the label and its chip on the left, the figure with the month before under it on the right. */
+.home-month { margin-top: var(--space-3); }
+.home-month > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label figs" "chip figs";
+  column-gap: var(--space-3); padding: 10px 0; border-top: 1px solid var(--line); }
+.home-month > div:last-child { padding-bottom: 0; }
+.home-month dt { grid-area: label; }
+.home-month__hint { display: block; font-size: 13px; line-height: 18px; color: var(--ink-muted); text-wrap: balance; }
+.home-month__figs { grid-area: figs; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.home-month__prev { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--ink-muted); }
+.home-month__chip { grid-area: chip; padding-top: 4px; }
+
+.home__weekly { position: relative; }
+
+/* A block whose report didn't load: its name in the size of the text under it. */
+.home .notice__title { font-family: inherit; font-size: inherit; line-height: inherit; }
+
+@media (min-width: 1024px) {
+  /* What to do and the batches on the left; the tiles and the month on the right. The month is the tallest, so it runs
+     beside the three on the left, and the last row takes what is left over. */
+  .home { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto) 1fr; align-items: start; gap: var(--space-5); }
+  .home__todo, .home__next, .home__batch, .home__weekly { grid-column: 1; }
+  .home__tiles, .home__month { grid-column: 2; }
+  .home__tiles { grid-row: 1; }
+  .home__month { grid-row: 2 / span 4; }
+  .home .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

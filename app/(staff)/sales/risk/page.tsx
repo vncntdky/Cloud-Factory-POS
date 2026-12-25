@@ -1,8 +1,10 @@
-// Sales → Finance → Risk (owners and managers): what could go wrong next, in pesos, and what to do. Live, as of now:
+// Sales → Reports → Risks (owners and managers): what could go wrong next, in pesos, and what to do. Live, as of now:
 // no period. One call, risk_report() (supabase/migrations/20261130030000_risk_report.sql): the register of seven risks
 // ranked by expected loss (likelihood × pesos), the money for the next batch, credit, stock, payout, supplier and
 // lines, tax. Statuses are worked out in SQL; figures and sentences in lib/risk.ts. Never a buyer's name.
-// The owner sets the likelihoods the records can't give (R3, R5, R6) at the Monday review (review_risk).
+// The owner sets the likelihoods the records can't give (tax, supplier, payout) at the Monday review (review_risk).
+// The risks' codes (R1 to R7) are for the database and the links only; the page never shows them.
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
@@ -12,9 +14,8 @@ import { LinkPending } from "@/components/LinkPending";
 import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
-import { Topbar } from "@/components/Topbar";
-import { FinanceNav } from "@/components/finance/FinanceNav";
 import { PartsBars } from "@/components/report/PartsBars";
+import { ReportTop } from "@/components/reports/ReportTop";
 import { Status } from "@/components/reports/Status";
 import { StatusRow } from "@/components/reports/StatusRow";
 import { FundBars } from "@/components/risk/FundBars";
@@ -30,6 +31,8 @@ import {
   atOrderHint,
   badDebtHint,
   batchName,
+  batchesToPay,
+  canPayOut,
   concentrationHint,
   creditAction,
   creditBars,
@@ -40,9 +43,9 @@ import {
   daysOfSalesHint,
   delayHint,
   fundBars,
-  holdHint,
   howLines,
-  OWNER_SET,
+  keptForBatch,
+  keptLine,
   lastReleaseLine,
   lateBatchLine,
   likelihoodPct,
@@ -53,10 +56,14 @@ import {
   orderedNowHint,
   overdueCents,
   overdueHint,
+  OWNER_SET,
   owedLine,
   owedMeta,
   owedOwnerLine,
   ownerSets,
+  payoutBatch,
+  payOutHint,
+  payOutSum,
   pct,
   peso0,
   pickupHint,
@@ -66,7 +73,6 @@ import {
   reviewDueText,
   reviewedText,
   riskTitle,
-  suggestedHint,
   supplierHint,
   taxHint,
   totalMeta,
@@ -77,12 +83,13 @@ import {
 } from "@/lib/risk";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Risks" };
 
 type SP = { reviewed?: string };
 
 export default async function RiskPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireActiveStaff();
-  if (!can(profile, "seeCosts")) return <NotAllowed title="Risk" what="The risk page" />;
+  if (!can(profile, "seeCosts")) return <NotAllowed title="Risks" what="This report" />;
   const sp = await searchParams;
   const isOwner = can(profile, "reviewRisks");
 
@@ -99,7 +106,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
         text="Risks are worked out from sales, stock, batches and what buyers owe. They show here once the shop has sold from a batch."
         action={
           <Link className="btn btn--secondary" href="/restock">
-            Go to Restock
+            Go to Next batch
             <LinkPending />
           </Link>
         }
@@ -113,11 +120,10 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Topbar title="Risk" />
+      <ReportTop title="Risks" />
       <Main>
         <div className="stack stack-6 fin risk">
-          <SalesNav current="finance" />
-          <FinanceNav current="risk" profile={profile} />
+          <SalesNav current="reports" />
           {body}
         </div>
       </Main>
@@ -189,7 +195,7 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
         </p>
       </div>
 
-      <KpiGrid aria-label="Risk in numbers">
+      <KpiGrid aria-label="Risks in numbers">
         <Kpi
           label="Expected loss, all risks"
           value={<Money cents={r.total_expected_cents} decimals={0} />}
@@ -216,16 +222,7 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
             </>
           }
         />
-        <Kpi
-          label="Suggested payout"
-          value={<Money cents={p.suggested_cents} decimals={0} />}
-          meta={
-            <>
-              <span>Safe to distribute {peso0(p.safe_cents)}</span>
-              <Status rag={p.status.suggested} />
-            </>
-          }
-        />
+        <Kpi label="Can pay out" value={<Money cents={canPayOut(p)} decimals={0} />} meta={payOutHint(p, isOwner, batchesToPay(r))} />
       </KpiGrid>
 
       <Section id="register" title="Risks this week">
@@ -308,7 +305,7 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
           <StatusRow label="Expected bad debt" hint={badDebtHint(r)} value={<Money cents={c.expected_bad_debt_cents} decimals={0} />} rag={c.status.bad_debt} />
         </dl>
         <Link className="btn btn--secondary btn--sm risk-action" href="/collectibles">
-          Chase on Collectibles
+          Collect on Owed
           <LinkPending />
         </Link>
       </Section>
@@ -318,7 +315,7 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
           <StatusRow label="Days of stock left" hint={daysLeftHint(r)} value={s.days_left !== null ? days(s.days_left) : "–"} />
           {s.order_by && <StatusRow label="Order by" hint={orderByHint(r)} value={orderByDay(r)} rag={s.order_by_status} />}
           {s.if_ordered_now && (
-            <StatusRow label="If ordered today" hint={orderedNowHint(r)} value={<Money cents={s.if_ordered_now.cents} decimals={0} />} />
+            <StatusRow label="If ordered today" hint={orderedNowHint(r)} value={<Money cents={s.if_ordered_now.spread_cents} decimals={0} />} />
           )}
           {s.delay_day_cents !== null && (
             <StatusRow label="Each day's delay" hint={delayHint(r)} value={<Money cents={s.delay_day_cents} decimals={0} />} />
@@ -337,29 +334,29 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
           <p className="t-sm muted">No batch on the way is past its usual delivery.</p>
         )}
         <Link className="btn btn--secondary btn--sm risk-action" href="/restock">
-          Order on Restock
+          Open Next batch
           <LinkPending />
         </Link>
       </Section>
 
       <Section id="payout" title="Payout">
         <dl className="cost-list risk-dl">
-          <StatusRow
-            label="Safe to distribute"
-            hint="what Finance allows: spare cash after the reserve, once the owner is paid back"
-            value={<Money cents={p.safe_cents} decimals={0} />}
-          />
+          <StatusRow label="Can pay out" hint={payOutSum(p)} value={<Money cents={canPayOut(p)} decimals={0} />} />
           {(p.owed_owner_cents ?? 0) > 0 && (
             <StatusRow label="Pay the owner back first" hint={owedOwnerLine(r)} value={<Money cents={p.owed_owner_cents} decimals={0} />} />
           )}
-          <StatusRow label="Hold for the next batch" hint={holdHint(r)} value={<Money cents={p.hold_cents} decimals={0} />} />
-          <StatusRow label="Suggested payout" hint={suggestedHint(r)} value={<Money cents={p.suggested_cents} decimals={0} />} rag={p.status.suggested} />
-          <StatusRow label="Reserve against the next batch" hint={reserveHint(r)} value={<Money cents={p.reserve_cents} decimals={0} />} rag={p.status.reserve} />
+          <StatusRow label={`Kept for ${payoutBatch(p)}`} hint={keptLine(p).hint} value={<Money cents={keptForBatch(p)} decimals={0} />} />
+          <StatusRow label="Set aside so far" hint={reserveHint(r)} value={<Money cents={p.reserve_cents} decimals={0} />} rag={p.status.reserve} />
+          <StatusRow
+            label="The app allows up to"
+            hint="cash after tax, suppliers and the money set aside, once the owner is paid back"
+            value={<Money cents={p.safe_cents} decimals={0} />}
+          />
         </dl>
         {release && <p className="t-sm muted">{release}</p>}
-        {/* Owners and managers both set the inventory reserve (Finance → Overview → Inventory reserve). */}
+        {/* Owners and managers both set money aside (Money → Money set aside for the next batch). */}
         <Link className="btn btn--secondary btn--sm risk-action" href={RESERVE_HREF}>
-          Set the reserve on Finance
+          Set money aside
           <LinkPending />
         </Link>
       </Section>
@@ -379,7 +376,7 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
         </dl>
         {isOwner && (
           <Link className="btn btn--secondary btn--sm risk-action" href="/sales/pnl#settings">
-            Finance settings
+            Open Money settings
             <LinkPending />
           </Link>
         )}

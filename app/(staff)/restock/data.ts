@@ -1,4 +1,4 @@
-// Data for the Restock tab, shared by its pages and actions. Owners and managers only (the
+// Data for Stock → Next batch and Batches, shared by their pages and actions. Owners and managers only (the
 // database functions return nothing to anyone else).
 import type { ServerSupabase } from "@/lib/auth";
 import type { BatchPlan } from "@/lib/batch-plan";
@@ -87,7 +87,7 @@ export async function loadReorderPlan(supabase: ServerSupabase) {
 
 /**
  * The per-batch plan for the Next batch card and Order stock ?plan=1: batch_plan() (owners and managers; the
- * database checks). Its own error, so the rest of the Reorder view still shows when it fails.
+ * database checks). Its own error, so the rest of Next batch still shows when it fails.
  */
 export async function loadBatchPlan(supabase: ServerSupabase) {
   const { data, error } = await supabase.rpc("batch_plan");
@@ -324,7 +324,7 @@ export type BatchStatementRow = {
   owed_cents: number;
   goods_cents: number;
   fees_cents: number;
-  /** Everything of the batch still in stock at landed cost: ties out to Finance's inventory. */
+  /** Everything of the batch still in stock at landed cost: ties out to Balance's inventory. */
   stock_cents: number;
   /** The pieces left, at today's prices and at landed cost (the same pieces in both). */
   left_value_cents: number;
@@ -332,7 +332,7 @@ export type BatchStatementRow = {
 };
 
 /**
- * A batch's running profit and loss, counted as Finance counts it (when sold, at landed cost), so
+ * A batch's running profit and loss, counted as Profit & loss counts it (when sold, at landed cost), so
  * the batches add up to Profit & loss.
  */
 export type BatchStatement = {

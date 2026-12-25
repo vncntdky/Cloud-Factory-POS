@@ -700,9 +700,8 @@ Live values, 27 Nov 12:04:45, month:
 | `expected_arrival` | 2026-12-02T07:34 |
 | `empty_to_arrival_cost` | 2,070 (late_order 2,056, money 14) |
 
-The tested SQL is in the session scratchpad, which is temporary:
-`/tmp/claude-0/-home-user-cloud-factory-pos/1266ee19-7c3f-596f-a8a9-3b4759fe376f/scratchpad/empty-shelf-causes/causes-check.sql`.
-Its new CTEs are also written out in the scorecard spec handed to the builder.
+The tested SQL was a working file of that day (`causes-check.sql`), not kept. Its new CTEs are also written out in the
+scorecard spec handed to the builder.
 
 ## Final rules for the scorecard
 

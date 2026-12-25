@@ -1,4 +1,4 @@
-// The Scorecard's bottom line: up to three plain sentences, each with its status in words and a way to act.
+// The Weekly review's bottom line: up to three plain sentences, each with its status in words and a way to act.
 // Owner: package P7. The sentences come from lib/scorecard.ts (bottomLine); this only lays them out.
 import Link from "next/link";
 import { LinkPending } from "@/components/LinkPending";

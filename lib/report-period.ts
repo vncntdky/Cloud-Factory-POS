@@ -1,4 +1,4 @@
-// Week / Month / Quarter × This / Last, shared by Opportunity cost and Scorecard. Owner: package P4.
+// Week / Month / Quarter × This / Last, shared by Empty shelves and the Weekly review.
 // URL: ?period=week|month|quarter&back=0|1 (default month, 0). The RPCs validate it again (22023).
 export type PeriodKind = "week" | "month" | "quarter";
 

@@ -7,22 +7,17 @@ import { Ring } from "@/components/EmptyState";
 import { AppFrame, PhoneNav, ShellKeys, SideNav, type ShellCounts } from "@/components/Nav";
 import { Toaster } from "@/components/Toaster";
 import { displayName, requireStaff, type ServerSupabase } from "@/lib/auth";
-import { buyerKey } from "@/lib/format";
 import { can } from "@/lib/permissions";
 
+/** The shop's name, and the one mark on the menu: how many sales on Owed are Very late. Every page waits for these two. */
 async function loadShell(supabase: ServerSupabase): Promise<{ counts: ShellCounts; shopName: string }> {
-  const [products, settings, owed] = await Promise.all([
-    supabase.from("products").select("on_hand, reorder_at").eq("active", true),
+  const [settings, owed] = await Promise.all([
     supabase.from("settings").select("business_name").maybeSingle(),
     supabase.rpc("collectibles"),
   ]);
-  const rows = (products.data ?? []) as { on_hand: number; reorder_at: number }[];
-  const owedRows = (owed.data ?? []) as { customer_name: string | null }[];
+  const rows = (owed.data ?? []) as { late?: "late" | "very_late" | null }[];
   return {
-    counts: {
-      reorder: products.error ? null : rows.filter((r) => r.on_hand <= r.reorder_at).length,
-      owed: owed.error ? null : new Set(owedRows.map((r) => buyerKey(r.customer_name))).size,
-    },
+    counts: { veryLate: owed.error ? null : rows.filter((r) => r.late === "very_late").length },
     shopName: (settings.data as { business_name?: string } | null)?.business_name ?? "Vape POS",
   };
 }

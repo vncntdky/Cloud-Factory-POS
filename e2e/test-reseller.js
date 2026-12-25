@@ -3,7 +3,7 @@
 // same regular price and a later edit copied nowhere, its errors and hints, the footer, the eyebrow, the blocked reasons), the request sent and the Done
 // line, the switch off on the next sale; paid at checkout (no Not paid yet while it's on; picked before the switch, Charge
 // waits for a way to pay and never turns it into Cash); 360 px light and dark with an error showing; the Sales tab's
-// Reseller chip and Reseller orders tile, the receipt; Finance → Profit & loss's Reseller orders. Cashier: no switch, Not
+// Reseller chip and Reseller orders tile, the receipt; Reports → Profit & loss's Reseller orders. Cashier: no switch, Not
 // paid yet as before, the chip still shows.
 // The mock's complete_sale totals each item at its price_cents; its sales #8 (cash) and #9 (reseller, "Reseller A")
 // and the reseller totals are RESELLER=1's. Screenshots: SHOTS_DIR (default e2e/shots).
@@ -41,9 +41,9 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
       const wide = (el) => el && el.scrollWidth > el.clientWidth + 1;
       return !(document.documentElement.scrollWidth > innerWidth + 1) && ![...document.querySelectorAll("dialog[open], dialog[open] .sheet__body, dialog[open] .sheet__foot")].some(wide);
     });
-  // On Sell: Mint × 3 and Mango × 2 in the cart, then Charge opens Checkout.
+  // On Sell (/sell; "/" is Home for the owner and the manager): Mint × 3 and Mango × 2 in the cart, then Charge opens Checkout.
   const startSale = async (page) => {
-    await page.goto(`${B}/`);
+    await page.goto(`${B}/sell`);
     await page.locator("button.product-tile", { hasText: "Mint" }).click();
     await page.locator("button.product-tile", { hasText: "Mango" }).click();
     await page.locator(".actionbar button", { hasText: "Charge" }).click();
@@ -287,7 +287,7 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
     // and typed) leaves Mango and Mint at 280, and Mango 260 leaves the other two.
     {
       const { ctx, page } = await open("light");
-      await page.goto(`${B}/`);
+      await page.goto(`${B}/sell`);
       for (const name of ["Mint", "Mango", "Grape"]) await page.locator("button.product-tile", { hasText: name }).click();
       await page.locator(".actionbar button", { hasText: "Charge" }).click();
       await page.getByRole("radiogroup", { name: "Payment method" }).waitFor();
@@ -338,7 +338,7 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
       await ctx.close();
     }
 
-    // 10. Finance → Profit & loss: the Reseller orders block.
+    // 10. Reports → Profit & loss: the Reseller orders block.
     for (const scheme of ["light", "dark"]) {
       const { ctx, page } = await open(scheme);
       await page.goto(`${B}/sales/pnl?view=pl`);
@@ -362,7 +362,7 @@ const txt = (s) => (s ?? "").replace(/\s+/g, " ").trim();
   } else {
     // Staff: no switch at Checkout; Sales today still shows the tag.
     const { ctx, page } = await open("light");
-    await page.goto(`${B}/`);
+    await page.goto(`${B}/sell`);
     await page.locator("button.product-tile", { hasText: "Mint" }).click();
     await page.locator(".actionbar button", { hasText: "Charge" }).click();
     await page.getByRole("radiogroup", { name: "Payment method" }).waitFor();

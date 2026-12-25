@@ -3,7 +3,7 @@
 // scale shared by every row runs from where the step starts to where it ends. The start and end totals are bold, with
 // a full bar from ₱0; a rule sets the end total apart. Green = in, red = out, purple = totals, and a line at ₱0 when
 // a total is below it. It fits a 360 px phone with nothing to scroll; the list is plain text for screen readers, with
-// the figure's summary (like CashBridge's label) read first. Used by the Scorecard's profit bridge and cash walk.
+// the figure's summary (like CashBridge's label) read first. Used by the Weekly review's profit bridge and cash walk.
 import type { BridgeStep } from "@/components/finance/CashBridge";
 import { pesos } from "@/lib/format";
 

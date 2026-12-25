@@ -1,4 +1,4 @@
-/* risk page styles. Owner: its page package (P6). Sales → Finance → Risk (app/(staff)/sales/risk/page.tsx).
+/* risk page styles. Owner: its page package (P6). Sales → Reports → Risks (app/(staff)/sales/risk/page.tsx).
    Colours are the app's tokens only; status always has words (chip--success / chip--warn / chip--danger). */
 
 /* The answer line: the top risk in one or two sentences, its status chip first. */
@@ -23,7 +23,6 @@
   background: var(--surface-sunken); color: var(--ink-muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .risk-row__title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
-.risk-row__id { color: var(--ink-muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .risk-row__status { margin-top: 2px; }
 .risk-row__math { font-size: 15px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .risk-row__basis,
@@ -74,6 +73,6 @@
 .risk-fund__cost { position: absolute; top: 0; padding: 0 6px; font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; }
 .risk-fund__cost--right { transform: translateX(-100%); }
 
-/* How it's worked out: a fold like the Scorecard's and Opportunity cost's (chevron on the right) */
+/* How it's worked out: a fold like the Weekly review's and Empty shelves' (chevron on the right) */
 .risk-how .cat__name { font-size: 15px; }
 .risk-how__list { padding: var(--space-4) var(--space-4) var(--space-4) calc(var(--space-4) + 18px); }

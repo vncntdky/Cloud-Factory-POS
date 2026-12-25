@@ -186,10 +186,8 @@ is 7 days. The shelf empties on day 10 unless stated.
 | E3 | **No order day, but paid (dated) day 5.** Came day 20 | Not recorded 10 | Not recorded about 3, supplier about 7 | Information lost. A payment before the batch came proves it had been ordered by then |
 | **E13** | **The old line made inactive.** P1 sold out day 10; the new line came day 13 and sold out day 20 | **Active:** late 3 + 7 = 10. **Inactive:** late 7 | 10 either way | **Wrong** (inherited from `ops.v3.sql`). History changes when a product is made inactive. On the real data, making Batch 1's 10 sold-out flavours inactive would remove the 6–9 Nov stretch, its (₱1,083) and part of the pace |
 
-The SQL results come from the harness at
-`/tmp/claude-0/-home-user-cloud-factory-pos/1266ee19-7c3f-596f-a8a9-3b4759fe376f/scratchpad/audit-esc/sqltest/harness.py`,
-with its output in `sql_edge_results.txt` in the same folder. The scratchpad is temporary. The Python rows are in
-section 12 of this check's script.
+The SQL results come from a test harness written for this check (`harness.py`, its output in `sql_edge_results.txt`), both
+working files of that day, not kept. The Python rows are in section 12 of this check's script.
 
 **How likely each is here:**
 

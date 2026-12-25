@@ -1,4 +1,4 @@
-// CSV files for Inventory → Import CSV: read the file into rows, match its columns to the product fields,
+// CSV files for On the shelf → Import: read the file into rows, match its columns to the product fields,
 // and the template's columns. Only reading happens here; every rule (prices, barcodes, duplicates, roles)
 // is checked by the database in import_products.
 
