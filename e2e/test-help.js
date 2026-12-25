@@ -209,7 +209,9 @@ const tabText = (page) =>
       check(`${label}: the Planning intro dates its figures: 25 Dec 8:38`, intro.includes("Figures dated 25 Dec are the shop at 8:38 that morning."), intro);
       // The range part: Minimum, Maximum, Suggested and its three colours; owner money as odds, never "up to ₱".
       check(`${label}: the range explained, with its colours and the owner-money odds`,
-        ["The range", "Minimum", "Maximum", "Suggested", "Pays the Minimum and no more", "19 times in 20"].every((w) => batch.includes(w)) && !/up to ₱/.test(batch));
+        ["The range", "Minimum", "Maximum", "Suggested", "Pays the Minimum and no more", "what covers it 4 times in 5, what covers it 19 times in 20"].every((w) => batch.includes(w)) && !/up to ₱/.test(batch));
+      check(`${label}: the Maximum lasts until the next batch about 4 times in 5`,
+        batch.includes("Maximum: one batch plus a spare for a slow delivery or a busy week. It lasts until the next batch, ordered at the usual gap, about 4 times in 5."));
       const flat = batch.replace(/\s+/g, " ");
       check(`${label}: below the Minimum, the next order comes sooner and two bills can come close together`,
         flat.includes("Below the Minimum, the next order comes sooner, and two supplier bills can come close together. Check Risks (Money for the batch) before the second pick-up."));

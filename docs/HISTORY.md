@@ -500,11 +500,12 @@ lists the new ones.
       Dashboard = Trends. Scorecard = Weekly review. Opportunity cost = Empty shelves. Risk = Risks. Finance, Batches =
       Profit by batch. Finance, Report = Batch report. Owner distributions = Payouts. Inventory reserve = Money set aside
       for the next batch. All the reports are one list, Sales → Reports, instead of nine sliding buttons.
-    - **The order-by day keeps a spare.** It aimed at the average, so the pods ran out before the delivery 1 time in 2. Now
-      it is the last moment when they outlast it 9 times in 10, or sooner at a number of pods left. Batch 6: Mon 28 Dec
-      (or at 32 pods), not Sun 3 Jan. Batch 5 would have been Fri 11 Dec instead of Wed 16 Dec; it was ordered on 17 Dec and
-      the pods ran out on 22 Dec. Worth about ₱664 a month; 19 times in 20 would add only ₱16. The empty shelf on Risks
-      takes the same odds: by the average pace it said On track, ₱0, with 20 pods left, on a day to order at once.
+    - **The order-by day keeps a spare.** It aimed at the average, so the pods ran out before the delivery 1 time in 2.
+      Now it is the last moment when they outlast it 9 times in 10, or sooner at a number of pods left. Batch 6, on the
+      shop of 25 Dec 08:38: Mon 28 Dec (or at 32 pods), not Sun 3 Jan. Batch 5 would have been Fri 11 Dec instead of Wed
+      16 Dec; it was ordered on 17 Dec and the pods ran out on 22 Dec. Worth about ₱664 a month; 19 times in 20 would
+      add only ₱16. The empty shelf on Risks takes the same odds: by the average pace it said On track, ₱0, with 20 pods
+      left, on a day to order at once.
     - **Money odds over a slow, a usual and a fast week.** "4 times in 5" for what buyers pay in the next week had come true
       on 59% of 39 mornings; over the three weeks, on 92%.
     - **One payout figure, Can pay out** = cash − tax − owed to suppliers − the next batch, never above the profit kept, ₱0

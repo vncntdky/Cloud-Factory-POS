@@ -420,7 +420,7 @@ const loadScorecard = () => {
   check("…no Owed to the owner line while nothing is owed, and no Paid back step", !/Owed to the owner now/.test(cash)
     && !(await bridges(section("Cash and payouts"))).flat().some((x) => /^Paid back /.test(x)), cash.slice(0, 300));
   const riskLine = flat(await section("Cash and payouts").locator(".sc-goline").innerText());
-  check("one line to Risks: the top risk", /^Act now Top risk: the shelf may empty before Batch 4 arrives, about ₱1,305 expected Risks/.test(riskLine), riskLine);
+  check("one line to Risks: the top risk", /^Act now Top risk: the shelf may empty before Batch 4 arrives, about ₱1,312 expected Risks/.test(riskLine), riskLine);
   check("…linked to the register", (await section("Cash and payouts").locator(".sc-goline a").getAttribute("href")) === "/sales/risk#register");
 
   // 6. Products.

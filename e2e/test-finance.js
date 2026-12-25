@@ -5,7 +5,8 @@
 // allows until money is set aside for that batch. Money set aside for the next batch says what the plan asks for: the mock's
 // state A plan is short, so at least Batch 4's Minimum (₱6,809.50); PLAN=otw (mock and suite): Batch 4 is on the way, so
 // Batch 5's Minimum (₱2,216); PLAN=ahead: Batch 5's Suggested (₱6,922.25), above its Minimum (₱2,461). PLAN=nomoney: no plan
-// to set money aside for, so ₱1,898 can be paid out: the form starts there, the app refuses more, the payout is undone.
+// to set money aside for, so ₱1,898 can be paid out: the form starts there, the app refuses more (a new payout or a change
+// to it, with the Amount box marked), the payout is undone.
 // Where the money is: the register (₱1,586), GCash (₱600 received, not counted yet), Maya and Bank unused. The owner
 // puts in ₱1,000 to be paid back (Owed to the owner, Can pay out ₱0), pays it back, counts GCash (opening, short, over),
 // moves ₱500 to cash with a ₱10 fee, counts the register, then undoes the move and the counts: back where it started.
@@ -13,7 +14,7 @@
 // OWED=1 RESERVE_DUE=1 (mock and suite): ₱1,244 of Batch 1 was the owner's money, to be paid back, and Money asks for
 // the next batch's money first: nothing can be paid out, nothing can be paid back yet and why; the owner sets ₱1,000
 // aside, pays the ₱1,244 back (the app allows ₱898), can't then mark it kept in (more paid back than lent), undoes the
-// pay-back and marks it kept in instead.
+// pay-back and marks it kept in instead; a payout made then can't grow once that money is to be paid back again.
 // Who owes the shop, and how late, is on Owed: test-home.js, LATE=1.
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
@@ -85,6 +86,21 @@ const txt = (s) => s.replace(/\s+/g, " ");
     const top = el.getBoundingClientRect().top;
     return { ok: top >= -1 && top < innerHeight / 2, top: Math.round(top) };
   });
+  // The one payout listed, changed to `amount`, which the app refuses: what it says, and whether the Amount box is marked
+  // as the one to put right (aria-invalid) before and after. Then Cancel: the payout stays as it was.
+  const refusedEdit = async (amount) => {
+    await page.getByRole("button", { name: "Edit this payout" }).click();
+    const f = page.locator("form[aria-label='Edit payout']");
+    const box = f.locator("input[name=amount]");
+    await box.fill(amount);
+    const before = await box.getAttribute("aria-invalid");
+    await f.getByRole("button", { name: "Save changes" }).click();
+    await f.getByRole("alert").waitFor();
+    const said = txt(await f.getByRole("alert").innerText());
+    const marked = [before, await box.getAttribute("aria-invalid"), await box.inputValue()].join();
+    await f.getByRole("button", { name: "Cancel" }).click();
+    return `${said} | ${marked}`;
+  };
   const finish = async () => {
     check("no page errors", errors.length === 0, errors.join("; "));
     check("no unhandled calls", !(await log()).some((l) => l.unhandled), JSON.stringify((await log()).filter((l) => l.unhandled)));
@@ -178,6 +194,21 @@ const txt = (s) => s.replace(/\s+/g, " ");
       await goMoney();
       check("…and the app allows the lower of profit kept and spare cash again: ₱2,142; no Owed to the owner card",
         /The app allows up to ₱2,142 until you set more aside for Batch 4\./.test(await cardText("distributions")) && (await page.locator("#owed").count()) === 0);
+      // A payout made while nothing was owed, then the ₱1,244 marked to be paid back again: the payout can't grow until the
+      // owner is paid back.
+      await page.getByRole("button", { name: "Record a payout" }).click();
+      await page.fill("#rel-amount", "500");
+      await page.locator("form[aria-label='Record a payout']").getByRole("button", { name: "Pay out ₱500" }).click();
+      await page.waitForURL(/released=1/, { waitUntil: "commit" });
+      await page.getByText("Payout recorded.").waitFor();
+      await page.goto(`${B}/sales/pnl?view=balance`);
+      await page.locator("#capital").getByRole("button", { name: "Mark to be paid back" }).click();
+      await page.waitForURL(/capital=marked/, { waitUntil: "commit" });
+      await page.getByText("Saved: owner money marked.").waitFor();
+      await goMoney();
+      const more = await refusedEdit("600");
+      check("the ₱500 payout can't be changed to ₱600 while the owner is owed: the app says why and marks the Amount box",
+        more === "Nothing can be paid out until the owner is paid back (₱1,244.00 can be paid back now) | ,true,600" && /Paid out ₱500 /i.test(await cardText("distributions")), more);
     } else {
       check("manager: no Pay back, only the owner records one; no Record a payout",
         (await page.locator("#owed").getByRole("button", { name: "Pay back" }).count()) === 0 && /Only the owner records a pay-back\./.test(owedCard)
@@ -235,6 +266,9 @@ const txt = (s) => s.replace(/\s+/g, " ");
         && /More was paid from the register than came into it, so some payments didn't come from the drawer: edit their Paid from\./.test(await cardText("register")));
       check("…nothing more can be paid out: the button says why", await page.getByRole("button", { name: "Record a payout" }).isDisabled()
         && /Nothing can be paid out yet\. The lines above show what holds it back\./.test(dist));
+      const more = await refusedEdit("1900");
+      check("…it can't be changed to ₱1,900 either: the app says the most it allows and marks the Amount box",
+        more === "The app allows up to ₱1,898.00 (the lower of the profit kept and spare cash) | ,true,1900" && /Paid out ₱1,898 /i.test(await cardText("distributions")), more);
       await page.getByRole("button", { name: "Undo this payout" }).click();
       await page.waitForURL(/released=undone/, { waitUntil: "commit" });
       await page.getByText("Payout undone: the money is back in the business.").waitFor();

@@ -1,7 +1,7 @@
 // End-to-end: Home (the page owners and managers open on), the five-button menu and Sell at /sell, against mock-restock.js.
 // Home asks for two reports and nothing else. They answer from e2e/fixtures/home_today*.json and home_report*.json (the
 // database's own answers on the golden shop, e2e/fixtures/make.sh), with Can pay out worked out from the mock's own books,
-// as on Money and Risks. One part a run, so each is quick (the mock needs the same ENV):
+// as on Money. One part a run, so each is quick (the mock needs the same ENV):
 //   (none)     ROLE=owner|manager: Home's blocks and their words, every link and where it lands, the Settings button, 360 and
 //              390 px in light and dark and 1280 px, no sideways scroll, taps of 44 px or more. 30 Nov 18:45: Batch 4 not
 //              ordered, its order-by day passed. The other states: PLAN=otw (Batch 4 on the way and short on pick-up,
@@ -11,13 +11,15 @@
 //   MENU=1     each role: the five buttons, the one lit on each page, the sub-menus (Sales, Stock), the Reports list with
 //              every row and its way back, the side menu; the pages staff and managers can't open say who they are for
 //   SELL=1     each role: what can be sold comes first and "Sold out" is folded, search, the cart kept across pages,
-//              /?reservation= (Sell's address until 25 Dec) goes on to /sell
+//              /?reservation= (Sell's address until 25 Dec) goes on to /sell; a sale refused because another phone reserved
+//              or counted away the pieces says why and brings fresh counts
 //   LATE=1     the red dot on Owed only for a Very late sale, and the Late and Very late marks on Owed (ROLE=cashier too)
 //   FAIL=home_report | home_today | home_report,home_today   the rest of Home shows, Try again brings it back; a report that
 //              never answers doesn't keep Home from opening
-//   CASES=1    ROLE=owner|manager: answers this suite puts in place (POST /__answer): 0, 1, 3 and 5 things to do, a payout and
-//              its shares, money in several places, a late batch, this batch slower, faster, as usual and with nothing to
-//              compare, the first week of a month, a new shop, and big numbers at 360 px
+//   CASES=1    ROLE=owner|manager: answers this suite puts in place (POST /__answer): 0, 1, 3 and 5 things to do, a pick-up
+//              that may be short with nobody owing, a payout and its shares, money in several places, a late batch, two
+//              batches still to pay, this batch slower, faster, as usual and with nothing to compare, the first week of a
+//              month, a new shop, and big numbers; each at 360 px too
 //   WORDS=1    every sentence of lib/home.ts, compiled on the fly (no page, no mock)
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -73,7 +75,7 @@ function words() {
   // Spaces that don't break read as plain ones.
   const eq = (n, got, want) => same(n, JSON.parse(JSON.stringify(got ?? null).replace(/\u00a0/g, " ")), want);
   const T = "2026-12-25"; // a Friday, 8:38 am
-  const today = (o = {}) => ({ run_at: `${T}T00:38:01Z`, today: T, to_do: [], stock: { late_batches: [] }, next_batch: null,
+  const today = (o = {}) => ({ run_at: `${T}T00:38:01Z`, today: T, to_do: [], stock: { late_batches: [] }, next_batch: null, credit: { owed_cents: 985000 },
     payout: { can_pay_out_cents: 0, owner_cents: 0, manager_cents: 0, why: "next_batch", reserve_for: { batch_no: 6, suggested_cents: 841747, min_cents: 174300 }, reserve_cents: 0, safe_cents: 576700, suggested_cents: 0 }, ...o });
   const home = (o = {}) => ({ run_at: `${T}T00:38:01Z`, today: T, cash: { cents: 576700, register_cents: 576700, gcash_cents: 0, maya_cents: 0, bank_cents: 0 },
     sold: { today_cents: 0, yesterday_cents: 99000 }, owed: { cents: 985000, sales: 19, buyers: 15, soon_cents: 490000, soon_by: "2026-12-31" }, batch: null, month: {}, ...o });
@@ -97,6 +99,8 @@ function words() {
   eq("no batch number", [line({ id: "set_aside", batch_no: null })[0][0], line({ id: "pickup_short", batch_no: null })[0][0]], ["Set money aside for the next batch", "The next batch's pick-up may be short: collect first"]);
   eq("pay_owner is the owner's", [line({ id: "pay_owner", cents: 124400 }), line({ id: "pay_owner", cents: 124400 }, false)], [[["Pay yourself back ₱1,244", "/sales/pnl#owed"]], []]);
   eq("tax_rate, owner and manager", [line({ id: "tax_rate" }), line({ id: "tax_rate" }, false)], [[["Confirm the tax rate", "/sales/pnl#settings"]], [["Ask the owner to confirm the tax rate", "/sales/pnl#settings"]]]);
+  const shortNow = (o) => H.toDo(today({ to_do: [{ id: "pickup_short", status: "amber", batch_no: 6 }], ...o }), true).rows.map((x) => [x.text, x.href]);
+  eq("pickup_short while nobody owes anything: there is nothing to collect", shortNow({ credit: { owed_cents: 0 } }), [["Batch 6's pick-up may be short: hold payouts", "/sales/risk#money"]]);
   eq("a line the app doesn't know is left out", line({ id: "new_thing" }), []);
   const lines = (n, owner) => { const t = H.toDo(today({ to_do: Array.from({ length: n }, (_, i) => ({ id: i ? "batch_late" : "pay_owner", status: "amber", batch_no: i, days: 1, cents: 100 })) }), owner); return [t.rows, t.more].map((l) => l.map((x) => x.text.match(/yourself|\d+(?= is)/)[0]).join(" ")); };
   eq("0, 1, 3, 4 and 5 lines: the first three, and the rest", [0, 1, 3, 4, 5].map((n) => lines(n, true)), [["", ""], ["yourself", ""], ["yourself 1 2", ""], ["yourself 1 2", "3"], ["yourself 1 2", "3 4"]]);
@@ -104,11 +108,13 @@ function words() {
 
   // Can pay out: the figure, and how it is shared or why it is ₱0.
   const pay = (p = {}, o = {}, owner = true) => { const t = H.tiles(today({ ...o, payout: { ...today().payout, ...p } }), home(), owner)[0]; return [t.cents, t.hint]; };
-  const otw = { source: "on_the_way", batch_no: 6, cost_cents: 841747, pods: 33, devices: 20, order_by: null, expected_on: "2027-01-04", days_late: 0, pickup: { p20_cents: 1 }, status: { pickup: "green" } };
+  const otw = { source: "on_the_way", batch_no: 6, cost_cents: 841747, to_pay: [6], pods: 33, devices: 20, order_by: null, expected_on: "2027-01-04", days_late: 0, pickup: { p20_cents: 1 }, status: { pickup: "green" } };
   eq("payout: the next batch first", pay(), [0, "Batch 6 comes first"]);
   eq("payout: the batch on the way and the next", pay({ reserve_for: { batch_no: 7 } }, { next_batch: otw }), [0, "Batches 6 and 7 come first"]);
   eq("payout: the batch on the way, no plan after it", pay({ reserve_for: null }, { next_batch: otw }), [0, "Batch 6 comes first"]);
-  eq("payout: a batch on the way that is paid", pay({ reserve_for: { batch_no: 7 } }, { next_batch: { ...otw, cost_cents: 0 } }), [0, "Batch 7 comes first"]);
+  eq("payout: a batch on the way that is paid", pay({ reserve_for: { batch_no: 7 } }, { next_batch: { ...otw, cost_cents: 0, to_pay: null } }), [0, "Batch 7 comes first"]);
+  eq("payout: two batches on the way still to pay, and the next", [[6, 7], [7, 6]].map((to_pay) => pay({ reserve_for: { batch_no: 8 } }, { next_batch: { ...otw, to_pay } })[1]), ["Batches 6, 7 and 8 come first", "Batches 6, 7 and 8 come first"]);
+  eq("payout: the first on the way is paid, the second isn't", pay({ reserve_for: { batch_no: 8 } }, { next_batch: { ...otw, cost_cents: 0, to_pay: [7] } }), [0, "Batches 7 and 8 come first"]);
   eq("payout: no plan", pay({ reserve_for: null }), [0, "The next batch comes first"]);
   eq("payout: tax and suppliers take it all: only what there is is named", [[76500, 0], [0, 500000], [76500, 500000]].map(([tax_cents, suppliers_cents]) => pay({ why: "bills", tax_cents, suppliers_cents })[1]),
     ["tax comes first", "suppliers come first", "tax and suppliers come first"]);
@@ -722,6 +728,22 @@ const fit = (page) => page.evaluate(() => {
     check("a refused sale brings fresh counts to /sell without a reload", at() === "/sell" && (await tile("Banana").locator(".product-tile__stock").textContent()) === "Reserved" && (await page.evaluate(() => window.stillHere === true))
       && /None of XBLACK MAX Pods · Banana free to sell \(3 reserved\)/.test(flat(await page.locator("dialog[open] .notice--danger").innerText())), flat(await page.locator("dialog[open] .notice--danger").innerText()));
 
+    // Fewer on the shelf than in the cart (counted on another phone meanwhile): the refusal says who can put it right,
+    // whoever is selling. Where the app opens Sell for this role.
+    await cart({ lines: [{ id: MINT, qty: 2 }] });
+    await page.goto(B + START);
+    await page.evaluate(() => { window.stillHere = true; });
+    await rpc("adjust_stock", { p_product: MINT, p_kind: "count", p_qty: 1 });
+    await page.locator(".actionbar").getByRole("button", { name: "Charge" }).click();
+    await page.locator(".age-check input").check();
+    await page.locator("dialog[open] button.btn--money.btn--block").click();
+    await page.locator("dialog[open] .notice--danger").waitFor();
+    await tile("Mint").filter({ hasText: "1 left" }).waitFor({ timeout: 5000 }).catch(() => {});
+    same("fewer on the shelf than in the cart: not charged, why, who counts it, and the tile says what is left without a reload",
+      [flat(await page.locator("dialog[open] .notice--danger").innerText()), await tile("Mint").locator(".product-tile__stock").textContent(), await page.evaluate(() => window.stillHere === true)],
+      ["Not charged. Only 1 left of XBLACK MAX Pods · Mint. If the shelf has more, the owner or a manager counts it on Stock", "1 left", true]);
+    await rpc("adjust_stock", { p_product: MINT, p_kind: "count", p_qty: 4 });
+
     for (const [width, scheme] of [[360, "light"], [360, "dark"], [1280, "light"]]) {
       const p = await open(width, scheme);
       await p.goto(B + START);
@@ -754,7 +776,7 @@ const fit = (page) => page.evaluate(() => {
     // Owed: who first, how late in words, and what the words mean.
     const kpis = async () => (await page.locator("main .kpi").evaluateAll((els) => els.map((e) => ["label", "value", "meta"].map((k) => e.querySelector(`.kpi__${k}`)?.textContent.replace(/\s+/g, " ").trim()))));
     const rows = () => page.locator("main section").evaluateAll((els) => els.map((s) => { const t = (e) => (e?.textContent ?? "").replace(/\s+/g, " ").trim(); return [t(s.querySelector("h2")), t(s.querySelector(".section-head__amount")), t(s.querySelector(".list-row__title")), t(s.querySelector(".chip")), t(s.querySelector(".owed-late .muted"))]; }));
-    const LEGEND = "Late: longer than 4 in 5 past sales took to be paid. Very late: longer than 19 in 20.";
+    const LEGEND = "Late: longer than 4 in 5 past sales took to be paid. Very late: longer than 19 in 20, and at least a week after Late.";
     const total = ["Total owed", "₱1,370", "3 buyers · 3 sales"];
     const [first, oldest, very, ...no] = await kpis();
     same("Owed: the total, and what is Very late with what more is Late", [first, oldest[0], very, no.length], [total, "Oldest", ["Very late", "₱340", "1 sale; ₱680 more is late"], 0]);
@@ -867,7 +889,7 @@ const fit = (page) => page.evaluate(() => {
     const ASIDE = ["Act now", "Set money aside for Batch 4", "/sales/pnl#next-restock"], COLLECT_2 = ["Act now", "Collect ₱690: 2 sales are very late", "/collectibles"], ORDER = ["Watch", "Order Batch 4 by Fri 4 Dec", "/restock"];
     // A plan in good time, and Batch 4 on the way.
     const PLANNED = { order_by: "2026-12-04T12:06:00Z", order_by_status: "green", order_at_pods: 32, pods_left: 44, status: { pickup: "green", at_order: "green" }, pickup: { ...T.next_batch.pickup, p20_cents: 1191235 } };
-    const COMING = { source: "on_the_way", pods: 23, devices: 8, cost_cents: 563900, order_by: null, order_by_status: null, order_at_pods: null, pods_left: null, expected_on: "2026-12-07", days_late: 0, status: { pickup: "green", at_order: "green" } };
+    const COMING = { source: "on_the_way", pods: 23, devices: 8, cost_cents: 563900, to_pay: [4], order_by: null, order_by_status: null, order_at_pods: null, pods_left: null, expected_on: "2026-12-07", days_late: 0, status: { pickup: "green", at_order: "green" } };
     const SOONER = "That way the pods outlast the delivery 9 times in 10.";
     const money = (hint) => ({ cash: hint, sold: NOVEMBER.tiles.sold, owed: NOVEMBER.tiles.owed });
     const batch = (more) => ({ batch: { batch_no: 5, ...more } });
@@ -876,6 +898,7 @@ const fit = (page) => page.evaluate(() => {
     const CASES = [
       ["nothing to do", { to_do: [] }, {}, { none: "Nothing to do today", todo: [], rest: [] }],
       ["one thing to do", { to_do: [DO.short] }, {}, { none: "", todo: [["Watch", "Batch 4's pick-up may be short: collect first", "/collectibles"]], rest: [] }],
+      ["the pick-up may be short and nobody owes anything", { to_do: [DO.short], credit: { owed_cents: 0 } }, { owed: { cents: 0, sales: 0, buyers: 0, soon_cents: 0 } }, { none: "", todo: [["Watch", "Batch 4's pick-up may be short: hold payouts", "/sales/risk#money"]], rest: [] }],
       ["three things", { to_do: [DO.aside, DO.collect, DO.tax] }, {}, { todo: [ASIDE, COLLECT_2, TAX], rest: [] }],
       ["five things (four for the manager: only the owner pays the owner back)", { to_do: [DO.aside, DO.collect, DO.order, DO.owner, DO.tax] }, {}, { todo: [ASIDE, COLLECT_2, ORDER], rest: OWNER ? [["Watch", "Pay yourself back ₱1,244", "/sales/pnl#owed"], TAX] : [TAX] }],
       ["a payout, and money in two places", { to_do: [], payout: { can_pay_out_cents: 301200, owner_cents: 200800, manager_cents: 100400, why: null } }, { cash: { cents: 1226700, register_cents: 576700, gcash_cents: 650000 }, sold: { today_cents: 253050 } },
@@ -893,6 +916,7 @@ const fit = (page) => page.evaluate(() => {
       ["a batch 3 days late", { to_do: [DO.late, DO.short], next_batch: { ...COMING, expected_on: "2026-11-27", days_late: 3 }, stock: { late_batches: [{ batch_no: 4, due_at: "2026-11-27T02:00:00Z", days_past_due: 3.4, status: "red" }] } }, {},
         { todo: [["Act now", "Batch 4 is 3 days late: ask the supplier", `/restock/batches/${BATCH_1}`], ["Watch", "Batch 4's pick-up may be short: collect first", "/collectibles"]], rest: [], pay: ["₱0", "Batch 4 comes first"],
           next: { chip: "Act now", lead: "Batch 4 is on the way", hint: "3 days late: it was due Fri 27 Nov.", lines: [["Coming", "", "23 pods + 8 devices"], ["Still to pay", "", "₱5,639"]] } }],
+      ["two batches on the way, both still to pay", { next_batch: { ...COMING, to_pay: [4, 5] }, payout: { reserve_for: { batch_no: 6 } } }, {}, { pay: ["₱0", "Batches 4, 5 and 6 come first"], next: onTheWay("23 pods + 8 devices", "", "₱5,639") }],
       ["this batch slower", {}, batch({ days: 0.21, sold: 1, low: 2, high: 9, earlier: 4, status: "slower" }), { batch: { title: "Batch 5 so far", chip: "Slower", lead: "1 pod sold in 5 hours", range: "Earlier batches had sold 2 to 9 by this time." }, pace: ["chip--warn", "before"] }],
       ["this batch faster", {}, batch({ days: 12.04, sold: 41, low: 11, high: 36, earlier: 4, status: "faster" }), { batch: { title: "Batch 5 so far", chip: "Faster", lead: "41 pods sold in 12 days", range: "Earlier batches had sold 11 to 36 by this time." }, pace: ["chip--success", "past"] }],
       ["this batch as usual", {}, batch({ days: 1.72, sold: 6, low: 2, high: 17, earlier: 4, status: "usual" }), { batch: { title: "Batch 5 so far", chip: "Usual", lead: "6 pods sold in 1.7 days", range: "Earlier batches had sold 2 to 17 by this time." }, pace: ["chip--success", "inside"] }],
@@ -935,6 +959,14 @@ const fit = (page) => page.evaluate(() => {
       check(`${name}: at 360 px no sideways scroll, nothing cut off, every tap 44 px or more`, f.wide <= 0 && f.cut.length === 0 && f.small.length === 0, JSON.stringify(f));
       if (/^(a payout|big|a new shop|a batch 3|five)/.test(name)) await small.screenshot({ path: `${__dirname}/shots/home-case-${ROLE}-${name.replace(/[ ,(].*/, "").toLowerCase()}-${CASES.findIndex((c) => c[0] === name)}.png`, fullPage: true });
       await recheck(); // with this case's answers still in place
+      if (name.startsWith("the pick-up may be short")) {
+        await page.locator(".home__todo a").first().click();
+        await page.waitForURL(`${B}/sales/risk#money`);
+        const money = page.locator("#money"), inView = () => { const t = document.querySelector("#money").getBoundingClientRect().top; return t >= -1 && t < innerHeight / 2; };
+        await money.waitFor();
+        await page.waitForFunction(inView, null, { timeout: 5000 }).catch(() => {});
+        check(`${name}: its line opens Risks at the money for the batch`, (await h1()) === "Risks" && (await page.evaluate(inView)), `${await h1()}, ${flat(await money.innerText()).slice(0, 80)}`);
+      }
       if (name.startsWith("a batch 3")) {
         await page.locator(".home__todo a").first().click();
         await page.waitForURL(`${B}/restock/batches/${BATCH_1}`);

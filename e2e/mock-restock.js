@@ -585,6 +585,12 @@ http
           reservations.push(r);
           return send(res, 200, r.id);
         }
+        if (fn === "adjust_stock") {
+          // What is on the shelf after it, as the database does (a suite calls it straight for a count on another phone).
+          const q = products.find((x) => x.id === body.p_product);
+          if (q) q.on_hand = body.p_kind === "count" ? body.p_qty : q.on_hand + (body.p_kind === "restock" ? body.p_qty : -body.p_qty);
+          return send(res, 200, q?.on_hand ?? null);
+        }
         if (fn === "close_reservation") {
           const r = reservations.find((x) => x.id === body.p_id);
           r.status = body.p_sale ? "sold" : "cancelled";
@@ -615,6 +621,9 @@ http
             }
             if (short > 0)
               return send(res, 400, { code: "22023", message: `${q.on_hand > h ? `Only ${q.on_hand - h}` : "None"} of ${q.brand} ${q.name} · ${q.variant} free to sell (${h} reserved)` });
+            // More than the shelf holds, in the database's words (lib/db-errors.ts puts them right for Stock and for staff).
+            if (pcs[q.id] > q.on_hand)
+              return send(res, 400, { code: "22023", message: `Only ${Math.max(q.on_hand, 0)} left of ${q.brand} ${q.name} · ${q.variant}. Count it in Inventory if the shelf has more` });
           }
           // sell_reservations, as the database does: one customer a sale, the reservations sent fill in order from the
           // pieces sold, and one that gets fewer than it holds stays active with the rest.
