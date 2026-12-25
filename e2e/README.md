@@ -81,7 +81,7 @@ JSON shape changes, run `make.sh` again and update the figures the suites expect
 
 | Suite | Mock | Env |
 |---|---|---|
-| test-new.js (reservations: two of one customer closed by one sale, another customer's left alone, fewer pieces than held, someone else's name, Not now, a reseller's two flavours; stock fixes, distributions) | mock-restock.js | |
+| test-new.js (toasts on Sell above the total and Charge at 360 and 390 px, so Charge can be tapped straight away; reservations: two of one customer closed by one sale, another customer's left alone, fewer pieces than held, someone else's name, Not now, a reseller's two flavours; stock fixes, distributions) | mock-restock.js | |
 | test-restock.js (Restock → Next batch: the per-batch plan, Order this pre-filled from it, the pace-based plan folded away as not used yet; ordering then Arrived, batches) | mock-restock.js; PLAN=otw for a batch on the way (plans the batch after it); PLAN=nomoney for a plan with no money figures (no range, the reason) | ROLE=owner / manager / cashier |
 | test-expenses.js (also Paid from: Cash by default, GCash for payment fees, more than GCash holds refused), test-batchpnl.js, test-receive-cat.js | mock-restock.js | ROLE=owner / manager for batchpnl; FIN=batches (mock and suite) makes Profit & loss follow the batch rows, to check the batches tie out to it; SOLDOUT=1 (mock and suite) sells out the stock from before batches, to check a sold-out batch |
 | test-batchfix.js (batch-tagged stock, fix, add to batch) | mock-restock.js | NOBATCH=1 for the no-batch case |

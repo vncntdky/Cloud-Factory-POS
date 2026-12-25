@@ -17,14 +17,47 @@ const held = async (id) => {
   const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const r = [];
   const check = (n, ok, x = "") => { const line = `${ok ? "ok  " : "FAIL"} ${n}${x ? ` (${x})` : ""}`; r.push(line); console.log(line); };
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-  await ctx.addCookies([{ name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" }]);
-  const page = await ctx.newPage();
-  page.on("dialog", (d) => d.accept());
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const open = async (width, height) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+    await ctx.addCookies([{ name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" }]);
+    const page = await ctx.newPage();
+    page.on("dialog", (d) => d.accept());
+    page.on("pageerror", (e) => errors.push(e.message));
+    return page;
+  };
+
+  // ── Toasts on Sell, on phones: above the bar with the total and Charge, so Charge can be tapped straight away. The bar
+  // can be there first, come with the toast (the first scan of a sale) or come after it.
+  const tapTile = (p, flavour) => p.locator("button.product-tile", { hasText: flavour }).click({ force: true }); // forced: a sold-out tile is aria-disabled
+  const toasts = {
+    "Mint tapped in and out, Mango in the cart": async (p) => { for (const f of ["Mango", "Mint", "Mint"]) await tapTile(p, f); },
+    "Mint scanned into an empty cart": async (p) => {
+      await p.locator(".search input").fill("Mint");
+      await p.locator("button.product-tile").nth(1).waitFor({ state: "detached" }); // Enter adds the only match
+      await p.locator(".search input").press("Enter");
+    },
+    "Strawberry sold out, then Mint tapped in": async (p) => { for (const f of ["Strawberry", "Mint"]) await tapTile(p, f); },
+  };
+  for (const [width, height] of [[360, 780], [390, 844]]) for (const [what, act] of Object.entries(toasts)) {
+    const p = await open(width, height);
+    await p.goto(`${B}/`);
+    await p.waitForFunction(() => localStorage.getItem("vp-cart")); // the register is ready
+    await act(p);
+    await p.locator(".toast").waitFor();
+    const at = await p.evaluate(() => {
+      const bar = document.querySelector(".register__bar"), charge = bar.querySelector("button"), box = charge.getBoundingClientRect();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      return { x, y, free: charge.contains(document.elementFromPoint(x, y)), gap: Math.round(bar.getBoundingClientRect().top - document.querySelector(".toast-region").getBoundingClientRect().bottom) };
+    });
+    await p.mouse.click(at.x, at.y);
+    const opened = await p.locator("dialog[open] #checkout-title").waitFor({ timeout: 1000 }).then(() => true, () => false);
+    check(`Sell at ${width} px, ${what}: the toast is above the bar, Charge opens Checkout`, at.free && at.gap > 0 && opened, `${at.gap} px above`);
+    await p.context().close();
+  }
 
   // ── Reservations
+  const page = await open(390, 844);
   await page.goto(`${B}/inventory/${MINT}`);
   await page.locator("#res-t").waitFor();
   check("product page has a Reserved card, 4 free", /4 free to sell/.test(await page.locator("#reservations .card__head").innerText()));

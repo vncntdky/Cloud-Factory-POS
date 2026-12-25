@@ -434,6 +434,17 @@ the bottom. Commits on `main` hold the code for each step.
       repaired. Tried on the live shop in a transaction that was undone: two products held for one customer closed with one
       sale, another customer's reservation stayed, someone else's name was refused, 1 piece of 2 left 1 reserved, and a
       reseller's two flavours went in one sale (9 pods at ₱250, ₱2,250).
+38. **Toasts on Sell no longer cover Charge on phones** (25 Dec, a bug the owner reported: after a product was tapped out,
+    "Removed … Undo" lay on Charge, so a tap on Charge did nothing until it went away).
+    - **Why it happened.** Toasts sat 96 px above the bottom edge. That clears the bar with the total and Charge on a
+      tablet, but on a phone the bar is on top of the tab bar. The app also looked for the bar only when a toast was shown,
+      so a toast that came with the bar (the first scan of a sale) or before it (a sold-out product, then another tapped
+      in) covered Charge too.
+    - **Fixed.** One rule in `app/globals.css`: on phones, while a page has an action bar above the tab bar, toasts sit
+      above both. Tablets, desktop and pages without the tab bar didn't change.
+    - **Left as it was.** On a tablet, the first scan's toast still covers the left end of Charge (about a third at 768 px
+      wide). Its middle can be tapped.
+    - **Tests.** `e2e/test-new.js`, at 360 and 390 px.
 
 ## Decisions the owner made
 
