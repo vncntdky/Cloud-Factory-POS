@@ -1,3 +1,5 @@
+// End-to-end: expenses, added from Stock → Batches, from Money → Expenses and from Reports → Profit by batch; the filter,
+// removing one, and Paid from (money out of GCash can't be more than it holds).
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -22,18 +24,27 @@ const B = "http://127.0.0.1:3100";
     await page.getByRole("button", { name: "Save expense" }).click();
   };
 
-  // 1. From the Batches view
+  // 1. From Stock → Batches. Its sub-menu has no Expenses any more: that is on Money (below).
   await page.goto(`${B}/restock?view=batches`);
-  check("Batches view has Reorder | Batches | Expenses", (await page.locator('.segmented a[href="/restock/expenses"]').count()) === 1);
+  const subMenu = async (label) => (await page.locator(`nav.segmented[aria-label="${label}"] a`).evaluateAll((els) =>
+    els.map((a) => `${a.innerText.trim()} ${a.getAttribute("href")}${a.getAttribute("aria-current") === "page" ? " (lit)" : ""}`))).join(" | ");
+  const stock = await subMenu("Stock");
+  check("Stock → Batches: On the shelf | Next batch | Batches, Batches lit", stock === "On the shelf /inventory | Next batch /restock | Batches /restock?view=batches (lit)", stock);
   await add("Batch 1 · Cloud Supply", "other", "300", "Courier, Batch 1");
   await page.waitForURL(/view=batches&expense=added/, { waitUntil: "commit" });
-  check("expense added from the Batches view", await page.getByText("Expense saved.").waitFor({ timeout: 10000 }).then(() => true, () => false));
+  check("expense added from Stock → Batches", await page.getByText("Expense saved.").waitFor({ timeout: 10000 }).then(() => true, () => false));
   let log = (await (await fetch("http://127.0.0.1:54321/__log")).json()).log;
   check("it's charged to Batch 1", log.some((l) => l.rpc === "add_expense" && l.body.p.batch_id === "bbbbbbbb-0000-4000-8000-000000000001" && l.body.p.amount_cents === 30000));
   await page.screenshot({ path: __dirname + "/shots/exp-batches.png", fullPage: true });
 
-  // 2. Expenses page: general expense, filter, list
-  await page.goto(`${B}/restock/expenses`);
+  // 2. Money → Expenses: general expense, filter, list
+  await page.goto(`${B}/sales/pnl`);
+  await page.getByRole("link", { name: /^Expenses/ }).click();
+  await page.waitForURL(/\/restock\/expenses$/, { waitUntil: "commit" });
+  await page.locator("#exp-filter").waitFor();
+  const sales = await subMenu("Sales");
+  check("Money → Expenses opens it, with Money lit and the way back to Money", sales === "Today /sales | Money /sales/pnl (lit) | Reports /sales/reports"
+    && (await page.getByRole("link", { name: "Back to Money" }).getAttribute("href")) === "/sales/pnl", sales);
   await add("General", "rent", "8000", "November rent");
   await page.waitForURL(/\/restock\/expenses\?expense=added/, { waitUntil: "commit" });
   await page.getByText("Expense saved.").waitFor();
@@ -46,10 +57,10 @@ const B = "http://127.0.0.1:3100";
   check("filter: General only", rows.length === 1 && /Rent/.test(rows[0]));
   await page.screenshot({ path: __dirname + "/shots/exp-page.png", fullPage: true });
 
-  // 3. P&L view: general expenses come off the shop total; add from there
+  // 3. Reports → Profit by batch: general expenses come off the shop total; add from there
   await page.goto(`${B}/sales/pnl?view=batches`);
   let t = (await page.locator('section[aria-labelledby="pnl-exp-t"] .pnl').innerText()).replace(/\s+/g, " ");
-  check("P&L view: each general expense is listed, then their total", /Rent [^(]*November rent ₱8,000 General expenses \(not in a batch\) \(₱8,000\)/.test(t), t);
+  check("Profit by batch: each general expense is listed, then their total", /Rent [^(]*November rent ₱8,000 General expenses \(not in a batch\) \(₱8,000\)/.test(t), t);
   const foot = (await page.locator(".table--stack tfoot").innerText()).replace(/\s+/g, " ");
   const m = foot.match(/General expenses \(not in a batch\) −₱8,000 Not in any batch .* (−?₱[\d,.]+) Shop net profit so far (−?₱[\d,.]+)/);
   const num = (x) => Number(x.replace(/[₱,]/g, "").replace("−", "-"));
@@ -60,7 +71,7 @@ const B = "http://127.0.0.1:3100";
   await page.waitForURL(/\/sales\/pnl\?view=batches&expense=added/, { waitUntil: "commit" });
   await page.getByText("Expense saved.").waitFor();
   t = (await page.locator('section[aria-labelledby="pnl-exp-t"] .pnl').innerText()).replace(/\s+/g, " ");
-  check("expense added from the P&L view", /Utilities [^(]*Electricity ₱1,500/.test(t) && /General expenses \(not in a batch\) \(₱9,500\)/.test(t), t);
+  check("expense added from Profit by batch", /Utilities [^(]*Electricity ₱1,500/.test(t) && /General expenses \(not in a batch\) \(₱9,500\)/.test(t), t);
   await page.screenshot({ path: __dirname + "/shots/exp-pnl.png", fullPage: true });
 
   // 4. Remove from the Expenses page

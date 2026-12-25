@@ -1,7 +1,7 @@
-// Restock → Expenses (owners and managers): every expense, general shop costs and those charged to
-// a batch, newest first by month, with totals. ?batch = a batch id or "general" filters the list.
-// Add and remove expenses here; they also show in each batch's P&L and in Sales → Finance.
-import Link from "next/link";
+// Sales → Money → Expenses (owners and managers; the address is from when it sat under Restock): every expense, general
+// shop costs and those charged to a batch, newest first by month, with totals. ?batch = a batch id or "general" filters
+// the list. Add and remove expenses here; they also show in each batch's P&L and in Reports → Profit & loss.
+import type { Metadata } from "next";
 import { deleteBatchExpense } from "@/app/(staff)/restock/actions";
 import { CategoryFilter } from "@/components/dashboard/CategoryFilter";
 import { Icon } from "@/components/Icon";
@@ -12,6 +12,7 @@ import { NotAllowed } from "@/components/NotAllowed";
 import { Topbar } from "@/components/Topbar";
 import { ExpenseForm } from "@/components/restock/PnlForms";
 import { EditExpense } from "@/components/finance/EditForms";
+import { SalesNav } from "@/components/sales/SalesNav";
 import { requireActiveStaff } from "@/lib/auth";
 import { friendlyError } from "@/lib/db-errors";
 import { isUuid } from "@/lib/ids";
@@ -22,6 +23,7 @@ import { fromWalletText } from "@/lib/wallets";
 import { batchTitle, type Batch, type Expense } from "../data";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Expenses" };
 
 const MONTHS = [
   "January",
@@ -40,7 +42,7 @@ const MONTHS = [
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ batch?: string; expense?: string }> }) {
   const { supabase, profile } = await requireActiveStaff();
-  if (!can(profile, "editStock")) return <NotAllowed title="Expenses" what="Expenses" />;
+  if (!can(profile, "editStock")) return <NotAllowed title="Expenses" what="This page" />;
   const sp = await searchParams;
   const [expRes, batchRes] = await Promise.all([
     supabase
@@ -69,20 +71,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <Topbar title="Expenses" />
+      <Topbar title="Expenses" backHref="/sales/pnl" backLabel="Back to Money" />
       <Main>
-        <div className="stack stack-6">
-          <nav className="segmented" aria-label="Restock">
-            <Link className="segmented__option" href="/restock">
-              Reorder
-            </Link>
-            <Link className="segmented__option" href="/restock?view=batches">
-              Batches
-            </Link>
-            <Link className="segmented__option" href="/restock/expenses" aria-current="page">
-              Expenses
-            </Link>
-          </nav>
+        <div className="stack stack-6 names-wrap">
+          <SalesNav current="money" />
 
           {sp.expense === "added" && (
             <div className="notice notice--success" role="status">
@@ -157,7 +149,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             <p className="t-sm muted">
               Charge it to a batch (salary for the weeks it sells) or to the whole shop (rent, utilities). A delivery&apos;s
               shipping, tax and MOOE go on the batch under Restock costs, not here. Batch expenses show in that batch&apos;s
-              profit and loss; general ones come off the shop&apos;s total in Sales → Finance.
+              profit and loss; general ones come off the shop&apos;s profit in Reports → Profit &amp; loss.
             </p>
             <ExpenseForm
               batches={batches.map((b) => ({ id: b.id as string, label: label(b) }))}
@@ -187,12 +179,13 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                       <span className="list-row__main">
                         <span className="list-row__title">
                           <span>{EXPENSE_CATEGORIES.find((x) => x.id === e.category)?.label ?? e.category}</span>
+                        </span>
+                        {/* The batch goes with the date, so what it was for is never cut off on a phone. */}
+                        <span className="list-row__meta list-row__meta--wrap">
                           <span className="chip chip--neutral">
                             {e.batch_id ? (batchName.get(e.batch_id) ?? "Batch") : "General"}
-                          </span>
-                        </span>
-                        <span className="list-row__meta">
-                          {formatManilaDate(e.spent_on)}
+                          </span>{" "}
+                          <span className="nowrap">{formatManilaDate(e.spent_on)}</span>
                           {fromWalletText(e.wallet) && ` · ${fromWalletText(e.wallet)}`}
                           {e.note && ` · ${e.note}`}
                         </span>

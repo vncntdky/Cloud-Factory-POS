@@ -1,15 +1,13 @@
-/* plan page styles. Owner: its page package (P8). Restock → Reorder: the Next batch card
+/* plan page styles. Owner: its page package (P8). Stock → Next batch: the plan's card
    (components/restock/NextBatchCard.tsx) and the folded pace-based plan. App tokens only; status chips have words. */
-
-/* Section titles on the Reorder view: "Next batch", then "Stock by product" with a rule above it. */
-.plan__title { font-size: 17px; line-height: 24px; font-weight: 600; margin: 0; }
-.plan__title--rule { padding-top: var(--space-4); border-top: 1px solid var(--line); }
 
 /* The answer line: by when to order (with a range), or what to order and by when (without one). */
 .plan-lead { font-size: 17px; line-height: 26px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 
 /* Under it: the order-by status chip, how far the day is, and when the batch arrives. */
 .plan-when { display: grid; gap: 6px; }
+/* "Or sooner, when 32 pods are left (44 now). …": the spare the order-by day keeps. */
+.plan-spare { margin: 0; color: var(--ink-muted); }
 .plan-when__meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); row-gap: 2px; margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
 .plan-when__arrives { flex-basis: 100%; }
 
@@ -43,7 +41,7 @@
 
 /* Worth knowing: one line per reason (two bills close together, devices out, …). */
 .plan-reasons { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
-/* "Risk → Money" inside a sentence: a taller tap area (inline padding) without changing the line height. */
+/* "Risks" inside a sentence: a taller tap area (inline padding) without changing the line height. */
 .plan-reasons a { padding: 14px 0; }
 
 /* The two hint lines: what the Minimum and the Maximum mean. */

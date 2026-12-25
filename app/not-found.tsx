@@ -17,7 +17,7 @@ export default function NotFound() {
         </div>
         <p>That page or record doesn&apos;t exist, or your account can&apos;t see it.</p>
         <div className="stack stack-2">
-          <Link className="btn btn--primary btn--block" href="/">
+          <Link className="btn btn--primary btn--block" href="/sell">
             Back to Sell
           </Link>
           <Link className="btn btn--ghost btn--block" href="/sales">

@@ -42,8 +42,12 @@ products.forEach((p, i) => {
   }
 });
 const log = [];
-// review_risk calls (Risk page, owner), shown by /__log.
+// review_risk calls (Risks, owner), shown by /__log.
 const reviews = [];
+// A report's answer put in place by a suite (POST /__answer {fn, answer}, {fn, fail: true} or {fn, hang: true}, never
+// answered; {fn} alone puts the usual one back): the app asks for its reports on the server, so a suite can't swap them in
+// the browser.
+const answers = new Map();
 // Orders (batch_order_lines) and payments to suppliers (batch_payments). ORDER=1 adds an order on the way.
 const orderLines = [];
 const payments = [];
@@ -58,6 +62,7 @@ const repayments = [];
 const cashMoves = [];
 const counts = [];
 let taxBp = 300;
+let taxSaved = false; // the owner saved a rate (set_tax_rate)
 const PLACES = ["gcash", "maya", "bank"];
 const METHOD_WALLET = { cash: "cash", gcash: "gcash", maya: "maya", card: "bank", bank_transfer: "bank" };
 const fm = (c) => (c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -184,6 +189,46 @@ function financeNow() {
       elsewhere: sum(Object.values(elsewhere), (c) => c), elsewhere_by_method: elsewhere,
       expected: end.cash - wallets.noncash_cents } } };
 }
+// home_today's payout, by the database's rule on the mock's own books (the order of money, with the next batch in full where the
+// money set aside is; whole pesos, the batch up and the payout down), so Money's sum adds up and moves with what a suite
+// records. The next batch (reserve_for) and the running costs stay the fixture's.
+function payoutNow(p) {
+  const { now } = financeNow();
+  const f = p.reserve_for, kept = now.inventory_reserve;
+  const hold = Math.ceil(Math.max(kept, f?.suggested_cents ?? 0, f?.min_cents ?? 0) / 100) * 100;
+  const can = now.owed_owner > 0 ? 0 : Math.floor(Math.max(0, Math.min(now.retained, now.after_reserves + kept - hold)) / 100) * 100;
+  const manager = Math.round((can * split.split_manager_parts) / (split.split_owner_parts + split.split_manager_parts));
+  const last = releases[0];
+  return { ...p, can_pay_out_cents: can, kept_for_batch_cents: hold, suggested_cents: can, hold_cents: hold, owner_cents: can - manager, manager_cents: manager,
+    why: can > 0 ? null : now.owed_owner > 0 ? "owner_owed" : now.retained <= 0 ? "no_profit" : now.cash <= 0 ? "no_cash" : now.after_reserves + kept <= 0 ? "bills" : "next_batch",
+    tax_cents: now.tax_reserve, suppliers_cents: now.supplier_reserve,
+    safe_cents: now.safe_to_distribute, owed_owner_cents: now.owed_owner, can_pay_back_cents: now.can_pay_back, reserve_due: now.reserve_due, reserve_cents: kept,
+    last_release: last ? { on: last.released_on, cents: last.amount_cents } : p.last_release,
+    status: { ...p.status, reserve: !f ? "green" : kept < f.min_cents ? "red" : kept < Math.max(f.suggested_cents, f.min_cents) ? "amber" : "green" } };
+}
+// home_today's to-do lines: the fixture's, but the three that read the mock's own books follow them. "Set money aside" goes
+// once the next batch's Suggested is set aside (Watch from its Minimum up); "Pay yourself back" is there while the owner is
+// owed and there is money for it, where the database puts it: after the other lines, before the tax rate; "Confirm the tax
+// rate" goes once the owner saves one (taxNow).
+function toDoNow(lines, payout) {
+  const list = lines.filter((t) => t.id !== "pay_owner" && !(t.id === "tax_rate" && taxSaved))
+    .map((t) => (t.id === "set_aside" ? { ...t, status: payout.status.reserve, kept_cents: payout.reserve_cents } : t))
+    .filter((t) => t.status !== "green");
+  if (payout.can_pay_back_cents > 0) {
+    const tax = list.findIndex((t) => t.id === "tax_rate");
+    list.splice(tax < 0 ? list.length : tax, 0, { id: "pay_owner", status: "amber", cents: payout.can_pay_back_cents });
+  }
+  return [...list.filter((t) => t.status === "red"), ...list.filter((t) => t.status !== "red")];
+}
+// home_today's tax block: the fixture's (0%, not confirmed) until the owner saves a rate; then that rate, confirmed (0% is an
+// answer too: no tax is due).
+const taxNow = (t) => (taxSaved ? { ...t, rate_bp: taxBp, confirmed: true, status: "green" } : t);
+// home_today when the plan has no range (PLAN=nomoney), as the database gives it: no batch to set money aside for, no
+// order-by day, and only the to-do lines that don't come from the plan.
+function noRange(h) {
+  return { ...h, next_batch: h.next_batch && { ...h.next_batch, order_by: null, order_by_status: null, order_at_pods: null, pods_left: null },
+    payout: { ...h.payout, reserve_for: null }, to_do: h.to_do.filter((t) => ["collect", "pay_owner", "tax_rate"].includes(t.id)) };
+}
 // Money out of GCash, Maya or the bank above what it holds in the records is refused (wallet_check). was: what the record
 // being changed already takes out of that place after its last count.
 function walletCheck(w, on, created, cents, was = 0) {
@@ -192,7 +237,7 @@ function walletCheck(w, on, created, cents, was = 0) {
   if (!afterCount(lastCount(w), on, created) || cents <= was) return null;
   const have = walletsNow(finDerive(finTotals("end"))).places[w].cents + was;
   if (cents > have)
-    return { code: "22023", message: `${placeWord(w)} holds only ₱${fm(Math.max(have, 0))} in the records. If it really holds more, the owner counts it first (Finance → Where the money is).` };
+    return { code: "22023", message: `${placeWord(w)} holds only ₱${fm(Math.max(have, 0))} in the records. If it really holds more, the owner counts it first (Money → Where the money is).` };
   return null;
 }
 // Never more paid back by a day than lent by that day (owner_debt_guard).
@@ -207,11 +252,11 @@ function debtGuard() {
 // A payout above the limit, refused by its cause (payout_refuse).
 function payoutRefuse(now, limit) {
   if (now.owed_owner > 0) {
-    if (now.can_pay_back > 0) return { code: "22023", message: `Nothing is safe to distribute until the owner is paid back (₱${fm(now.can_pay_back)} can be paid back now)` };
-    if (now.reserve_due) return { code: "22023", message: "Nothing is safe to distribute: set the next reserve, then pay the owner back" };
-    return { code: "22023", message: "Nothing is safe to distribute until the owner is paid back; no cash is left after tax, suppliers and the reserve yet" };
+    if (now.can_pay_back > 0) return { code: "22023", message: `Nothing can be paid out until the owner is paid back (₱${fm(now.can_pay_back)} can be paid back now)` };
+    if (now.reserve_due) return { code: "22023", message: "Nothing can be paid out yet: set money aside for the next batch, then pay the owner back" };
+    return { code: "22023", message: "Nothing can be paid out until the owner is paid back; no cash is left after tax, suppliers and the money set aside yet" };
   }
-  return { code: "22023", message: `Only ₱${fm(Math.max(limit, 0))} is safe to distribute (the lower of profit kept and spare cash)` };
+  return { code: "22023", message: `The app allows up to ₱${fm(Math.max(limit, 0))} (the lower of the profit kept and spare cash)` };
 }
 // A batch's cost in full: its pieces (ordered while on the way, received once here) + restocking fees.
 function batchCost(b) {
@@ -383,40 +428,73 @@ http
       const one = (req.headers.accept || "").includes("vnd.pgrst.object");
       const rows = (list) => send(res, 200, one ? list[0] ?? null : list);
       if (p === "/__log") return send(res, 200, { log, products, settings, batches, orderLines, payments, reviews, expenses, capital, releases, repayments, cashMoves, counts });
+      if (p === "/__answer") {
+        const a = JSON.parse(raw);
+        if ("answer" in a || a.fail || a.hang) answers.set(a.fn, a);
+        else answers.delete(a.fn);
+        return send(res, 200, { set: [...answers.keys()] });
+      }
       if (p === "/auth/v1/user") return send(res, 200, USER);
 
       if (p.startsWith("/rest/v1/rpc/")) {
         const fn = p.slice("/rest/v1/rpc/".length);
         const body = raw.length ? JSON.parse(raw) : {};
         log.push({ rpc: fn, body });
-        // The report RPCs (Opportunity cost, Risk, Scorecard, Next batch) answer from e2e/fixtures/<fn>[.variant].json
+        // The report RPCs (Home, Empty shelves, Risks, Weekly review, Next batch) answer from e2e/fixtures/<fn>[.variant].json
         // (the database's own answers on the golden shop, e2e/fixtures/make.sh), read on every call. opportunity_report
         // follows the period asked for: Month (p_period "month", the database's default) gets the Month fixture, any
         // other period the Quarter's. period_report and shelf_report: Week (p_period "week", This or Last) gets the Week
         // fixture (Mon 30 Nov against 23-29 Nov), Month and Quarter the Month's. The other reports answer the same whatever
-        // period is asked for. OPP=empty: the shelf is empty now (opportunity_report, every period). PLAN=otw: a batch is
-        // on the way (batch_plan and risk_report). PLAN=nomoney: the money on pick-up can't be worked out (batch_plan: no
-        // range, no money cap, its reason). SC=quarter: the scorecard's period_report and shelf_report for the Quarter (no
-        // quarter before it) for every period. SC=nosales: theirs for 1 Nov 10:20, This month with nothing sold yet
-        // (October before it), for every period.
+        // period is asked for. home_today's payout is worked out from the mock's own books (payoutNow), and so are the to-do
+        // lines about it (toDoNow); the rest is the fixture's. OPP=empty: the shelf is empty now (opportunity_report, every period). PLAN=otw: a batch is
+        // on the way (batch_plan, risk_report, home_today and home_report). PLAN=ahead: the same with the batch after it still
+        // to be ordered in time (home_report answers as for otw). PLAN=nomoney: the money on pick-up can't be worked out
+        // (batch_plan: no range, no money cap, its reason; home_today: no order-by day and no batch to set money aside for).
+        // MONTH=first-week: home_report in the first week of a month. FAIL=<fn>[,<fn>]: those reports fail (500), as when the
+        // database can't answer. SC=quarter: the scorecard's period_report and shelf_report for the Quarter (no quarter
+        // before it) for every period. SC=nosales: theirs for 1 Nov 10:20, This month with nothing sold yet (October before
+        // it), for every period. A suite can put its own answer in place of any of them: POST /__answer.
         const REPORTS = { opportunity_report: "manager", shelf_report: "manager", period_report: "manager",
-                          risk_report: "manager", batch_plan: "manager", review_risk: "owner" };
+                          risk_report: "manager", batch_plan: "manager", home_today: "manager", home_report: "manager",
+                          review_risk: "owner" };
         if (fn in REPORTS) {
           if (role === "cashier" || (REPORTS[fn] === "owner" && role !== "owner"))
             return send(res, 403, { code: "42501", message: REPORTS[fn] === "owner" ? "Only the owner can set how likely a risk is." : "Only owners and managers can see this report." });
           if (fn === "review_risk") { reviews.push(body); return send(res, 204); }
+          const put = answers.get(fn);
+          if (put?.hang) return;
+          if (put?.fail || (!put && (process.env.FAIL ?? "").split(",").includes(fn))) return send(res, 500, { code: "XX000", message: `mock: ${fn} fails` });
+          if (put) return send(res, 200, put.answer);
+          const plan = process.env.PLAN;
           const variant = fn === "opportunity_report"
             ? (process.env.OPP === "empty" ? ".empty-now" : (body.p_period ?? "month") === "month" ? ".month" : "")
-            : process.env.PLAN === "otw" && (fn === "batch_plan" || fn === "risk_report") ? ".on-the-way"
-            : process.env.PLAN === "nomoney" && fn === "batch_plan" ? ".no-money"
+            : (plan === "otw" || plan === "ahead") && ["batch_plan", "risk_report", "home_today", "home_report"].includes(fn)
+              ? (plan === "ahead" && fn !== "home_report" ? ".on-the-way-ahead" : ".on-the-way")
+            : plan === "nomoney" && fn === "batch_plan" ? ".no-money"
+            : fn === "home_report" && process.env.MONTH === "first-week" ? ".first-week"
             : fn === "period_report" || fn === "shelf_report"
               ? (process.env.SC === "quarter" ? ".quarter" : process.env.SC === "nosales" ? ".no-sales" : body.p_period === "week" ? ".week" : "")
             : "";
           try {
-            return send(res, 200, JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", fn + variant + ".json"), "utf8")));
+            const answer = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", fn + variant + ".json"), "utf8"));
+            if (fn !== "home_today") return send(res, 200, answer);
+            const h = plan === "nomoney" ? noRange(answer) : answer;
+            const payout = payoutNow(h.payout);
+            return send(res, 200, { ...h, payout, tax: taxNow(h.tax), to_do: toDoNow(h.to_do, payout) });
           } catch (e) {
             return send(res, 500, { code: "XX000", message: `mock: no fixture e2e/fixtures/${fn}${variant}.json (${e.message})` });
           }
+        }
+        if (fn === "dashboard") {
+          // Reports → Trends in short: what each flavour sold in the last 28 days, on one day, so the page opens. The full
+          // one, with days, weeks, months and hours, is mock-dash.js (test-dash.js).
+          if (role === "cashier") return send(res, 403, { code: "42501", message: "Only owners and managers can see this report." });
+          const sold = products.map((x, i) => ({ product_id: x.id, name: `${x.brand} ${x.name} · ${x.variant}`, active: x.active, on_hand: x.on_hand, pieces: stats[i][0], sales_cents: stats[i][0] * 35000,
+            cost_cents: stats[i][0] * 21000, uncosted: 0, first_in: ago(11), last_sold_at: stats[i][0] ? ago(1) : null }));
+          const all = { sales_cents: sum(sold, (x) => x.sales_cents), discount_cents: 0, cost_cents: sum(sold, (x) => x.cost_cents), uncosted: 0, pieces: sum(sold, (x) => x.pieces), sales: sum(sold, (x) => x.pieces) };
+          return send(res, 200, { buckets: [{ start: body.p_to, ...all }], current: { ...all, owed_cents: 68000, restock_cents: 0 },
+            previous: { sales_cents: 0, discount_cents: 0, cost_cents: 0, uncosted: 0, pieces: 0, sales: 0, owed_cents: 0, restock_cents: 0 },
+            products: sold, hours: [{ dow: 5, hour: 19, sales: all.sales, pieces: all.pieces }] });
         }
         if (fn === "audit_feed") {
           // The Activity log (owner only): e2e/fixtures/audit_feed.json (make.sh), filtered by kind and person as the database does.
@@ -437,8 +515,15 @@ http
           return send(res, 200, { sales: 0, voided: 0, gross_cents: 0, discount_cents: 0, net_cents: 0, pieces: 0, by_method: {}, collected, cogs_cents: 0, uncosted_lines: 0, top: [],
             reseller: { orders: 0, pieces: 0, cents: 0 } });
         }
+        // LATE=1: three buyers owe: one within the usual time, one late and one very late (collectibles gives each sale's days
+        // and how late it is, by the rule Risks uses); oldest first, as the database gives them.
+        if (fn === "collectibles" && answers.has(fn)) return answers.get(fn).fail ? send(res, 500, { code: "XX000", message: "mock: collectibles fails" }) : send(res, 200, answers.get(fn).answer);
+        if (fn === "collectibles" && process.env.LATE)
+          return send(res, 200, [[30, "very_late", "Buyer C", 34000], [20, "late", "Buyer B", 68000], [2, null, "Buyer A", 35000]].map(([d, late, who, cents], i) => ({
+            id: `66666666-0000-4000-8000-00000000000${i + 5}`, sale_number: i + 5, business_date: new Date(Date.now() + 8 * 3600000 - d * day).toISOString().slice(0, 10), created_at: ago(d), customer_name: who,
+            total_cents: cents, balance_cents: cents, days: d, late, items: [{ name: "XBLACK MAX Pods · Mint", quantity: Math.round(cents / 35000) }] })));
         if (fn === "collectibles")
-          return send(res, 200, process.env.SHOTS ? [{ id: "66666666-0000-4000-8000-000000000001", sale_number: 4, business_date: new Date(Date.now() - 2 * day).toISOString().slice(0, 10), created_at: ago(2), customer_name: "Buyer A", total_cents: 68000, balance_cents: 68000, items: [{ name: "XBLACK MAX Pods · Mint", quantity: 2 }] }] : []);
+          return send(res, 200, process.env.SHOTS ? [{ id: "66666666-0000-4000-8000-000000000001", sale_number: 4, business_date: new Date(Date.now() - 2 * day).toISOString().slice(0, 10), created_at: ago(2), customer_name: "Buyer A", total_cents: 68000, balance_cents: 68000, days: 2, late: null, items: [{ name: "XBLACK MAX Pods · Mint", quantity: 2 }] }] : []);
         if (fn === "sales_pace")
           return send(res, 200, products.map((x, i) => ({ product_id: x.id, sold: stats[i][0], days: 11, last_sold_at: stats[i][0] ? ago(1) : null })));
         if (fn === "batch_sales") return send(res, 200, batchRows);
@@ -735,7 +820,7 @@ http
           // Like the database: may grow by at most today's limit (refused by its cause); p_wallet left out = as it was.
           if (role !== "owner") return refuse({ code: "42501", message: "Only the owner can release profits" });
           const r = releases.find((x) => x.id === body.p_id);
-          if (!r) return refuse({ code: "P0002", message: "That distribution no longer exists" });
+          if (!r) return refuse({ code: "P0002", message: "That payout no longer exists" });
           const w = body.p_wallet ?? r.wallet ?? "cash";
           if (!isPlace(w)) return refuse({ code: "22023", message: "Pick where the money came from: Cash, GCash, Maya or Bank" });
           const { now } = financeNow();
@@ -766,10 +851,10 @@ http
             const { now } = financeNow();
             if (!old && now.owed_owner <= 0) return refuse({ code: "22023", message: "Nothing is owed to the owner" });
             if (now.reserve_due)
-              return refuse({ code: "22023", message: "Set the inventory reserve for the next order first (Finance → Inventory reserve). A pay-back waits for it." });
+              return refuse({ code: "22023", message: "Set money aside for the next batch first (Money → Money set aside for the next batch). A pay-back waits for it." });
             if (amount > was + now.owed_owner) return refuse({ code: "22023", message: `Only ₱${fm(was + now.owed_owner)} is owed to the owner` });
             if (amount > was + now.can_pay_back)
-              return refuse({ code: "22023", message: `Only ₱${fm(was + now.can_pay_back)} can be paid back now (cash after tax, suppliers and the inventory reserve)` });
+              return refuse({ code: "22023", message: `Only ₱${fm(was + now.can_pay_back)} can be paid back now (cash after tax, suppliers and the money set aside)` });
           }
           const t = old ? old.created_at : nowIso();
           const bad = walletCheck(w, on, t, amount, old && old.wallet === w && afterCount(lastCount(w), old.paid_on, old.created_at) ? was : 0);
@@ -998,6 +1083,7 @@ http
         }
         if (fn === "set_tax_rate") {
           taxBp = body.p_bp;
+          taxSaved = true;
           return send(res, 204);
         }
         if (fn === "set_restock_set_aside") {

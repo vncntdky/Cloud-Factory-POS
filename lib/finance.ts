@@ -1,5 +1,5 @@
-// Finance: the statements behind Sales → Finance, from finance_report (supabase/migrations/…_finance.sql; owed to the
-// owner and the money places from …_owner_pay_back_and_gcash.sql).
+// The figures behind Sales → Money and the books in Reports (Profit & loss, Cash flow, Balance), from finance_report
+// (supabase/migrations/…_finance.sql; owed to the owner and the money places from …_owner_pay_back_and_gcash.sql).
 // The database returns running totals at the end of the day before the period and at its last day;
 // a period's figures are the difference, the balance is the end. Amounts in centavos.
 import { addDays } from "@/lib/time";
@@ -129,9 +129,9 @@ export type FinanceNow = {
   owed_owner?: number;
   /** Cash after tax, suppliers and the inventory reserve. */
   after_reserves?: number;
-  /** The lower of owed_owner and after_reserves (at least 0); 0 while Finance asks for the next reserve. */
+  /** The lower of owed_owner and after_reserves (at least 0); 0 while Money asks for the next reserve. */
   can_pay_back?: number;
-  /** Finance is asking for the next inventory reserve. */
+  /** Money is asking for the next inventory reserve (Money set aside for the next batch). */
   reserve_due?: boolean;
   wallets?: WalletsNow;
 };
@@ -301,18 +301,6 @@ export function placeBalances(now: FinanceNow): Partial<Record<"cash" | NonCash,
   for (const r of m.rows) out[r.id] = n(r.place.cents);
   for (const id of m.unused) out[id] = 0;
   return out;
-}
-
-export function receivablesAging(r: FinanceReport) {
-  const buckets = [
-    { label: "0–7 days", min: 0, max: 7 },
-    { label: "8–30 days", min: 8, max: 30 },
-    { label: "Over 30 days", min: 31, max: Infinity },
-  ];
-  return buckets.map((b) => {
-    const items = r.receivables.filter((x) => x.days >= b.min && x.days <= b.max);
-    return { ...b, items, cents: items.reduce((s, x) => s + n(x.cents), 0) };
-  });
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

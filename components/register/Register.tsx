@@ -2,9 +2,10 @@
 
 // The register: tap or scan products into the cart (tapping a product already in the cart takes it
 // out; quantities change with − / + in the cart; each scan adds one), then Charge opens the checkout sheet
-// (buyer, discount, payment or "Not paid yet", age check). Prices shown here are for the cashier;
-// the database prices the sale again when it's completed. Owners and managers can tick Reseller price
-// and type each price, paid at checkout (no "Not paid yet"); the database checks them.
+// (buyer, discount, payment or "Not paid yet", age check). Products that can be sold come first; the sold-out ones
+// wait under a closed fold. Prices shown here are for the cashier; the database prices the sale again when it's
+// completed. Owners and managers can tick Reseller price and type each price, paid at checkout (no "Not paid yet");
+// the database checks them.
 // Sell on a reservation puts its pieces in the cart; one sale can take several of the same customer (lib/holds.ts), and
 // the database closes each one with the sale. Pieces reserved for anyone else stay on the shelf: the database refuses the
 // sale. Owners and managers can Sell anyway, after seeing whose reservation gives up how many.
@@ -15,6 +16,7 @@ import { completeSale } from "@/app/(staff)/sell-actions";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { Money } from "@/components/Money";
+import { Fold } from "@/components/reports/Fold";
 import { toast } from "@/components/Toaster";
 import {
   PAYMENT_METHOD_LABELS,
@@ -61,7 +63,7 @@ export type RegisterProps = {
   buyerNames: string[];
   /** Every active reservation, oldest first. */
   holds: Hold[];
-  /** Sell tapped on a reservation (?reservation=…): its pieces go in the cart and are free to sell. */
+  /** Sell tapped on a reservation (/sell?reservation=…): its pieces go in the cart and are free to sell. */
   reservationId?: string | null;
 };
 
@@ -165,7 +167,7 @@ export function Register({
       ids = next.tapped;
       setPutBack(next.putBack);
       // Drop ?reservation= so a reload keeps the cart as it is.
-      router.replace("/", { scroll: false });
+      router.replace("/sell", { scroll: false });
     }
     setLines(cart);
     setHoldIds(ids);
@@ -352,6 +354,7 @@ export function Register({
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const searching = deferredQuery.trim() !== "";
   const filtered = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
     return products.filter((p) => {
@@ -360,6 +363,15 @@ export function Register({
       return productLabel(p).toLowerCase().includes(q) || (p.barcode ?? "").toLowerCase().includes(q);
     });
   }, [products, deferredQuery, category]);
+  // What is on the shelf comes first; the sold-out ones wait under a fold, but never one that is in the cart. Pieces all
+  // reserved are not sold out: their tile stays and says Reserved. A search shows every match, what can be sold first, with
+  // no fold.
+  const canSell = (p: RegisterProduct) => !limited(p) || free(p) > 0;
+  const isSoldOut = (p: RegisterProduct) => limited(p) && p.on_hand <= 0 && qtyOf(p.id) === 0;
+  const grid = searching
+    ? [...filtered.filter(canSell), ...filtered.filter((p) => !canSell(p))]
+    : filtered.filter((p) => !isSoldOut(p));
+  const folded = searching ? [] : filtered.filter(isSoldOut);
 
   const cart = lines
     .map((l) => ({ ...l, product: byId.get(l.id) }))
@@ -484,6 +496,53 @@ export function Register({
     if (done) doneRef.current?.showModal();
   }, [done]);
 
+  const tile = (p: RegisterProduct) => {
+    const q = qtyOf(p.id);
+    const avail = free(p);
+    const out = avail <= 0;
+    const low = !out && avail <= 3;
+    // A tile in the cart stays tappable (to take it out); change its quantity in the cart.
+    const soldOut = limited(p) && q === 0 && out;
+    return (
+      <button
+        key={p.id}
+        type="button"
+        className="product-tile"
+        data-qty={q || undefined}
+        aria-pressed={q > 0}
+        aria-disabled={soldOut || undefined}
+        aria-label={`${productLabel(p)}, ${pesos(p.price_cents)}, ${out ? "none free to sell" : `${avail} free to sell`}${heldForOthers(p) > 0 ? `, ${heldForOthers(p)} reserved` : ""}${q ? `, ${q} in cart, tap to remove` : ""}`}
+        onClick={() => toggle(p)}
+      >
+        {showPhotos && (
+          <span className="product-tile__media" aria-hidden="true">
+            {p.photo_path ? (
+              <img src={photoThumb(p.photo_path, 384)!} alt="" loading="lazy" decoding="async" />
+            ) : (
+              <Icon name="image" />
+            )}
+          </span>
+        )}
+        <span className="product-tile__text">
+          {p.brand && <span className="product-tile__brand">{p.brand}</span>}
+          <span className="item-name">{p.name}</span>
+          {p.variant && <span className="product-tile__variant">{p.variant}</span>}
+        </span>
+        <span className="product-tile__foot">
+          <span className="product-tile__price">
+            <Money cents={p.price_cents} />
+          </span>
+          <span className={`product-tile__stock${out ? " is-out" : low ? " is-low" : ""}`}>
+            {out ? (heldForOthers(p) > 0 && p.on_hand > 0 ? "Reserved" : "Out") : `${avail} left`}
+          </span>
+        </span>
+        <span className="product-tile__qty" aria-hidden="true">
+          {q}
+        </span>
+      </button>
+    );
+  };
+
   const cartList = (
     <ul className="cart-lines" role="list">
       {cart.map((l) => (
@@ -578,7 +637,7 @@ export function Register({
             ref={searchRef}
             className="input"
             type="search"
-            placeholder="Scan a barcode or search products"
+            placeholder="Scan or search products"
             aria-label="Scan or search products"
             autoComplete="off"
             enterKeyHint="search"
@@ -647,54 +706,18 @@ export function Register({
             }
           />
         ) : (
-          <div className="product-grid">
-            {filtered.map((p) => {
-              const q = qtyOf(p.id);
-              const avail = free(p);
-              const out = avail <= 0;
-              const low = !out && avail <= 3;
-              // A tile in the cart stays tappable (to take it out); change its quantity in the cart.
-              const soldOut = limited(p) && q === 0 && out;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="product-tile"
-                  data-qty={q || undefined}
-                  aria-pressed={q > 0}
-                  aria-disabled={soldOut || undefined}
-                  aria-label={`${productLabel(p)}, ${pesos(p.price_cents)}, ${out ? "none free to sell" : `${avail} free to sell`}${heldForOthers(p) > 0 ? `, ${heldForOthers(p)} reserved` : ""}${q ? `, ${q} in cart, tap to remove` : ""}`}
-                  onClick={() => toggle(p)}
-                >
-                  {showPhotos && (
-                    <span className="product-tile__media" aria-hidden="true">
-                      {p.photo_path ? (
-                        <img src={photoThumb(p.photo_path, 384)!} alt="" loading="lazy" decoding="async" />
-                      ) : (
-                        <Icon name="image" />
-                      )}
-                    </span>
-                  )}
-                  <span className="product-tile__text">
-                    {p.brand && <span className="product-tile__brand">{p.brand}</span>}
-                    <span className="item-name">{p.name}</span>
-                    {p.variant && <span className="product-tile__variant">{p.variant}</span>}
-                  </span>
-                  <span className="product-tile__foot">
-                    <span className="product-tile__price">
-                      <Money cents={p.price_cents} />
-                    </span>
-                    <span className={`product-tile__stock${out ? " is-out" : low ? " is-low" : ""}`}>
-                      {out ? (heldForOthers(p) > 0 && p.on_hand > 0 ? "Reserved" : "Out") : `${avail} left`}
-                    </span>
-                  </span>
-                  <span className="product-tile__qty" aria-hidden="true">
-                    {q}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <>
+            {grid.length > 0 ? (
+              <div className="product-grid">{grid.map(tile)}</div>
+            ) : (
+              <p className="t-sm muted">Nothing in stock here.</p>
+            )}
+            {folded.length > 0 && (
+              <Fold title={`Sold out (${folded.length})`}>
+                <div className="product-grid">{folded.map(tile)}</div>
+              </Fold>
+            )}
+          </>
         )}
       </div>
 
@@ -1012,7 +1035,7 @@ export function Register({
                 <p className="notice__title">
                   {buyerName || "The buyer"} owes {pesos2(total)}.
                 </p>
-                <p>The pieces leave stock now. The sale waits in Collectibles until it&apos;s paid.</p>
+                <p>The pieces leave stock now. The sale waits under Owed until it&apos;s paid.</p>
               </div>
             </div>
           ) : (
@@ -1153,7 +1176,7 @@ export function Register({
                   <span className="num-hero">
                     <Money cents={done.totalCents} decimals={2} />
                   </span>
-                  <span className="t-sm muted">{done.buyer} owes this. It&apos;s in Collectibles.</span>
+                  <span className="t-sm muted">{done.buyer} owes this. It&apos;s under Owed.</span>
                 </>
               ) : (
                 <>

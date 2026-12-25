@@ -69,7 +69,7 @@ export function Reservations({
                     {r.note && ` · ${r.note}`}
                   </span>
                 </span>
-                <Link className="btn btn--money btn--sm" href={`/?reservation=${r.id}`}>
+                <Link className="btn btn--money btn--sm" href={`/sell?reservation=${r.id}`}>
                   Sell
                 </Link>
                 <form

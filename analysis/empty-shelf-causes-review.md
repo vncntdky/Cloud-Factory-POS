@@ -138,9 +138,9 @@ Where it fails: one total can't tell whether the reorder plan works, or whether 
   - is_manager() covers owner and manager;
   - the scorecard's index.html binds the KPI value to lost_profit_high.
 
-- My checks, scratchpad only, nothing written to the repository:
-  - /tmp/claude-0/-home-user-cloud-factory-pos/1266ee19-7c3f-596f-a8a9-3b4759fe376f/scratchpad/challenge/check.py: first-day sales, returning buyers, entry-time clustering, the per-gap formula;
-  - /tmp/claude-0/-home-user-cloud-factory-pos/1266ee19-7c3f-596f-a8a9-3b4759fe376f/scratchpad/challenge/fund.py: the money test against other order sizes, using the consultant's own fund functions.
+- My checks, in two working files that weren't kept (nothing written to the repository):
+  - `check.py`: first-day sales, returning buyers, entry-time clustering, the per-gap formula;
+  - `fund.py`: the money test against other order sizes, using the consultant's own fund functions.
 
 - J. M. Buchanan, Cost and Choice (1969): cost is borne by the chooser at the moment of choice.
 

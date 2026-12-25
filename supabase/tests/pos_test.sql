@@ -530,7 +530,7 @@ select public.save_product(null, format('{"name": "Big Pod", "price_cents": 1000
 select public.complete_sale(format('{"client_ref": "eeeeeeee-0000-0000-0000-000000000002", "payment_method": "gcash", "age_verified": true, "items": [{"product_id": "%s", "quantity": 1}]}', :'bigp')::jsonb);
 select (public.company_funds() ->> 'available_cents')::bigint as avail \gset
 select pg_temp.check('a paid sale adds to what''s available', :avail > 4000);
-select pg_temp.expect_error('can''t release more than is available', format($$select public.release_profits(%s)$$, :avail + 1), 'safe to distribute');
+select pg_temp.expect_error('can''t release more than is available', format($$select public.release_profits(%s)$$, :avail + 1), 'The app allows up to');
 select public.release_profits(4000, 'Batch 1 profit') as rel \gset
 select pg_temp.check('a release is split by the profit split (3 : 1 here) and comes off what''s available',
   (select owner_cents = 3000 and manager_cents = 1000 and note = 'Batch 1 profit' from public.fund_releases where id = :'rel')
@@ -542,7 +542,7 @@ select pg_temp.check('owner edits a distribution: amount, date, note, split redo
      from public.fund_releases where id = :'rel'));
 select pg_temp.expect_error('an edited distribution must still be safe',
   format($$select public.update_fund_release('%s', %s, null, public.manila_today())$$, :'rel',
-         3000 + (public.finance_report(current_date, current_date) -> 'now' ->> 'safe_to_distribute')::numeric::bigint + 1), 'safe to distribute');
+         3000 + (public.finance_report(current_date, current_date) -> 'now' ->> 'safe_to_distribute')::numeric::bigint + 1), 'The app allows up to');
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select pg_temp.expect_error('manager can''t edit distributions', format($$select public.update_fund_release('%s', 100, null, public.manila_today())$$, :'rel'), 'Only the owner');
 select public.update_batch_details(:'fb', format('{"supplier": " New Supply ", "received_on": "%s", "note": ""}', public.manila_today() - 1)::jsonb);
@@ -646,7 +646,7 @@ select pg_temp.check('safe to distribute = the lower of profit kept and spare ca
      - (:'fin2'::jsonb -> 'now' ->> 'owed_owner')::numeric)) end
   and (:'fin2'::jsonb -> 'now' ->> 'owed_owner')::numeric = 0);
 select (:'fin2'::jsonb -> 'now' ->> 'safe_to_distribute')::numeric::bigint as safe \gset
-select pg_temp.expect_error('can''t distribute more than is safe', format($$select public.release_profits(%s)$$, :safe + 1), 'safe to distribute');
+select pg_temp.expect_error('can''t distribute more than is safe', format($$select public.release_profits(%s)$$, :safe + 1), 'The app allows up to');
 select public.set_tax_rate(0);
 select pg_temp.check('owner sets the tax rate (0 = none)',
   (public.finance_report(public.manila_today(), public.manila_today()) -> 'end' ->> 'tax')::numeric = 0);
@@ -1277,7 +1277,7 @@ select public.delete_batch_payment((select id from public.batch_payments where b
 select public.delete_batch_order(:'rv_ln');
 reset role;
 reset role;
--- ───────── Reseller prices; selling reservations; reports: money odds, per-batch plan, opportunity cost, scorecard, risk; owed to the owner, money places ─────────
+-- ───────── Reseller prices; selling reservations; reports: money odds, per-batch plan, opportunity cost, scorecard, risk; owed to the owner, money places; Home ─────────
 -- These wipe the test shop (pg_temp.clean_shop), so they run last, just before the results; the activity log's checks
 -- use the shop as the tests above leave it, so they come first.
 \ir audit_test.sql
@@ -1290,6 +1290,7 @@ reset role;
 \ir scorecard_test.sql
 \ir risk_test.sql
 \ir owner_money_test.sql
+\ir home_test.sql
 \ir golden_test.sql
 reset role;
 select case when ok then 'ok   ' else 'FAIL ' end || name as result from results;

@@ -1,4 +1,5 @@
-// Annotated phone screenshots for the App handbook: numbered red arrows + highlight boxes.
+// Annotated phone screenshots of Money for the App handbook: numbered red arrows + highlight boxes. The numbers match
+// lib/help.ts PICTURES finance, distribute and reserve-fund.
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -6,15 +7,19 @@ const jwt = [b64url('{"alg":"HS256"}'), b64url(JSON.stringify({ sub: "aaaaaaaa-1
 const session = { access_token: jwt, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: exp, user: { id: "aaaaaaaa-1111-4111-8111-000000000001" } };
 const B = "http://127.0.0.1:3100";
 const OUT = process.argv[2];
-const MINT = "00000000-0000-4000-8000-000000000010";
-const B1 = "bbbbbbbb-0000-4000-8000-000000000001";
 
-// callouts: [{ loc, side }] numbered in order. side = where the badge sits: left|right|top|bottom.
+// callouts: [{ loc, side, also }] numbered in order. side = where the badge sits: left|right|top|bottom|corner.
+// also: other elements the same box takes in.
 async function annotate(page, callouts) {
   const boxes = [];
   for (const c of callouts) {
-    const b = await c.loc.boundingBox();
+    let b = await c.loc.boundingBox();
     if (!b) throw new Error("no box for callout " + (boxes.length + 1));
+    for (const a of c.also ?? []) {
+      const b2 = await a.boundingBox();
+      const x = Math.min(b.x, b2.x), y = Math.min(b.y, b2.y);
+      b = { x, y, width: Math.max(b.x + b.width, b2.x + b2.width) - x, height: Math.max(b.y + b.height, b2.y + b2.height) - y };
+    }
     boxes.push({ ...b, side: c.side || "left", dx: c.dx || 0, dy: c.dy || 0 });
   }
   await page.evaluate((boxes) => {
@@ -71,22 +76,34 @@ async function scrollTo(page, loc, offset = 90) {
   const page = await ctx.newPage();
   const shot = async (name) => { await page.screenshot({ path: `${OUT}/${name}.png` }); await clear(page); console.log("shot", name); };
   await page.goto(`${B}/sales/pnl`);
-  await page.locator(".fin-wf").first().waitFor();
-  await scrollTo(page, page.locator(".kpi").first(), 150);
-  await annotate(page, [0, 1, 2, 3, 4, 5].map((i) => ({ loc: page.locator(".kpi").nth(i), side: "corner" })));
+  const card = page.locator("#register");
+  await card.waitFor();
+  // 1 Can pay out, 2 Cash on hand, 3 the register with its count, 4 GCash with its count.
+  const line = (label) => card.locator("dt", { hasText: label }).first();
+  const amount = (label) => card.locator(`dt:has-text("${label}") + dd`).first();
+  const count = (place) => card.getByRole("button", { name: `Count ${place}` });
+  await annotate(page, [
+    { loc: page.locator("a.kpi", { hasText: "Can pay out" }), side: "corner" },
+    { loc: page.locator("a.kpi", { hasText: "Cash on hand" }), side: "corner" },
+    { loc: line("Register"), also: [amount("Register"), count("the register")], side: "corner", dy: -14 },
+    { loc: line("GCash"), also: [amount("GCash"), count("GCash")], side: "corner", dy: -14 },
+  ]);
   await shot("finance");
+  // 1 the sum behind Can pay out, 2 what the app itself allows, 3 Record a payout.
   const dist = page.locator("#distributions");
   await scrollTo(page, dist, 70);
   await annotate(page, [
-    { loc: dist.locator("dl"), side: "top", dx: 55, dy: 6 }, // between the heading and its Today chip
-    { loc: dist.getByRole("button", { name: "Record distribution" }), side: "right" },
+    { loc: dist.locator("dl.cost-list").first(), side: "corner", dy: -16 },
+    { loc: dist.getByText(/^The app/), side: "corner", dy: -14 },
+    { loc: dist.getByRole("button", { name: "Record a payout" }), side: "right" },
   ]);
   await shot("distribute");
+  // 1 the quick amounts, 2 the amount, 3 the button.
   await scrollTo(page, page.locator("#restock-t"), 80);
   await annotate(page, [
-    { loc: page.locator(".pick-chips"), side: "corner" },
+    { loc: page.locator("#next-restock .pick-chips"), side: "corner" },
     { loc: page.locator("#sa-amount"), side: "corner" }, // clear of the quick-amount chips above
-    { loc: page.getByRole("button", { name: "Keep this amount" }), side: "right" },
+    { loc: page.getByRole("button", { name: "Set this amount aside" }), side: "right" },
   ]);
   await shot("reserve-fund");
   await browser.close();

@@ -32,7 +32,7 @@ export async function recordPayment(saleId: string, _prev: CollectState, fd: For
   });
   if (error) return { error: friendlyError(error) };
 
-  // Collectibles, the nav badge, the sale and today's money in all change.
+  // Owed, the menu's red dot, the sale and today's money in all change.
   revalidatePath("/", "layout");
   return { error: null, done: true, amountCents: amount, balanceCents: (data as { balance_cents: number }).balance_cents };
 }

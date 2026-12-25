@@ -15,8 +15,8 @@
             "fund_cents": 175000,
             "released_on": "2026-11-25",
             "released_cents": 423200,
-            "uncovered_cents": 365150,
-            "next_batch_cents": 540150
+            "uncovered_cents": 227850,
+            "next_batch_cents": 402850
         },
         "stock_cents": 223080,
         "owed_now_cents": 995000,

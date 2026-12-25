@@ -58,7 +58,7 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
               <Icon name="alert" />
               <div>
                 <p className="notice__title">Its photo didn&apos;t upload.</p>
-                <p>Open {productLabel(prev)} in Inventory and tap Upload photo to try again.</p>
+                <p>Open {productLabel(prev)} in Stock and tap Upload photo to try again.</p>
               </div>
             </div>
           )}

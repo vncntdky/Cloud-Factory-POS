@@ -4,7 +4,7 @@
 // from the database, checks stock and the pieces reserved for other customers, the age check and the
 // staff discount limit, takes the stock off and returns the sale number. The register sends product ids
 // and quantities, and for a reseller sale (owner or manager) each item's price; the database checks every rule.
-// "Not paid yet" (unpaid) needs the buyer's name; the total then shows in Collectibles. A reseller sale is never
+// "Not paid yet" (unpaid) needs the buyer's name; the total then shows on Owed. A reseller sale is never
 // Not paid yet: it is paid at checkout.
 // Selling reservations goes through public.sell_reservations instead: the same sale, and it closes them with it.
 import { revalidatePath } from "next/cache";
@@ -116,7 +116,7 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
   if (error) {
     // Refused, often because another phone sold or reserved the pieces after Sell was opened here: this answer brings the
     // register fresh counts. Not when the database couldn't be reached (no code): the page wouldn't load either.
-    if (error.code) revalidatePath("/");
+    if (error.code) for (const sell of ["/sell", "/"]) revalidatePath(sell);
     return { ok: false, error: friendlyError(error) };
   }
 
@@ -135,7 +135,7 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
     const { data: saved } = await staff.supabase.from("sales").select("payment_method").eq("id", r.id).maybeSingle();
     if (saved) method = (saved as { payment_method: SaleMethod }).payment_method;
   }
-  // Stock counts on the register, the low-stock badge, today's sales and Collectibles all change.
+  // Stock counts on the register, today's sales, Home and Owed all change.
   revalidatePath("/", "layout");
   return {
     ok: true,

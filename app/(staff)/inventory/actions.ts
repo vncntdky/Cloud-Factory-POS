@@ -63,7 +63,7 @@ function importRows(rows: unknown): ImportRow[] | null {
   }));
 }
 
-/** Inventory → Import CSV, step 1: what each row would do. Nothing is written. */
+/** On the shelf → Import, step 1: what each row would do. Nothing is written. */
 export async function previewImport(rows: ImportRow[]): Promise<{ results?: ImportResult[]; error?: string }> {
   const staff = await manager();
   if ("error" in staff) return { error: staff.error };

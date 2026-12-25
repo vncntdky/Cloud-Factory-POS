@@ -43,7 +43,7 @@ export function DeleteProduct({ id, label, usage }: { id: string; label: string;
           </header>
           <div className="sheet__body stack stack-3">
             <p>
-              It disappears from Inventory, the register, Restock and batch sales, with its {usage.moves} stock history{" "}
+              It disappears from Stock, Sell and the batches&apos; sales, with its {usage.moves} stock history{" "}
               {usage.moves === 1 ? "entry" : "entries"}, cost and photo. This can&apos;t be undone.
             </p>
             {usage.sales > 0 && (

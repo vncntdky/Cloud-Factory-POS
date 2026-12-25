@@ -89,7 +89,7 @@ export function formatManilaDate(ts: TsInput | null | undefined, opts: { weekday
 }
 
 // ───────── Deadlines (an order-by day) ─────────
-// One rule everywhere a deadline is printed (Restock → Next batch, Risk, Scorecard): a deadline before 06:00 Manila
+// One rule everywhere a deadline is printed (Home, Next batch, Risks, the Weekly review): a deadline before 06:00 Manila
 // counts as the evening before, and shows as that day only. An order-by of Sat 28 Nov 01:11 reads "Fri 27 Nov".
 
 /** A deadline before 06:00 counts as the evening before: the Manila day ("YYYY-MM-DD") to show for it. A bare day has

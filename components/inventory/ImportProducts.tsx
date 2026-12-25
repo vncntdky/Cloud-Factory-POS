@@ -1,6 +1,6 @@
 "use client";
 
-// Inventory → Import CSV: choose a CSV file, see what each row would do (new / already in the app / example /
+// On the shelf → Import: choose a CSV file, see what each row would do (new / already in the app / example /
 // fix), then add every new product in one go. The file is read in the browser; the database checks every row
 // (import_products) for the preview and again when adding, and adds nothing if any row has an error.
 import { unstable_rethrow } from "next/navigation";
@@ -214,7 +214,7 @@ export function ImportProducts() {
               {adding ? "Adding…" : toAdd === 0 ? "Nothing new to add" : `Add ${plural(toAdd, "product")}`}
             </button>
           </div>
-          <p className="t-sm muted">They start with 0 pieces. Order their stock with Restock → Order stock, or receive it with Receive batch.</p>
+          <p className="t-sm muted">They start with 0 pieces. Order their stock with Stock → Next batch → Order stock, or receive it with Receive batch.</p>
         </div>
       )}
     </section>

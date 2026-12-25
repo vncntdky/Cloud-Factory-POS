@@ -103,24 +103,24 @@ JSON shape changes, run `make.sh` again and update the figures the suites expect
 
 Handbook screenshots (public/help/*.webp), against a production build like the suites:
 
-1. Start mock-restock.js with `SHOTS=1 ORDER=1`, then `node e2e/shots-handbook.js <out-dir>`. It leaves out
+1. Start mock-restock.js with `SHOTS=1 ORDER=1 LATE=1`, then `node e2e/shots-handbook.js <out-dir>`. It leaves out
    09-next-batch and says why: the default plan is below its Minimum, and the two choices make the card too tall for
    one phone screen.
-2. Restart it with `SHOTS=1 PLAN=otw`, then `node e2e/shots-handbook.js <out-dir> 09-next-batch` (picture names after
-   the folder shoot only those report pictures). This is the usual card: Batch 4 on the way, Batch 5's Suggested
-   between its Minimum and Maximum.
-3. Restart it with `SHOTS=1` only, then `node e2e/shots-finance.js <out-dir>`.
+2. Restart it with `SHOTS=1 PLAN=ahead`, then `node e2e/shots-handbook.js <out-dir> 09-next-batch` (picture names after
+   the folder shoot only those report pictures). This is the usual card: Batch 4 on the way, Batch 5 still to be ordered
+   in time, its Suggested between its Minimum and Maximum.
+3. Restart it with `SHOTS=1` only, then `node e2e/shots-finance.js <out-dir>` (Money).
 
 Each report picture's callouts must sit fully between the top bar and the tab bar, or the script leaves the callout out
-and logs it; a long section (Profit, Why the shelf was empty, Risks this week) gets a box with an open bottom. Open
+and logs it; a long section (the two limits, Profit, Why the shelf was empty, Risks this week) gets a box with an open bottom. Open
 every new picture and check each number sits on what its step in `PICTURES` says.
 
 Convert the PNGs to WebP at quality 80, full size (780 × 1688), with libwebp's other settings left at their defaults:
 Pillow `Image.open(png).convert("RGB").save(webp, "WEBP", quality=80)`, sharp `.webp({ quality: 80 })` and
 `ffmpeg -i png -quality 80 webp` all give the same bytes. Names: 05a-order-top → order-details, 05b-order-items →
 order-pieces, 05c-order-payment → order-payment, 05d-order-arrived → order-arrived, 06-batch-fix → batch-fix, the rest
-by their names without the number (09-next-batch → next-batch, 10-scorecard → scorecard, 11-opportunity →
-opportunity, 12-risk → risk). Each is referenced by an entry in `PICTURES` in `lib/help.ts`. `next start` serves only
+by their names without the number (00-home → home, 09-next-batch → next-batch, 10-scorecard → scorecard,
+11-opportunity → opportunity, 12-risk → risk). Each is referenced by an entry in `PICTURES` in `lib/help.ts`. `next start` serves only
 the `public/` files that were there at build time: rebuild before checking new pictures in the app.
 
 Playwright and Chromium come preinstalled in the cloud test container (`/opt/pw-browsers/chromium`).

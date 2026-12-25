@@ -1,7 +1,7 @@
 "use client";
 
 // Edit forms for money records, each folded behind an "Edit" button on its row:
-// expenses (owners and managers), capital put in, distributions and pay-backs to the owner (owner), batch details and
+// expenses (owners and managers), capital put in, payouts and pay-backs to the owner (owner), batch details and
 // dates. Money records also say where the money was paid from (or, for capital, put into), once the record has one.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -226,7 +226,7 @@ export function EditRelease({
   earliest,
 }: {
   release: { id: string; amount_cents: number; released_on: string; note: string | null; wallet?: Wallet };
-  /** This distribution plus what's still safe to distribute. */
+  /** This payout plus what the app still allows (Safe to distribute). */
   max: number;
   split: { owner: number; manager: number };
   today: string;
@@ -235,11 +235,11 @@ export function EditRelease({
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(centsToInput(r.amount_cents));
   const [state, onSubmit, pending] = useFormAction<RestockFormState>(updateRelease.bind(null, r.id), null);
-  if (!open) return <EditButton onClick={() => setOpen(true)} label="Edit this distribution" />;
+  if (!open) return <EditButton onClick={() => setOpen(true)} label="Edit this payout" />;
   const k = r.id.slice(0, 8);
   const s = splitProfit(Math.max(0, toCents(amount) ?? 0), split.owner, split.manager);
   return (
-    <Shell label="Edit distribution" state={state} pending={pending} onSubmit={onSubmit} onCancel={() => setOpen(false)}>
+    <Shell label="Edit payout" state={state} pending={pending} onSubmit={onSubmit} onCancel={() => setOpen(false)}>
       <div className="field">
         <label className="field__label" htmlFor={`er-amt-${k}`}>
           Amount

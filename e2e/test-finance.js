@@ -1,15 +1,20 @@
-// End-to-end: Sales → Finance (overview, P&L, cash flow, balance, batches). ROLE=owner|manager.
-// The Inventory reserve card shows what to keep from the Next batch plan's range (batch_plan, asked for with the
-// Overview's other calls): the mock's state A plan is short, so it says to keep Batch 4's Minimum (₱6,809.50);
-// PLAN=otw (mock and suite) plans Batch 5 (Suggested ₱6,307.75, Minimum ₱4,864.75).
+// End-to-end: Sales → Money, and the books under Sales → Reports (Profit & loss, Cash flow, Balance, Profit by batch).
+// ROLE=owner|manager.
+// On top, the two figures Home has too: Can pay out (home_today's payout, worked out by the mock from its own books) and
+// Cash on hand. Payouts shows the sum behind the first (cash, less tax, suppliers and the next batch) and what the app
+// allows until money is set aside for that batch. Money set aside for the next batch says what the plan asks for: the mock's
+// state A plan is short, so at least Batch 4's Minimum (₱6,809.50); PLAN=otw (mock and suite): Batch 4 is on the way, so
+// Batch 5's Minimum (₱2,216); PLAN=ahead: Batch 5's Suggested (₱6,922.25), above its Minimum (₱2,461). PLAN=nomoney: no plan
+// to set money aside for, so ₱1,898 can be paid out: the form starts there, the app refuses more, the payout is undone.
 // Where the money is: the register (₱1,586), GCash (₱600 received, not counted yet), Maya and Bank unused. The owner
-// puts in ₱1,000 to be paid back (Owed to the owner, Safe ₱0), pays it back, counts GCash (opening, short, over),
+// puts in ₱1,000 to be paid back (Owed to the owner, Can pay out ₱0), pays it back, counts GCash (opening, short, over),
 // moves ₱500 to cash with a ₱10 fee, counts the register, then undoes the move and the counts: back where it started.
 // A manager moves to cash and counts the register, never GCash, and records no pay-back.
-// OWED=1 RESERVE_DUE=1 (mock and suite): ₱1,244 of Batch 1 was the owner's money, to be paid back, and Finance asks for
-// the next reserve: Safe ₱0, nothing can be paid back yet and why; the owner keeps ₱1,000 for the next restock, pays
-// the ₱1,244 back (Safe ₱898), can't then mark it kept in (more paid back than lent), undoes the pay-back and marks it
-// kept in instead.
+// OWED=1 RESERVE_DUE=1 (mock and suite): ₱1,244 of Batch 1 was the owner's money, to be paid back, and Money asks for
+// the next batch's money first: nothing can be paid out, nothing can be paid back yet and why; the owner sets ₱1,000
+// aside, pays the ₱1,244 back (the app allows ₱898), can't then mark it kept in (more paid back than lent), undoes the
+// pay-back and marks it kept in instead.
+// Who owes the shop, and how late, is on Owed: test-home.js, LATE=1.
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -18,14 +23,20 @@ const session = { access_token: jwt, refresh_token: "r", token_type: "bearer", e
 const B = "http://127.0.0.1:3100";
 const DIR = __dirname;
 const ROLE = process.env.ROLE || "owner";
-const OTW = process.env.PLAN === "otw";
+const PLAN = process.env.PLAN || "";
+// What the plan asks to set aside (home_today's reserve_for), and the batches a payout waits for.
+const W = {
+  "": { line: "Batch 4: at least its Minimum, ₱6,810", start: "6810", pick: "Batch 4 Minimum · ₱6,810", more: "₱4,912", kept: "Batch 4 (next) its Minimum cost (₱6,810)", first: "Batch 4 comes first", for: "Batch 4", needs: "Batch 4 needs", no: 4 },
+  otw: { line: "Batch 5: at least its Minimum, ₱2,216", start: "2216", pick: "Batch 5 Minimum · ₱2,216", more: "₱318", kept: "Batch 5 (next) its Minimum cost (₱2,216)", first: "Batches 4 and 5 come first", for: "Batches 4 and 5", needs: "Batches 4 and 5 need", no: 5 },
+  ahead: { line: "Batch 5: Suggested ₱6,923, at least ₱2,461", start: "6923", pick: "Batch 5 Suggested · ₱6,923", more: "₱5,025", kept: "Batch 5 (next) its Suggested cost (₱6,923)", first: "Batches 4 and 5 come first", for: "Batches 4 and 5", needs: "Batches 4 and 5 need", no: 5 },
+}[PLAN];
 const OWED = process.env.OWED === "1";
 const log = async () => (await (await fetch("http://127.0.0.1:54321/__log")).json()).log;
 const txt = (s) => s.replace(/\s+/g, " ");
 (async () => {
   const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const r = [];
-  const check = (n, ok, x = "") => r.push(`${ok ? "ok  " : "FAIL"} ${ROLE}${OTW ? " PLAN=otw" : ""}${OWED ? " OWED=1" : ""}: ${n}${x ? ` (${x})` : ""}`);
+  const check = (n, ok, x = "") => r.push(`${ok ? "ok  " : "FAIL"} ${ROLE}${PLAN ? ` PLAN=${PLAN}` : ""}${OWED ? " OWED=1" : ""}: ${n}${x ? ` (${x})` : ""}`);
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: "light" });
   await ctx.addCookies([{ name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" }]);
@@ -47,15 +58,33 @@ const txt = (s) => s.replace(/\s+/g, " ");
     colDt[3] === "Collected" && colDd[3] === "₱1,000.00" && (await page.getByText("The cash drawer should have ₱800.00 more than the opening float.").count()) === 1);
   check("sales: a collection links to its sale", (await col.getByRole("link", { name: "Sale #4" }).getAttribute("href")) === "/sales/66666666-0000-4000-8000-000000000001");
   check("sales: no sideways scroll", await noScroll());
-  await page.getByRole("link", { name: "Finance", exact: true }).click();
+  const mark = (await log()).length;
+  await page.getByRole("link", { name: "Money", exact: true }).click();
   await page.waitForURL(/\/sales\/pnl$/, { waitUntil: "commit" });
-  await page.locator(".fin-wf").first().waitFor();
-  const kpiTexts = async () => (await page.locator(".kpi").allInnerTexts()).map(txt);
+  await page.locator("#distributions").waitFor();
+  check("Sales → Money opens, and the switch lights Money",
+    (await page.title()) === "Money" && (await page.locator('nav[aria-label="Sales"] a').allInnerTexts()).map(txt).join(" / ") === "Today / Money / Reports"
+      && (await page.locator('nav[aria-label="Sales"] a[aria-current="page"]').allInnerTexts()).map(txt).join() === "Money", await page.title());
+  // Can pay out · Cash on hand: the two tiles Home has too.
+  const kpiTexts = async () => (await page.locator(".fin-top .kpi").allInnerTexts()).map(txt);
   const cardText = async (id) => txt(await page.locator(`#${id}`).innerText());
-  const goOverview = async () => {
+  const goMoney = async () => {
     await page.goto(`${B}/sales/pnl`);
-    await page.locator(".fin-wf").first().waitFor();
+    await page.locator("#distributions").waitFor();
   };
+  // Reports → one of the books, from the list, as the owner goes there.
+  const openReport = async (name, url, ready) => {
+    await page.getByRole("link", { name: "Reports", exact: true }).click();
+    await page.waitForURL(/\/sales\/reports$/, { waitUntil: "commit" });
+    await page.locator(".report-row").filter({ has: page.getByText(name, { exact: true }) }).click();
+    await page.waitForURL(url, { waitUntil: "commit" });
+    await page.locator(ready).waitFor();
+  };
+  // A saved card is where the page lands, with its notice in view (not at the page's top).
+  const landed = async (id) => page.locator(`#${id}`).evaluate((el) => {
+    const top = el.getBoundingClientRect().top;
+    return { ok: top >= -1 && top < innerHeight / 2, top: Math.round(top) };
+  });
   const finish = async () => {
     check("no page errors", errors.length === 0, errors.join("; "));
     check("no unhandled calls", !(await log()).some((l) => l.unhandled), JSON.stringify((await log()).filter((l) => l.unhandled)));
@@ -69,40 +98,41 @@ const txt = (s) => s.replace(/\s+/g, " ");
   const dmw = (iso) => `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(iso + "T00:00:00Z").getUTCDay()]} ${dm(iso)}`;
 
   if (OWED) {
-    // ₱1,244 of Batch 1 was the owner's money, to be paid back; Finance asks for the next reserve (RESERVE_DUE=1).
+    // ₱1,244 of Batch 1 was the owner's money, to be paid back; Money asks for the next batch's money first (RESERVE_DUE=1).
     // Cash ₱3,430 (₱1,244 more than usual: the fund paid that much less), GCash ₱600, so the register ₱2,830.
     let k = await kpiTexts();
-    check("owed, reserve due: Safe ₱0 (the owner is paid back first), the register ₱2,830, Owed to the owner ₱1,244 with ₱0 to pay back now, Closing cash ₱3,430",
-      k.length === 7 && /SAFE TO DISTRIBUTE ₱0 today · the owner is paid back first/i.test(k[0]) && /SHOULD BE IN THE REGISTER ₱2,830 cash in the drawer · GCash ₱600/i.test(k[1])
-        && /OWED TO THE OWNER ₱1,244 can pay back now ₱0/i.test(k[2]) && /CLOSING CASH ₱3,430/i.test(k[6]), k.join(" | "));
+    check("owed, the next batch's money due: Can pay out ₱0 (the owner is paid back first), Cash on hand ₱3,430, the register ₱2,830",
+      k.length === 2 && k[0].toUpperCase() === `CAN PAY OUT ₱0 ${ROLE === "owner" ? "YOU ARE" : "THE OWNER IS"} PAID BACK FIRST` && /^CASH ON HAND ₱3,430 register ₱2,830 · GCash ₱600$/i.test(k[1]), k.join(" | "));
     let owedCard = await cardText("owed");
-    check("owed card: ₱1,244 owed, ₱3,142 after tax, suppliers and the reserve, ₱0 while the next reserve is due, and why",
-      /Owed to the owner owner money to be paid back ₱1,244/.test(owedCard) && /Cash after tax, suppliers and the reserve ₱3,142/.test(owedCard)
-        && /Can pay back now ₱0 while the next reserve is due ₱0/.test(owedCard)
-        && /Set the inventory reserve for the next order first \(Inventory reserve\)\. Pay back then opens once cash after tax, suppliers and that reserve is above ₱0\./.test(owedCard)
+    check("owed card: ₱1,244 owed, ₱3,142 after tax, suppliers and the money set aside, ₱0 until money is set aside for the next batch, and why",
+      /Owed to the owner owner money to be paid back ₱1,244/.test(owedCard) && /Cash after tax, suppliers and the money set aside ₱3,142/.test(owedCard)
+        && /Can pay back now ₱0 until money is set aside for the next batch ₱0/.test(owedCard)
+        && /Set money aside for the next batch first \(Money set aside\)\. Pay back then opens once cash after tax, suppliers and that money is above ₱0\./.test(owedCard)
         && /Pay the owner back first: payouts wait until this is ₱0\./.test(owedCard), owedCard);
-    check("owed card: the reason links to the Inventory reserve", (await page.locator("#owed").getByRole("link", { name: "Inventory reserve" }).getAttribute("href")) === "#next-restock");
+    check("owed card: the reason links to the card for setting money aside", (await page.locator("#owed").getByRole("link", { name: "Money set aside" }).getAttribute("href")) === "#next-restock");
     const dist = await cardText("distributions");
-    check("distributions: ₱3,142 after the reserves, owed to the owner (₱1,244) paid back first, spare ₱1,898, Safe ₱0 until the owner is paid back",
-      /Cash ₱3,430/.test(dist) && /Cash after tax, suppliers and the reserve ₱3,142/.test(dist) && /Owed to the owner paid back first \(₱1,244\)/.test(dist)
-        && /Spare cash ₱1,898/.test(dist) && /Safe to distribute the lower of profit kept and spare cash; ₱0 until the owner is paid back ₱0/.test(dist), dist.slice(0, 600));
+    check("payouts: the sum takes tax, Batch 4 and the ₱1,244 owed to the owner off the ₱3,430: Can pay out ₱0 until the owner is paid back; the app allows nothing either",
+      /Cash on hand the register, GCash, Maya and the bank ₱3,430/.test(dist) && /Tax not paid yet estimated \(₱288\)/.test(dist) && dist.includes(W.kept)
+        && /Owed to the owner paid back first \(₱1,244\)/.test(dist) && /Can pay out ₱0 until the owner is paid back ₱0/.test(dist) && !/The app allows up to/.test(dist), dist.slice(0, 600));
+    check("money set aside: ₱1,898 of spare cash, after tax and what is owed to the owner",
+      (await page.locator('#next-restock [aria-label="Quick amounts"] .filter-chip').allInnerTexts()).map(txt).includes("All spare cash · ₱1,898"));
     if (ROLE === "owner") {
-      check("owner: Pay back can't be tapped yet; Record distribution says why (set the next reserve, then pay the owner back)",
+      check("owner: Pay back can't be tapped yet; Record a payout says why (set money aside, then pay the owner back)",
         await page.locator("#owed").getByRole("button", { name: "Pay back" }).isDisabled()
-          && await page.getByRole("button", { name: "Record distribution" }).isDisabled()
-          && /Nothing is safe to distribute: set the next reserve, then pay the owner back\./.test(dist));
-      // Keep ₱1,000 for the next restock: ₱2,142 left after the reserves, so the ₱1,244 can be paid back.
+          && await page.getByRole("button", { name: "Record a payout" }).isDisabled()
+          && /Nothing can be paid out yet: set money aside for the next batch, then pay the owner back\./.test(dist));
+      // Set ₱1,000 aside for the next batch: ₱2,142 left after it, so the ₱1,244 can be paid back.
       await page.locator("#next-restock").scrollIntoViewIfNeeded();
       await page.fill("#sa-amount", "1000");
-      await page.getByRole("button", { name: "Keep this amount" }).click();
+      await page.getByRole("button", { name: "Set this amount aside" }).click();
       await page.waitForURL(/kept=1/, { waitUntil: "commit" });
-      await page.getByText("Saved: the business keeps that for the next restock.").waitFor();
+      await page.getByText("Saved: that money is set aside for the next batch.").waitFor();
       k = await kpiTexts();
       owedCard = await cardText("owed");
-      check("reserve kept: ₱1,244 can be paid back now (₱2,142 left after tax, suppliers and the reserve), Safe still ₱0",
-        /OWED TO THE OWNER ₱1,244 can pay back now ₱1,244/i.test(k[2]) && /SAFE TO DISTRIBUTE ₱0/i.test(k[0])
-          && /Cash after tax, suppliers and the reserve ₱2,142/.test(owedCard) && /Can pay back now the lower of the two ₱1,244/.test(owedCard)
-          && /Nothing is safe to distribute until the owner is paid back \(₱1,244 can be paid back now\)\./.test(await cardText("distributions")), `${k[2]} | ${owedCard}`);
+      check("₱1,000 set aside: ₱1,244 can be paid back now (₱2,142 left after tax, suppliers and that money), Can pay out still ₱0",
+        /^CAN PAY OUT ₱0 you are paid back first$/i.test(k[0])
+          && /Cash after tax, suppliers and the money set aside ₱2,142/.test(owedCard) && /Can pay back now the lower of the two ₱1,244/.test(owedCard)
+          && /Nothing can be paid out until the owner is paid back \(₱1,244 can be paid back now\)\./.test(await cardText("distributions")), `${k[0]} | ${owedCard}`);
       await page.locator("#owed").getByRole("button", { name: "Pay back" }).click();
       const pbf = page.locator("form[aria-label='Pay the owner back']");
       check("pay back starts at ₱1,244, today, from Cash", /^1244(\.00)?$/.test(await pbf.locator("#pb-amount").inputValue()) && (await pbf.locator("#pb-date").inputValue()) === todayIso
@@ -110,9 +140,12 @@ const txt = (s) => s.replace(/\s+/g, " ");
       await pbf.getByRole("button", { name: "Pay back ₱1,244" }).click();
       await page.waitForURL(/paidback=1/, { waitUntil: "commit" });
       await page.getByText("Pay-back recorded.").waitFor();
+      const land = await landed("owed");
+      check("…and the page lands on Owed to the owner, its notice in view", land.ok, String(land.top));
       k = await kpiTexts();
-      check("paid back: Safe ₱898 (₱2,186 − ₱288 tax − ₱1,000 reserve), no Owed KPI, Closing cash ₱2,186",
-        k.length === 6 && /SAFE TO DISTRIBUTE ₱898/i.test(k[0]) && /CLOSING CASH ₱2,186/i.test(k[5]), k.join(" | "));
+      check("paid back: Batch 4 comes first now, Cash on hand ₱2,186; the app allows ₱898 (₱2,186 − ₱288 tax − ₱1,000 set aside)",
+        /^CAN PAY OUT ₱0 Batch 4 comes first$/i.test(k[0]) && /^CASH ON HAND ₱2,186 /i.test(k[1])
+          && /The app allows up to ₱898 until you set more aside for Batch 4\./.test(await cardText("distributions")), k.join(" | "));
       owedCard = await cardText("owed");
       check("owed card stays with ₱0 owed and the pay-back listed, with its undo", /Owed to the owner owner money to be paid back ₱0/.test(owedCard) && /Paid back ₱1,244/i.test(owedCard)
         && /So far paid back: ₱1,244\./.test(owedCard) && (await page.getByRole("button", { name: "Undo this pay-back" }).count()) === 1, owedCard);
@@ -126,12 +159,12 @@ const txt = (s) => s.replace(/\s+/g, " ");
       await page.locator("#capital [role=alert]").waitFor();
       const why = txt(await page.locator("#capital [role=alert]").innerText());
       check("…kept in after it was paid back is refused, saying why", why === `That would pay the owner back more than the owner lent by ${dm(todayIso)}: lent ₱0.00, paid back ₱1,244.00. Change the pay-back first.`, why);
-      // Undo the pay-back, then mark it kept in: owner capital ₱6,044, nothing owed, Safe up to the spare cash.
-      await goOverview();
+      // Undo the pay-back, then mark it kept in: owner capital ₱6,044, nothing owed, the app allows up to the spare cash.
+      await goMoney();
       await page.getByRole("button", { name: "Undo this pay-back" }).click();
       await page.waitForURL(/paidback=undone/, { waitUntil: "commit" });
       await page.getByText("Pay-back undone: that money is owed to the owner again.").waitFor();
-      check("pay-back undone: owed ₱1,244 again", /OWED TO THE OWNER ₱1,244/i.test((await kpiTexts())[2]));
+      check("pay-back undone: owed ₱1,244 again", /Owed to the owner owner money to be paid back ₱1,244/.test(await cardText("owed")) && /you are paid back first/.test((await kpiTexts())[0]));
       await page.goto(`${B}/sales/pnl?view=balance`);
       await page.locator("#capital").getByRole("button", { name: "Mark kept in" }).click();
       await page.waitForURL(/capital=marked/, { waitUntil: "commit" });
@@ -142,13 +175,13 @@ const txt = (s) => s.replace(/\s+/g, " ");
         /Owner capital kept in the shop ₱6,044/.test(bs) && !/Owed to the owner/.test(bs) && /₱1,244 owner's money for Batch 1 ?Kept in/.test(cap) && /kept in ₱6,044 · owed ₱0/.test(cap)
           && (await page.locator("#capital").getByRole("button", { name: "Mark to be paid back" }).count()) === 1, `${bs.slice(0, 300)} | ${cap.slice(0, 200)}`);
       check("…the mark sent: that payment, kept in", (await log()).filter((l) => l.rpc === "set_owner_money_mark").at(-1)?.body?.p_pay_back === false);
-      await goOverview();
-      k = await kpiTexts();
-      check("…and Safe to distribute is the lower of profit kept and spare cash again: ₱2,142", k.length === 6 && /SAFE TO DISTRIBUTE ₱2,142/i.test(k[0]), k[0]);
+      await goMoney();
+      check("…and the app allows the lower of profit kept and spare cash again: ₱2,142; no Owed to the owner card",
+        /The app allows up to ₱2,142 until you set more aside for Batch 4\./.test(await cardText("distributions")) && (await page.locator("#owed").count()) === 0);
     } else {
-      check("manager: no Pay back, only the owner records one; no Record distribution",
+      check("manager: no Pay back, only the owner records one; no Record a payout",
         (await page.locator("#owed").getByRole("button", { name: "Pay back" }).count()) === 0 && /Only the owner records a pay-back\./.test(owedCard)
-          && (await page.getByRole("button", { name: "Record distribution" }).count()) === 0);
+          && (await page.getByRole("button", { name: "Record a payout" }).count()) === 0 && /Only the owner records payouts\./.test(dist));
       await page.goto(`${B}/sales/pnl?view=balance`);
       await page.locator("#bs-t").waitFor();
       const cap = await cardText("capital");
@@ -161,15 +194,67 @@ const txt = (s) => s.replace(/\s+/g, " ");
     return finish();
   }
 
+  if (PLAN === "nomoney") {
+    // The plan can't say what the next batch needs, and nothing is set aside: the ₱1,898 left after tax can be paid out.
+    let k = await kpiTexts();
+    let dist = await cardText("distributions");
+    check("no plan: Can pay out ₱1,898, with the owner's and the manager's shares, on the tile and at the end of the sum",
+      k[0].toUpperCase() === "CAN PAY OUT ₱1,898 OWNER ₱1,265 · MANAGER ₱633" && /Can pay out owner ₱1,265 · manager ₱633 ₱1,898/.test(dist), `${k[0]} | ${dist.slice(0, 500)}`);
+    check("…the sum says there is no plan to set money aside for; the app allows no more than that, so no line about it",
+      /Set aside for the next batch nothing yet: there is no plan for it ₱0/.test(dist) && !/The app allows up to/.test(dist) && /Never more than the profit kept in the shop: ₱3,572 \(profit earned, less payouts\)\./.test(dist));
+    check("…and the card for setting money aside names no batch from the plan", (await page.locator("#next-restock .set-aside__plan").count()) === 0
+      && !/Batch \d (Minimum|Suggested)/.test(await cardText("next-restock")));
+    if (ROLE === "owner") {
+      await page.getByRole("button", { name: "Record a payout" }).click();
+      const f = page.locator("form[aria-label='Record a payout']");
+      const at = await page.locator("#rel-amount").inputValue();
+      check("the payout form starts at Can pay out, with no warning", /^1898(\.00)?$/.test(at) && (await f.locator(".field__warn").count()) === 0
+        && /Owner gets ₱1,265\.33, manager ₱632\.67\. The app allows up to ₱1,898\./.test(txt(await f.innerText())), `${at} | ${txt(await f.innerText())}`);
+      // Can pay out is in whole pesos: centavos above it are no warning, a peso is.
+      const warned = [];
+      for (const v of ["1898.99", "1899"]) {
+        await page.fill("#rel-amount", v);
+        warned.push(txt((await f.locator(".field__warn").allInnerTexts()).join()));
+      }
+      check("…it warns from ₱1 above Can pay out, not for the centavos", warned.join(" | ") === " | That takes money the next batch needs.", warned.join(" | "));
+      await page.fill("#rel-amount", "1900");
+      await f.getByRole("button", { name: "Pay out ₱1,900" }).click();
+      await f.getByRole("alert").waitFor();
+      const no = txt(await f.getByRole("alert").innerText());
+      check("₱1,900 is refused by the database's own limit", no === "The app allows up to ₱1,898.00 (the lower of the profit kept and spare cash)", no);
+      await page.fill("#rel-amount", "1898");
+      await f.getByRole("button", { name: "Pay out ₱1,898" }).click();
+      await page.waitForURL(/released=1/, { waitUntil: "commit" });
+      await page.getByText("Payout recorded.").waitFor();
+      k = await kpiTexts();
+      dist = await cardText("distributions");
+      check("paid out: Can pay out ₱0 (the tax takes the ₱288 left; no supplier is owed, so none is named), Cash on hand ₱288, the payout listed with both shares",
+        k[0].toUpperCase() === "CAN PAY OUT ₱0 TAX COMES FIRST" && /^CASH ON HAND ₱288 register −₱312 · GCash ₱600$/i.test(k[1])
+          && /Paid out ₱1,898 .*owner ₱1,265\.33 · manager ₱632\.67/i.test(dist) && /So far: owner ₱1,265\.33, manager ₱632\.67\./.test(dist), `${k.join(" | ")} | ${dist.slice(-300)}`);
+      check("…the register is below ₱0: the tile is red and the card says why", (await page.locator(".fin-top .kpi--alert").count()) === 1
+        && /More was paid from the register than came into it, so some payments didn't come from the drawer: edit their Paid from\./.test(await cardText("register")));
+      check("…nothing more can be paid out: the button says why", await page.getByRole("button", { name: "Record a payout" }).isDisabled()
+        && /Nothing can be paid out yet\. The lines above show what holds it back\./.test(dist));
+      await page.getByRole("button", { name: "Undo this payout" }).click();
+      await page.waitForURL(/released=undone/, { waitUntil: "commit" });
+      await page.getByText("Payout undone: the money is back in the business.").waitFor();
+      check("undone: Can pay out ₱1,898 again", /^CAN PAY OUT ₱1,898 /i.test((await kpiTexts())[0]));
+    } else {
+      check("manager: sees the figure and its shares, can't record a payout", (await page.getByRole("button", { name: "Record a payout" }).count()) === 0 && /Only the owner records payouts\./.test(dist));
+    }
+    check("no sideways scroll", await noScroll());
+    return finish();
+  }
+
   const kpis = await kpiTexts();
-  check("overview: safe to distribute = lower of profit kept and spare cash", /SAFE TO DISTRIBUTE ₱1,898/i.test(kpis[0]), kpis[0]);
-  check("overview: what the register should hold today, and GCash beside it", /SHOULD BE IN THE REGISTER ₱1,586 cash in the drawer · GCash ₱600/i.test(kpis[1]), kpis[1]);
-  check("overview: nothing owed to the owner, so no Owed KPI; net sales, gross margin, net profit, closing cash in every place",
-    kpis.length === 6 && /₱9,600/.test(kpis[2]) && /50\.0%/.test(kpis[3]) && /₱3,572/.test(kpis[4]) && /37\.2%/.test(kpis[4]) && /₱2,186 register, GCash, Maya and bank/.test(kpis[5]), kpis.slice(2).join(" | "));
+  check(`money: Can pay out ₱0, ${W.first}`, kpis.length === 2 && kpis[0].toUpperCase() === `CAN PAY OUT ₱0 ${W.first.toUpperCase()}`, kpis[0]);
+  check("money: Cash on hand in every place, and what the register should hold today with GCash beside it", /^CASH ON HAND ₱2,186 register ₱1,586 · GCash ₱600$/i.test(kpis[1]), kpis[1]);
+  check("money: the tiles go to their cards, Payouts and Where the money is",
+    (await page.locator(".fin-top .kpi").evaluateAll((els) => els.map((e) => (e.closest("a") ?? e.querySelector("a"))?.getAttribute("href")))).join(" ") === "/sales/pnl#distributions /sales/pnl#register");
   const reg = await cardText("register");
-  check("where the money is: the register, GCash (₱600 received, not counted yet), Maya and Bank not used yet, all money = Closing cash",
+  check("where the money is: the register, GCash (₱600 received, not counted yet), Maya and Bank not used yet, all of it = Cash on hand",
     /Where the money is/.test(reg) && /Register cash in the drawer: what it should hold today ₱1,586/.test(reg) && /GCash not counted yet ₱600/.test(reg)
-      && /Received since opening ₱600/.test(reg) && /Maya and Bank: nothing received yet\./.test(reg) && /All money same as Closing cash ₱2,186/.test(reg)
+      && /Received since opening ₱600/.test(reg) && /Maya and Bank: nothing received yet\./.test(reg) && /Cash on hand the register, GCash, Maya and the bank ₱2,186/.test(reg)
       && /When you count the drawer, your count is:/.test(reg) && /Lower by cash taken out of the drawer and not recorded\./.test(reg)
       && /Higher by a starting float not recorded as owner money\./.test(reg) && /Off by anything recorded as Cash that was paid from GCash, Maya or Bank, or the other way round: edit its Paid from\./.test(reg)
       && !/takes every payment as cash/.test(reg) && !/Recent moves and counts/.test(reg), reg.slice(0, 700));
@@ -182,49 +267,61 @@ const txt = (s) => s.replace(/\s+/g, " ");
     /Cash sales and collections paid in cash since opening ₱7,720/.test(how) && /Paid for stock to suppliers from the company fund, paid from the register \(₱5,194\)/.test(how)
       && /Expenses paid from the register \(₱940\)/.test(how) && /Should be in the register ₱1,586/.test(how) && !/Paid back to the owner/.test(how), how);
   check("no Owed to the owner card while nothing is owed or paid back", (await page.locator("#owed").count()) === 0);
-  check("overview: cash bridge has 8 bars", (await page.locator(".fin-wf rect").count()) === 8);
-  check("overview: receivables by age name who owes", /BUYER A ₱960/.test(await page.locator("#ar-t").locator("xpath=../..").innerText()));
-  check("overview: no sideways scroll", await noScroll());
-  await page.screenshot({ path: `${DIR}/shots/fin-${ROLE}-overview.png`, fullPage: false });
+  check("money: no sideways scroll", await noScroll());
+  await page.screenshot({ path: `${DIR}/shots/fin-${ROLE}-money-top.png`, fullPage: false });
   const dist = txt(await page.locator("#distributions").innerText());
-  check("distributions card shows the reserves", /Tax reserve.*\(₱288\)/.test(dist) && /Spare cash ₱1,898/.test(dist), dist.slice(0, 220));
-  // The Inventory reserve: one line from the Next batch plan, owner and manager (both see costs and set the reserve).
+  check("payouts: the sum behind Can pay out, line by line (cash, tax, suppliers, the next batch), and how much more is needed first",
+    /Cash on hand the register, GCash, Maya and the bank ₱2,186/.test(dist) && /Tax not paid yet estimated \(₱288\)/.test(dist) && /Owed to suppliers orders and deliveries not paid yet ₱0/.test(dist)
+      && dist.includes(W.kept) && dist.includes(`Can pay out ${W.more} more is needed for ${W.for} first ₱0`), dist.slice(0, 500));
+  check("payouts: what the app itself allows (the lower of the profit kept and the spare cash) until money is set aside, and the profit kept",
+    dist.includes(`The app allows up to ₱1,898 until you set money aside for Batch ${W.no}.`) && /Never more than the profit kept in the shop: ₱3,572 \(profit earned, less payouts\)\./.test(dist), dist.slice(0, 700));
+  check("money: the way to Expenses", (await page.locator('main a[href="/restock/expenses"]').count()) === 1);
+  // Money set aside for the next batch: one line from the plan, owner and manager (both see costs and set money aside).
   const planLine = page.locator("#next-restock .set-aside__plan");
   // textContent: innerText puts a space before the link's pending bar (an absolute box); the page shows none.
   const planText = (await planLine.count()) === 1 ? txt((await planLine.textContent()) ?? "").trim() : "";
-  check(OTW ? "inventory reserve: Batch 5's Suggested ₱6,308, at least its Minimum ₱4,865, from Restock → Next batch"
-            : "inventory reserve: the plan is short, so keep at least Batch 4's Minimum ₱6,810, from Restock → Next batch",
-    planText === (OTW ? "Batch 5: Suggested ₱6,308, at least ₱4,865 (Restock → Next batch)." : "Batch 4: at least its Minimum, ₱6,810 (Restock → Next batch)."),
-    planText);
-  check("…its link opens Restock's Next batch card", (await planLine.getByRole("link", { name: "Restock → Next batch" }).getAttribute("href")) === "/restock#next-batch");
+  check(`money set aside: the plan's line, from Stock → Next batch: ${W.line}`, planText === `${W.line} (Stock → Next batch).`, planText);
+  check("…its link opens the Next batch card", (await planLine.getByRole("link", { name: "Stock → Next batch" }).getAttribute("href")) === "/restock#next-batch");
   // The form starts at the plan's amount (the Minimum when the fund pays less, else the Suggested), up to the whole peso
-  // as the line above says (never below the figure), its first quick amount, not at the last batch's cost; Same as
-  // Batch 2, All spare cash and Nothing follow.
+  // as the line above says (never below the figure: ₱6,809.50 → 6810, ₱6,922.25 → 6923), its first quick amount, not at the
+  // last batch's cost; Same as Batch 2, All spare cash and Nothing follow.
   const chips = (await page.locator('#next-restock [aria-label="Quick amounts"] .filter-chip').allInnerTexts()).map(txt);
   const startsAt = await page.locator("#sa-amount").inputValue();
-  check(OTW ? "inventory reserve: the amount starts at Batch 5's Suggested up to the whole peso (₱6,307.75 → 6308), the first quick amount, picked"
-            : "inventory reserve: the amount starts at Batch 4's Minimum up to the whole peso (₱6,809.50 → 6810), the first quick amount, picked; not the last batch's ₱4,950",
-    startsAt === (OTW ? "6308" : "6810")
-      && chips[0] === (OTW ? "Batch 5 Suggested · ₱6,308" : "Batch 4 Minimum · ₱6,810") && /^Same as Batch 2 · ₱4,950$/.test(chips[1] ?? "")
+  check(`money set aside: the amount starts at ${W.pick}, the first quick amount, picked; not the last batch's ₱4,950`,
+    startsAt === W.start && chips.join(" | ") === `${W.pick} | Same as Batch 2 · ₱4,950 | All spare cash · ₱1,898 | Nothing · ₱0`
       && (await page.locator('#next-restock [aria-label="Quick amounts"] .filter-chip').first().getAttribute("aria-pressed")) === "true",
     `${startsAt} | ${chips.join(" | ")}`);
   check("…the line under it says how much more than the spare cash it is (₱1,898 spare)",
-    txt(await page.locator("#sa-amount-h").innerText()) === `That's ${OTW ? "₱4,410" : "₱4,912"} more than the spare cash now. Nothing can be distributed until sales cover it.`,
+    txt(await page.locator("#sa-amount-h").innerText()) === `That's ${W.more} more than the spare cash now. Nothing can be paid out until sales cover it.`,
     await page.locator("#sa-amount-h").innerText());
-  // Tap areas: "Before a payout, read Risk → Payout" on a line of its own is 44 px tall; "Restock → Next batch" in the
-  // reserve's sentence is taller than its line, and its tap area stops short of the quick amounts under it.
-  const tapH = Math.round((await page.getByRole("link", { name: "Before a payout, read Risk → Payout" }).boundingBox()).height);
-  const inLine = await planLine.getByRole("link", { name: "Restock → Next batch" }).evaluate((a) => {
+  // Tap areas: "Before a payout, read Risks" on a line of its own is 44 px tall; "Stock → Next batch" in the plan's
+  // sentence is taller than its line, and its tap area stops short of the quick amounts under it.
+  const riskLink = page.getByRole("link", { name: "Before a payout, read Risks" });
+  const tapH = Math.round((await riskLink.boundingBox()).height);
+  check("payouts: Before a payout, read Risks opens its Payout section", (await riskLink.getAttribute("href")) === "/sales/risk#payout");
+  const inLine = await planLine.getByRole("link", { name: "Stock → Next batch" }).evaluate((a) => {
     const r = a.getBoundingClientRect();
     const next = document.querySelector('#next-restock [aria-label="Quick amounts"], #next-restock .btn');
     return { h: Math.round(r.height), gap: next ? Math.round(next.getBoundingClientRect().top - r.bottom) : null };
   });
   check("tap areas: the payout link 44 px; the plan line's link at least 32 px, clear of the quick amounts",
     tapH >= 44 && inLine.h >= 32 && inLine.gap !== null && inLine.gap >= 0, `${tapH} ${JSON.stringify(inLine)}`);
-  check("…the plan is asked for once with the Overview", (await log()).filter((l) => l.rpc === "batch_plan").length === 1);
+  // The payout figure and the batch to set money aside for come from one answer (home_today), so they always agree.
+  const asked = (await log()).slice(mark).filter((l) => l.rpc).map((l) => l.rpc);
+  check("…from one answer, asked for once with the page: home_today, no batch_plan and no risk_report",
+    asked.filter((x) => x === "home_today").length === 1 && asked.filter((x) => x === "finance_report").length === 1 && !asked.includes("batch_plan") && !asked.includes("risk_report"), asked.join(", "));
+
+  // The cash bridge is on Reports → Cash flow: every step on a computer, on a phone a row for each step with money in it.
+  const bridge = async () => ({ bars: await page.locator(".fin-wf rect").count(), rows: (await page.locator(".step-bridge__row").allInnerTexts()).map(txt) });
+  await page.goto(`${B}/sales/pnl?view=cash`);
+  await page.locator("#cf-t").waitFor();
+  const cb = await bridge();
+  check("cash flow: the cash bridge has 8 bars on a computer; on a phone 5 rows, opening to closing", cb.bars === 8 && (await page.locator(".fin-wf").isVisible()) === false
+    && cb.rows.join(" | ") === "Opening cash ₱0 | Customer receipts +₱8,320 | Paid for stock −₱5,194 | Operating expenses −₱940 | Closing cash ₱2,186", `${cb.bars} | ${cb.rows.join(" | ")}`);
+  await goMoney();
 
   // The money places, then back where it started (cash ₱2,186: the register ₱1,586, GCash ₱600).
-  const placesNow = async () => ({ k: await kpiTexts(), reg: await cardText("register") });
+  const placesNow = async () => ({ k: await kpiTexts(), reg: await cardText("register"), pay: await cardText("distributions") });
   const openRecent = async () => {
     await page.locator("#register summary", { hasText: "Recent moves and counts" }).click();
     return txt(await page.locator("#register details", { hasText: "Recent moves and counts" }).innerText());
@@ -261,21 +358,17 @@ const txt = (s) => s.replace(/\s+/g, " ");
         && /The owners put in ₱5,800: ₱1,000 owed, to be paid back, ₱4,800 kept in;/.test(bs0)
         && /₱1,000 put in ?To be paid back/.test(cap0) && /kept in ₱4,800 · owed ₱1,000/.test(cap0), `${bs0.slice(0, 500)} | ${cap0.slice(0, 200)}`);
 
-    // 2. The overview: nothing is safe to distribute until the owner is paid back.
-    await goOverview();
-    let { k, reg: g } = await placesNow();
-    check("owed ₱1,000: Safe ₱0 (the owner is paid back first), the register ₱2,586, Owed to the owner ₱1,000 (can pay back now ₱1,000), Closing cash ₱3,186",
-      k.length === 7 && /SAFE TO DISTRIBUTE ₱0 today · the owner is paid back first/i.test(k[0]) && /SHOULD BE IN THE REGISTER ₱2,586/i.test(k[1])
-        && /OWED TO THE OWNER ₱1,000 can pay back now ₱1,000/i.test(k[2]) && /CLOSING CASH ₱3,186/i.test(k[6]), k.join(" | "));
-    check("…the Owed KPI goes to the Owed to the owner card", (await page.locator(".kpi", { hasText: /Owed to the owner/i }).getAttribute("href")) === "#owed");
-    const d1 = await cardText("distributions");
-    check("distributions: ₱2,898 after tax, suppliers and the reserve, owed to the owner (₱1,000) paid back first, spare ₱1,898, Safe ₱0, and why",
-      /Cash after tax, suppliers and the reserve ₱2,898/.test(d1) && /Owed to the owner paid back first \(₱1,000\)/.test(d1) && /Spare cash ₱1,898/.test(d1)
-        && /Safe to distribute the lower of profit kept and spare cash; ₱0 until the owner is paid back ₱0/.test(d1)
-        && /Nothing is safe to distribute until the owner is paid back \(₱1,000 can be paid back now\)\./.test(d1), d1.slice(0, 700));
+    // 2. Money: nothing can be paid out until the owner is paid back. (Home's line for it: test-home.js, OWED=1.)
+    await goMoney();
+    let { k, reg: g, pay } = await placesNow();
+    check("owed ₱1,000: Can pay out ₱0 (you are paid back first), Cash on hand ₱3,186, the register ₱2,586",
+      /^CAN PAY OUT ₱0 you are paid back first$/i.test(k[0]) && /^CASH ON HAND ₱3,186 register ₱2,586 · GCash ₱600$/i.test(k[1]), k.join(" | "));
+    check("payouts: the ₱1,000 owed to the owner is a line of the sum, paid back first; Can pay out ₱0 until then, and why",
+      /Owed to the owner paid back first \(₱1,000\)/.test(pay) && /Can pay out ₱0 until the owner is paid back ₱0/.test(pay) && !/The app allows up to/.test(pay)
+        && /Nothing can be paid out until the owner is paid back \(₱1,000 can be paid back now\)\./.test(pay), pay.slice(0, 700));
     let o = await cardText("owed");
-    check("owed card: owed ₱1,000, ₱2,898 after the reserves, can pay back now ₱1,000 (the lower of the two)",
-      /Owed to the owner owner money to be paid back ₱1,000/.test(o) && /Cash after tax, suppliers and the reserve ₱2,898/.test(o) && /Can pay back now the lower of the two ₱1,000/.test(o), o);
+    check("owed card: owed ₱1,000, ₱2,898 after tax, suppliers and the money set aside, can pay back now ₱1,000 (the lower of the two)",
+      /Owed to the owner owner money to be paid back ₱1,000/.test(o) && /Cash after tax, suppliers and the money set aside ₱2,898/.test(o) && /Can pay back now the lower of the two ₱1,000/.test(o), o);
 
     // 3. Pay back: not more than is owed; then the ₱1,000 from Cash.
     await page.locator("#owed").getByRole("button", { name: "Pay back" }).click();
@@ -292,13 +385,18 @@ const txt = (s) => s.replace(/\s+/g, " ");
     await page.getByText("Pay-back recorded.").waitFor();
     const pb = (await log()).filter((l) => l.rpc === "pay_back_owner").at(-1)?.body;
     check("pay-back sent: ₱1,000 from Cash, today", pb?.p_amount_cents === 100000 && pb?.p_wallet === "cash" && pb?.p_paid_on === todayIso, JSON.stringify(pb));
-    ({ k, reg: g } = await placesNow());
-    check("paid back: Safe ₱1,898 again, the register ₱1,586, no Owed KPI, Closing cash ₱2,186",
-      k.length === 6 && /SAFE TO DISTRIBUTE ₱1,898/i.test(k[0]) && /SHOULD BE IN THE REGISTER ₱1,586/i.test(k[1]) && /CLOSING CASH ₱2,186/i.test(k[5]), k.join(" | "));
+    ({ k, reg: g, pay } = await placesNow());
+    check("paid back: the app allows up to ₱1,898 again, Cash on hand ₱2,186, the register ₱1,586",
+      k[0].toUpperCase() === `CAN PAY OUT ₱0 ${W.first.toUpperCase()}` && /The app allows up to ₱1,898 until/.test(pay) && /^CASH ON HAND ₱2,186 register ₱1,586 · GCash ₱600$/i.test(k[1]), k.join(" | "));
     o = await cardText("owed");
     check("owed card: ₱0 owed, the pay-back listed with its day, edit and undo", /Owed to the owner owner money to be paid back ₱0/.test(o) && new RegExp(`Paid back ₱1,000 ${dmw(todayIso)}`, "i").test(o)
       && /So far paid back: ₱1,000\./.test(o) && (await page.getByRole("button", { name: "Undo this pay-back" }).count()) === 1, o);
-    check("cash bridge gains Paid back to the owner (9 bars)", (await page.locator(".fin-wf rect").count()) === 9);
+    await page.goto(`${B}/sales/pnl?view=cash`);
+    await page.locator("#cf-t").waitFor();
+    const cb2 = await bridge();
+    check("cash flow: the bridge gains Owner money in and Paid back to the owner (9 bars, 7 rows)", cb2.bars === 9 && cb2.rows.length === 7
+      && cb2.rows.includes("Owner money in +₱1,000") && cb2.rows.includes("Paid back to the owner −₱1,000"), `${cb2.bars} | ${cb2.rows.join(" | ")}`);
+    await goMoney();
     await page.locator("#register summary", { hasText: "How the register figure is worked out" }).click();
     const how2 = txt(await page.locator("#register details", { hasText: "How the register figure is worked out" }).innerText());
     check("how the register figure is worked out: owner money in ₱1,000 and paid back (₱1,000)",
@@ -307,11 +405,13 @@ const txt = (s) => s.replace(/\s+/g, " ");
     // 4. GCash's first count (its opening count): ₱590, ₱10 less than the records.
     let hint = await count("gcash", "Count GCash", "590", /counted=gcash&diff=-1000&exp=60000&kind=opening/);
     check("count GCash: the records say ₱600; enter the day's payments first", /The records say ₱600\. Enter the day's GCash payments first, then count\./.test(hint), hint);
+    const land = await landed("register");
+    check("…after a count the page lands on Where the money is, its notice in view", land.ok, String(land.top));
     ({ k, reg: g } = await placesNow());
     check("opening count: GCash set to ₱590; the other ₱10 taken as moved to the drawer or spent",
       /GCash set to ₱590 \(opening count\)\. The other ₱10 the records had in GCash is taken as already moved to the drawer or spent\./.test(g), g.slice(0, 300));
     check("…GCash ₱590 from its count, the register ₱1,596 (₱10 more)", new RegExp(`GCash counted ₱590 on ${dmw(todayIso)} \\(opening count\\) ₱590 Received since the count ₱0`).test(g)
-      && /SHOULD BE IN THE REGISTER ₱1,596 cash in the drawer · GCash ₱590/i.test(k[1]) && /Register cash in the drawer: what it should hold today ₱1,596/.test(g), `${k[1]} | ${g.slice(0, 500)}`);
+      && /^CASH ON HAND ₱2,186 register ₱1,596 · GCash ₱590$/i.test(k[1]) && /Register cash in the drawer: what it should hold today ₱1,596/.test(g), `${k[1]} | ${g.slice(0, 500)}`);
 
     // 5. Move ₱500 to cash with a ₱10 fee: GCash ₱80, the register ₱2,096; the fee is an expense.
     await page.locator("#register").getByRole("button", { name: "Move to cash" }).click();
@@ -324,7 +424,7 @@ const txt = (s) => s.replace(/\s+/g, " ");
     await mf.getByRole("button", { name: "Move ₱600 to cash" }).click();
     await mf.getByRole("alert").waitFor();
     const no = txt(await mf.getByRole("alert").innerText());
-    check("…and the database refuses it", /GCash holds only ₱590\.00 in the records\. If it really holds more, the owner counts it first \(Finance → Where the money is\)\./.test(no), no);
+    check("…and the database refuses it", /GCash holds only ₱590\.00 in the records\. If it really holds more, the owner counts it first \(Money → Where the money is\)\./.test(no), no);
     await mf.locator("#mc-amount").fill("500");
     await mf.locator("#mc-fee").fill("10");
     await mf.locator("#mc-note").fill("Partner outlet");
@@ -333,9 +433,9 @@ const txt = (s) => s.replace(/\s+/g, " ");
     await page.getByText("Move to cash recorded: the money is in the register now, out of GCash.").waitFor();
     const mv = (await log()).filter((l) => l.rpc === "move_to_cash").at(-1)?.body;
     check("move sent: from GCash, ₱500, fee ₱10, today, the note", mv?.p_from === "gcash" && mv?.p_amount_cents === 50000 && mv?.p_fee_cents === 1000 && mv?.p_on === todayIso && mv?.p_note === "Partner outlet", JSON.stringify(mv));
-    ({ k, reg: g } = await placesNow());
-    check("moved: the register ₱2,096, GCash ₱80 (₱590 − ₱500 − ₱10 fee), Closing cash ₱2,176, net profit ₱3,562, Safe ₱1,888",
-      /SHOULD BE IN THE REGISTER ₱2,096 cash in the drawer · GCash ₱80/i.test(k[1]) && /CLOSING CASH ₱2,176/i.test(k[5]) && /₱3,562/.test(k[4]) && /SAFE TO DISTRIBUTE ₱1,888/i.test(k[0])
+    ({ k, reg: g, pay } = await placesNow());
+    check("moved: the register ₱2,096, GCash ₱80 (₱590 − ₱500 − ₱10 fee), Cash on hand ₱2,176, the profit kept ₱3,562, the app allows ₱1,888",
+      /^CASH ON HAND ₱2,176 register ₱2,096 · GCash ₱80$/i.test(k[1]) && /Never more than the profit kept in the shop: ₱3,562 /.test(pay) && /The app allows up to ₱1,888 until/.test(pay)
         && /Paid from GCash since the count with fees \(₱10\)/.test(g) && /Moved to cash since the count \(₱500\)/.test(g), `${k.join(" | ")} | ${g.slice(0, 600)}`);
 
     // 6. GCash counted again: ₱70, ₱10 short. The register's figure carries it until the next register count.
@@ -344,7 +444,7 @@ const txt = (s) => s.replace(/\s+/g, " ");
     check("GCash ₱10 short: what to record, and the register ₱2,106 carries it",
       /GCash is ₱10 short of the records\. If a fee or payment came out of GCash, record it \(Expenses or its batch, Paid from GCash\)\. If money was taken out as cash, record Move to cash\./.test(g)
         && new RegExp(`The register's figure includes the ₱10 that the GCash count of ${dmw(todayIso)} found short, until the next register count\\.`).test(g)
-        && /SHOULD BE IN THE REGISTER ₱2,106/i.test(k[1]), g.slice(0, 700));
+        && /^CASH ON HAND ₱2,176 register ₱2,106 · GCash ₱70$/i.test(k[1]), `${k[1]} | ${g.slice(0, 700)}`);
 
     // 7. The register counted: ₱2,106, as the records say.
     hint = await count("register", "Count the register", "2106", /counted=register&diff=0&exp=210600/);
@@ -360,7 +460,7 @@ const txt = (s) => s.replace(/\s+/g, " ");
     check("GCash ₱15 over (Watch): a GCash payment not entered yet? The register ₱2,091 carries it",
       /Watch ₱15 is in GCash that the records don't have: a GCash payment not entered yet\?/.test(g)
         && new RegExp(`The register's figure includes the ₱15 that the GCash count of ${dmw(todayIso)} found over, until the next register count\\.`).test(g)
-        && /SHOULD BE IN THE REGISTER ₱2,091/i.test(k[1]), g.slice(0, 600));
+        && /^CASH ON HAND ₱2,176 register ₱2,091 · GCash ₱85$/i.test(k[1]), `${k[1]} | ${g.slice(0, 600)}`);
     const recent = await openRecent();
     check("recent moves and counts: the move with its fee and note, four counts newest first, each against the records",
       new RegExp(`₱500 moved to cash from GCash ${dmw(todayIso)} · fee ₱10 · Partner outlet`).test(recent)
@@ -373,12 +473,12 @@ const txt = (s) => s.replace(/\s+/g, " ");
     await page.getByRole("button", { name: "Undo this move to cash" }).click();
     await page.waitForURL(/moved=undone/, { waitUntil: "commit" });
     await page.getByText("Move to cash undone.").waitFor();
-    ({ k, reg: g } = await placesNow());
-    check("move undone: Closing cash ₱2,186, Safe ₱1,898, net profit ₱3,572, GCash ₱85, the register ₱2,101",
-      /CLOSING CASH ₱2,186/i.test(k[5]) && /SAFE TO DISTRIBUTE ₱1,898/i.test(k[0]) && /₱3,572/.test(k[4]) && /SHOULD BE IN THE REGISTER ₱2,101 cash in the drawer · GCash ₱85/i.test(k[1]), k.join(" | "));
+    ({ k, reg: g, pay } = await placesNow());
+    check("move undone: Cash on hand ₱2,186, the app allows ₱1,898, the profit kept ₱3,572, GCash ₱85, the register ₱2,101",
+      /^CASH ON HAND ₱2,186 register ₱2,101 · GCash ₱85$/i.test(k[1]) && /The app allows up to ₱1,898 until/.test(pay) && /the profit kept in the shop: ₱3,572 /.test(pay), `${k.join(" | ")} | ${pay.slice(0, 500)}`);
     // 10. Undo every count, newest first: back where it started.
     for (let n = 0; n < 4; n++) {
-      await goOverview();
+      await goMoney();
       await openRecent();
       await page.getByRole("button", { name: "Undo this count" }).first().click();
       await page.waitForURL(/counted=undone/, { waitUntil: "commit" });
@@ -386,7 +486,7 @@ const txt = (s) => s.replace(/\s+/g, " ");
     }
     ({ k, reg: g } = await placesNow());
     check("counts undone: GCash not counted yet ₱600, the register ₱1,586, nothing recent",
-      /GCash not counted yet ₱600/.test(g) && /SHOULD BE IN THE REGISTER ₱1,586 cash in the drawer · GCash ₱600/i.test(k[1]) && !/Recent moves and counts/.test(g) && !/Last register count/.test(g), g.slice(0, 400));
+      /GCash not counted yet ₱600/.test(g) && /^CASH ON HAND ₱2,186 register ₱1,586 · GCash ₱600$/i.test(k[1]) && !/Recent moves and counts/.test(g) && !/Last register count/.test(g), g.slice(0, 400));
   } else {
     // A manager: Move to cash and the register's count, then undo both. No pay-back form anywhere.
     await page.locator("#register").getByRole("button", { name: "Move to cash" }).click();
@@ -396,8 +496,8 @@ const txt = (s) => s.replace(/\s+/g, " ");
     await page.waitForURL(/moved=gcash/, { waitUntil: "commit" });
     await page.getByText("Move to cash recorded: the money is in the register now, out of GCash.").waitFor();
     let { k, reg: g } = await placesNow();
-    check("manager moves ₱100 to cash: the register ₱1,686, GCash ₱500, Closing cash unchanged ₱2,186",
-      /SHOULD BE IN THE REGISTER ₱1,686 cash in the drawer · GCash ₱500/i.test(k[1]) && /CLOSING CASH ₱2,186/i.test(k[5]) && /Moved to cash since opening \(₱100\)/.test(g), k.join(" | "));
+    check("manager moves ₱100 to cash: the register ₱1,686, GCash ₱500, Cash on hand unchanged ₱2,186",
+      /^CASH ON HAND ₱2,186 register ₱1,686 · GCash ₱500$/i.test(k[1]) && /Moved to cash since opening \(₱100\)/.test(g), k.join(" | "));
     await count("register", "Count the register", "1686", /counted=register&diff=0&exp=168600/);
     check("manager counts the register: matches", /Register counted: matches the records \(₱1,686\)\./.test(await cardText("register")));
     const recent = await openRecent();
@@ -407,49 +507,56 @@ const txt = (s) => s.replace(/\s+/g, " ");
     await page.waitForURL(/counted=undone/, { waitUntil: "commit" });
     await page.getByText("Count undone.").waitFor();
     // (a fresh page: after a save the page keeps the folded list as it was, open)
-    await goOverview();
+    await goMoney();
     await openRecent();
     await page.getByRole("button", { name: "Undo this move to cash" }).click();
     await page.waitForURL(/moved=undone/, { waitUntil: "commit" });
     await page.getByText("Move to cash undone.").waitFor();
     ({ k } = await placesNow());
-    check("manager: both undone, the register ₱1,586 again", /SHOULD BE IN THE REGISTER ₱1,586 cash in the drawer · GCash ₱600/i.test(k[1]), k[1]);
+    check("manager: both undone, the register ₱1,586 again", /^CASH ON HAND ₱2,186 register ₱1,586 · GCash ₱600$/i.test(k[1]), k[1]);
     check("manager: no pay-back form, no Count GCash", (await page.locator("form[aria-label='Pay the owner back']").count()) === 0
       && (await page.getByRole("button", { name: "Pay back" }).count()) === 0 && (await page.getByRole("button", { name: "Count GCash" }).count()) === 0);
   }
-  await goOverview();
+  await goMoney();
 
   if (ROLE === "owner") {
     await page.locator("#next-restock").scrollIntoViewIfNeeded();
-    check("inventory reserve asks for a decision", (await page.getByText("How much should the business keep for the next restock?").count()) === 1);
+    check("money set aside: it asks how much for the next batch", (await page.getByText("How much should the shop set aside for the next batch?").count()) === 1);
     await page.fill("#sa-amount", "1000");
-    check("reserve hint shows spare cash left", /Leaves ₱898 of spare cash/.test(await page.locator("#sa-amount-h").innerText()));
-    await page.getByRole("button", { name: "Keep this amount" }).click();
+    check("…and says what spare cash that leaves", /Leaves ₱898 of spare cash/.test(await page.locator("#sa-amount-h").innerText()));
+    await page.getByRole("button", { name: "Set this amount aside" }).click();
     await page.waitForURL(/kept=1/, { waitUntil: "commit" });
-    await page.getByText("Saved: the business keeps that for the next restock.").waitFor();
-    const hero = txt(await page.locator(".kpi").first().innerText());
-    check("keeping ₱1,000 lowers safe to distribute to ₱898", /₱898/.test(hero), hero);
-    await page.getByRole("button", { name: "Record distribution" }).click();
+    await page.getByText("Saved: that money is set aside for the next batch.").waitFor();
+    const at = await landed("next-restock");
+    check("…saved: the page lands on the card, its notice in view", at.ok, String(at.top));
+    const d2 = await cardText("distributions");
+    check("₱1,000 set aside lowers what the app allows to ₱898, until more is set aside", d2.includes(`The app allows up to ₱898 until you set more aside for Batch ${W.no}.`), d2.slice(0, 600));
+    await page.getByRole("button", { name: "Record a payout" }).click();
+    const rel = page.locator("form[aria-label='Record a payout']");
+    check("a payout starts empty while Can pay out is ₱0", (await page.locator("#rel-amount").inputValue()) === "" && (await rel.locator(".field__warn").count()) === 0);
     await page.fill("#rel-amount", "500");
-    await page.locator("form[aria-label='Record distribution'] button[type=submit]").click();
+    const relText = txt(await rel.innerText());
+    check("…above it, a warning says whose money it is; the shares and the app's limit under it",
+      txt(await rel.locator(".field__warn").innerText()) === `That takes money ${W.needs}.` && /Owner gets ₱333\.33, manager ₱166\.67\. The app allows up to ₱898\./.test(relText), relText);
+    await rel.getByRole("button", { name: "Pay out ₱500" }).click();
     await page.waitForURL(/released=1/, { waitUntil: "commit" });
-    await page.getByText("Distribution recorded.").waitFor();
-    check("owner records a distribution", (await log()).some((l) => l.rpc === "release_profits" && l.body.p_amount_cents === 50000));
+    await page.getByText("Payout recorded.").waitFor();
+    check("the owner records a payout", (await log()).some((l) => l.rpc === "release_profits" && l.body.p_amount_cents === 50000)
+      && /Paid out ₱500 .*owner ₱333\.33 · manager ₱166\.67/i.test(await cardText("distributions")));
   } else {
-    check("manager can't record distributions", (await page.getByRole("button", { name: "Record distribution" }).count()) === 0);
+    check("manager can't record a payout, and the card says so", (await page.getByRole("button", { name: "Record a payout" }).count()) === 0 && /Only the owner records payouts\./.test(dist));
   }
 
   // Cash flow
-  await page.locator(".fin-views").getByRole("link", { name: "Cash flow" }).click();
-  await page.waitForURL(/view=cash/, { waitUntil: "commit" });
-  await page.locator("#cf-t").waitFor();
+  await openReport("Cash flow", /view=cash/, "#cf-t");
   const cf = txt(await page.locator("#cf-t").locator("xpath=../..").innerText());
-  check("cash flow: opening + money in − money out = closing", /Opening cash ₱0/.test(cf) && /Customer receipts ₱8,320/.test(cf) && /Paid for stock .*\(₱5,194\)/.test(cf) && /Stock paid with the owners' money or an investment \(₱4,800\) isn't cash/.test(cf) && /Closing cash ₱/.test(cf), cf.slice(0, 300));
+  check("cash flow: opening + money in − money out = closing", /Opening cash ₱0/.test(cf) && /Customer receipts ₱8,320/.test(cf) && /Paid for stock .*\(₱5,194\)/.test(cf) && /Stock paid with the owners' money or an investment \(₱4,800\) isn't cash/.test(cf) && cf.includes(`Closing cash ₱${ROLE === "owner" ? "1,686" : "2,186"}`)
+      && (ROLE !== "owner" || /Payouts profit paid out to the owner and the manager \(₱500\)/.test(cf)), cf.slice(0, 300));
   check("cash flow: no sideways scroll", await noScroll());
   await page.screenshot({ path: `${DIR}/shots/fin-${ROLE}-cash.png` });
 
-  // Balance
-  await page.locator(".fin-views").getByRole("link", { name: "Balance" }).click();
+  // Balance, from Cash flow's own links to the other two statements.
+  await page.getByRole("navigation", { name: "Same period" }).getByRole("link", { name: "Balance" }).click();
   await page.waitForURL(/view=balance/, { waitUntil: "commit" });
   await page.locator("#bs-t").waitFor();
   const bs = txt(await page.locator("#bs-t").locator("xpath=../..").innerText());
@@ -471,9 +578,7 @@ const txt = (s) => s.replace(/\s+/g, " ");
   }
 
   // P&L
-  await page.locator(".fin-views").getByRole("link", { name: "Profit & loss" }).click();
-  await page.waitForURL(/view=pl/, { waitUntil: "commit" });
-  await page.locator("#pl-t").waitFor();
+  await openReport("Profit & loss", /view=pl/, "#pl-t");
   const pl = txt(await page.locator("#pl").innerText());
   check("P&L: net sales → COGS → gross profit → expenses → tax → net profit",
     /Net sales ₱9,600/.test(pl) && /Cost of goods sold.*\(₱4,800\)/.test(pl) && /Gross profit ₱4,800 50\.0%/.test(pl) && /Supplies \(₱300\)/.test(pl) && /Percentage tax \(3%, est\.\) \(₱288\)/.test(pl) && /Net profit before income tax ₱3,572 37\.2%/.test(pl), pl.slice(0, 400));
@@ -492,17 +597,20 @@ const txt = (s) => s.replace(/\s+/g, " ");
   await page.locator("#pl-t").waitFor();
   await page.waitForTimeout(300);
   check("picking a month asks for that month", (await log()).filter((l) => l.rpc === "finance_report").at(-1)?.body.p_from === "2026-11-01");
+  await page.getByRole("navigation", { name: "Same period" }).getByRole("link", { name: "Cash flow" }).click();
+  await page.waitForURL(/view=cash&period=2026-11/, { waitUntil: "commit" });
+  await page.locator("#cf-t").waitFor();
+  check("…and Same period opens Cash flow for that month too", (await page.locator("select[aria-label=Period]").inputValue()) === "2026-11"
+    && (await log()).filter((l) => l.rpc === "finance_report").at(-1)?.body.p_from === "2026-11-01");
 
   // Batches
-  await page.locator(".fin-views").getByRole("link", { name: "Batches" }).click();
-  await page.waitForURL(/view=batches/, { waitUntil: "commit" });
-  await page.locator(".table--stack").waitFor();
-  check("batches view: running net profit, and a full statement for every batch",
+  await openReport("Profit by batch", /view=batches/, ".table--stack");
+  check("profit by batch: running net profit, and a full statement for every batch",
     (await page.locator(".table--stack tbody tr").count()) >= 1 && (await page.locator(".fin-batch").count()) === (await page.locator(".table--stack tbody tr").count()));
   const stmt = txt(await page.locator(".fin-batch").first().innerText());
-  check(ROLE === "owner" ? "batches view: no tax line once the rate is 0%" : "batches view: tax estimate line at 3%",
+  check(ROLE === "owner" ? "profit by batch: no tax line once the rate is 0%" : "profit by batch: tax estimate line at 3%",
     ROLE === "owner" ? !/Percentage tax/.test(stmt) && /Net profit so far ₱4,535/.test(stmt) : /Percentage tax \(3%, est\.\) \(₱408\)/.test(stmt), stmt.slice(0, 500));
-  check("batches view: no sideways scroll", await noScroll());
+  check("profit by batch: no sideways scroll", await noScroll());
   check("no page errors", errors.length === 0, errors.join("; "));
   check("no unhandled calls", !(await log()).some((l) => l.unhandled), JSON.stringify((await log()).filter((l) => l.unhandled)));
 
@@ -511,8 +619,12 @@ const txt = (s) => s.replace(/\s+/g, " ");
   await ctx2.addCookies([{ name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" }]);
   const p2 = await ctx2.newPage();
   await p2.goto(`${B}/sales/pnl`);
-  await p2.locator(".fin-wf").first().waitFor();
+  await p2.locator("#distributions").waitFor();
   await p2.screenshot({ path: `${DIR}/shots/fin-${ROLE}-desk-dark.png` });
+  await p2.goto(`${B}/sales/pnl?view=cash`);
+  await p2.locator(".fin-wf").waitFor();
+  check("desktop: Cash flow draws the bridge, a bar a step", (await p2.locator(".fin-wf").isVisible()) && (await p2.locator(".fin-wf rect").count()) === (ROLE === "owner" ? 9 : 8)
+    && (await p2.locator(".step-bridge").isVisible()) === false, String(await p2.locator(".fin-wf rect").count()));
   await browser.close();
   console.log(r.join("\n"));
 })().catch((e) => { console.error(e); process.exit(1); });

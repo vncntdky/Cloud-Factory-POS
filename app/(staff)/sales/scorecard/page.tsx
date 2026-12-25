@@ -1,22 +1,22 @@
-// Sales → Finance → Scorecard (owner and manager): the approved scorecard's six sections for a Week, Month or Quarter,
-// This or Last: bottom line, profit, shelf, collections, cash and payouts, products. Data: period_report and
+// Sales → Reports → Weekly review (owner and manager): the approved scorecard's six sections for a Week, Month or
+// Quarter, This or Last: bottom line, profit, shelf, collections, cash and payouts, products. Data: period_report and
 // shelf_report (supabase/migrations/20261130040000_scorecard_reports.sql), opportunity_report for the same period and
 // risk_report (now), called together. Figures, sentences and statuses come from lib/scorecard.ts; this page only lays
-// them out. What empty shelves cost and why, the odds and the payout hold stay on Opportunity cost and Risk (each
-// linked once), so no number shows twice. Owner: package P7.
+// them out. What empty shelves cost and why, and the odds, stay on Empty shelves and Risks (each linked once), so no
+// number shows twice. Owner: package P7.
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
-import { Topbar } from "@/components/Topbar";
 import { ColumnChart } from "@/components/charts/ColumnChart";
 import { RankBars } from "@/components/charts/RankBars";
-import { FinanceNav } from "@/components/finance/FinanceNav";
 import { Line } from "@/components/finance/Line";
 import { PartsBars } from "@/components/report/PartsBars";
 import { PeriodChips } from "@/components/reports/PeriodChips";
+import { ReportTop } from "@/components/reports/ReportTop";
 import { Status } from "@/components/reports/Status";
 import { StatusRow } from "@/components/reports/StatusRow";
 import { StepBridge } from "@/components/reports/StepBridge";
@@ -66,12 +66,13 @@ import {
 } from "@/lib/scorecard";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Weekly review" };
 
 type SP = Record<string, string | string[] | undefined>;
 
-export default async function ScorecardPage({ searchParams }: { searchParams: Promise<SP> }) {
+export default async function WeeklyReviewPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireActiveStaff();
-  if (!can(profile, "seeCosts")) return <NotAllowed title="Scorecard" what="The scorecard" />;
+  if (!can(profile, "seeCosts")) return <NotAllowed title="Weekly review" what="The weekly review" />;
   const { period, back } = parsePeriod(await searchParams);
 
   const args = { p_period: period, p_back: back };
@@ -88,20 +89,20 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
 
   let body: ReactNode;
   if (!p || !s) {
-    body = <Problem title="Couldn't load the scorecard." text={friendlyError((pr.error ?? sr.error) as DbError | null)} />;
+    body = <Problem title="Couldn't load the weekly review." text={friendlyError((pr.error ?? sr.error) as DbError | null)} />;
   } else if (reportState(p) === "closed") {
     body = (
       <EmptyState compact title="The shop wasn't open in this period." text={`Pick This ${p.period.kind} to see the time since the shop opened.`} />
     );
   } else {
-    const missing = [!o && "Opportunity cost", !r && "Risk"].filter(Boolean) as string[];
+    const missing = [!o && "Empty shelves", !r && "Risks"].filter(Boolean) as string[];
     const partError = (or.error ?? rr.error) as DbError | null;
     body = (
       <>
         {missing.length > 0 && (
           <Problem
             title={`Couldn't load the ${missing.join(" and ")} figures.`}
-            text={`${friendlyError(partError)} The rest of the scorecard is below.`}
+            text={`${friendlyError(partError)} The rest of the review is below.`}
           />
         )}
         <Report sc={{ p, s, o, r, asked: { period, back } }} />
@@ -111,11 +112,10 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <Topbar title="Scorecard" />
+      <ReportTop title="Weekly review" />
       <Main>
         <div className="stack stack-6 fin sc">
-          <SalesNav current="finance" />
-          <FinanceNav current="scorecard" profile={profile} />
+          <SalesNav current="reports" />
           <div className="stack stack-2">
             <PeriodChips basePath="/sales/scorecard" period={period} back={back} />
             {p && <p className="t-sm muted sc-caption">{periodCaption(p.period, p.run_at)}</p>}
@@ -218,7 +218,7 @@ function Report({ sc }: { sc: Scorecard }) {
         )}
         {o && (() => {
           const l = lostLine(o);
-          return <GoLine rag={l.rag} text={l.text} href={oppHref} label="Opportunity cost" className="sc-goline--opp" />;
+          return <GoLine rag={l.rag} text={l.text} href={oppHref} label="Empty shelves" className="sc-goline--opp" />;
         })()}
       </Section>
 
@@ -257,7 +257,7 @@ function Report({ sc }: { sc: Scorecard }) {
         <p className="t-sm muted">
           Collected: cash sales and payments from buyers. Owners in: money the owners put in, including stock they paid the
           supplier for. Stock: payments to suppliers, from the fund or by the owners. Expenses: running costs and tax paid
-          from the fund. Payouts: owner distributions.{cash.steps.some((s) => s.label === "Paid back") && " Paid back: money paid back to the owner (not a payout)."}
+          from the fund. Payouts: profit paid out to the owner and the manager.{cash.steps.some((s) => s.label === "Paid back") && " Paid back: money paid back to the owner (not a payout)."}
         </p>
         {made && (
           <div className="stack stack-2">
@@ -269,13 +269,13 @@ function Report({ sc }: { sc: Scorecard }) {
           </div>
         )}
         <dl className="cost-list sc-now">
-          {cashNowLines(p).map((l) => (
+          {cashNowLines(p, r).map((l) => (
             <Line key={l.key} label={l.label} hint={l.hint ?? undefined} cents={l.cents} />
           ))}
         </dl>
         {r && (() => {
           const t = topRiskLine(r);
-          return <GoLine rag={t.rag} text={t.text} href="/sales/risk#register" label="Risk" className="sc-goline--risk" />;
+          return <GoLine rag={t.rag} text={t.text} href="/sales/risk#register" label="Risks" className="sc-goline--risk" />;
         })()}
       </Section>
 

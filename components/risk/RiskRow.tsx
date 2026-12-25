@@ -1,6 +1,7 @@
-// One risk in the register (Sales → Finance → Risk): its title and status with words, "60% × ₱478 = about ₱287",
+// One risk in the register (Sales → Reports → Risks): its title and status with words, "60% × ₱478 = about ₱287",
 // the plain sentence behind it, what to do this week, and where the likelihood comes from. The owner's form to set
-// the likelihood (R3, R5, R6) goes in as children. The sentences come from lib/risk.ts.
+// the likelihood (tax, supplier, payout) goes in as children. The sentences come from lib/risk.ts. The row's code (R3)
+// is only in its address (#risk-R3), never on the page.
 import type { ReactNode } from "react";
 import { Status } from "@/components/reports/Status";
 import {
@@ -35,7 +36,7 @@ export function RiskRow({
           {row.rank}
         </span>
         <h3 className="risk-row__title" id={headId}>
-          <span className="risk-row__id">{row.id}</span> {title}
+          {title}
         </h3>
         <Status rag={row.status} className="risk-row__status" />
       </div>

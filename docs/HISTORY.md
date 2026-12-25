@@ -1,7 +1,8 @@
 # Project history and decisions
 
 What was asked, built and decided while building the app with Claude (Oct–Dec 2026). Newest work is at
-the bottom. Commits on `main` hold the code for each step.
+the bottom. Commits on `main` hold the code for each step. Items 1 to 39 use the pages' names of their day; item 40
+lists the new ones.
 
 ## Built, in order
 
@@ -478,6 +479,57 @@ the bottom. Commits on `main` hold the code for each step.
       last piece cancelled the reservation with no sale on it. The app has it since 25 Dec, 9:05 pm. The SOP doc was
       updated the same evening and read back: the same words as the app.
 
+40. **Home, five buttons and plain names** (25 Dec, owner's ask: "Check on the layout of the app and restructure it to show
+    some key dashboard", with three public finance repositories as references). **Not live: it waits for the owner's
+    approval.**
+    - **Why.** The most opened pages after Sell and Sales were Finance → Overview (11 times a day) and the Dashboard (7).
+      They overlapped and didn't say what to do. That was on Risk, opened 7 times in 24 days. "Can we take money out?" had
+      three answers: ₱5,767 (Safe to distribute), ₱3,800 (Suggested payout) and "Hold payouts". The consultant's decision is
+      `analysis/key-dashboard.md` (48 checks), from the layout check (`analysis/app-layout.md`) and a test of the
+      repositories' methods on the shop's own days (`analysis/dashboard-methods.md`). The build plan:
+      `analysis/home-build-spec.md`.
+    - **Home** (owner and manager; staff still open on Sell). To do today, three lines at most, each one tap from the page
+      where it is done. Then Can pay out, Cash on hand, Sold today and Owed by buyers; the next batch with its order-by day;
+      this batch against the earlier ones; and the month so far. 1.8 phone screens, where the Dashboard was 11.3 and the
+      Overview 5.8.
+    - **Five buttons.** Home · Sell · Sales · Stock · Owed (staff: Sell · Sales · Stock · Owed · Settings). Sales has Today,
+      Money and Reports; Stock has On the shelf, Next batch and Batches. On a phone, Settings, Help and the Activity log are
+      behind the Settings button at the top of Home. Addresses stay, except Sell, which moved from `/` to `/sell`.
+    - **Names** (old = new). Register = Sell. Inventory = Stock, On the shelf. Restock = Stock, Next batch and Batches.
+      Collectibles = Owed. Daily sales = Sales, Today. Finance, Overview = Sales, Money. Restock, Expenses = Money, Expenses.
+      Dashboard = Trends. Scorecard = Weekly review. Opportunity cost = Empty shelves. Risk = Risks. Finance, Batches =
+      Profit by batch. Finance, Report = Batch report. Owner distributions = Payouts. Inventory reserve = Money set aside
+      for the next batch. All the reports are one list, Sales → Reports, instead of nine sliding buttons.
+    - **The order-by day keeps a spare.** It aimed at the average, so the pods ran out before the delivery 1 time in 2. Now
+      it is the last moment when they outlast it 9 times in 10, or sooner at a number of pods left. Batch 6: Mon 28 Dec
+      (or at 32 pods), not Sun 3 Jan. Batch 5 would have been Fri 11 Dec instead of Wed 16 Dec; it was ordered on 17 Dec and
+      the pods ran out on 22 Dec. Worth about ₱664 a month; 19 times in 20 would add only ₱16. The empty shelf on Risks
+      takes the same odds: by the average pace it said On track, ₱0, with 20 pods left, on a day to order at once.
+    - **Money odds over a slow, a usual and a fast week.** "4 times in 5" for what buyers pay in the next week had come true
+      on 59% of 39 mornings; over the three weeks, on 92%.
+    - **One payout figure, Can pay out** = cash − tax − owed to suppliers − the next batch, never above the profit kept, ₱0
+      while the owner is owed. On 25 Dec: ₱0. With no payout, Batch 6's pick-up is short 1 time in 400; after ₱3,800, 1 in
+      5; after ₱5,767, 1 in 3. The app's own limit (`release_profits`) didn't change: the payout form warns above Can pay
+      out, and refuses above the limit.
+    - **The tax rate can be settled at 0%.** Home asks to confirm it while it is 0%. Saving 0% on Money → Settings now says
+      none is due and clears the line; before, only a figure on the Risks page did.
+    - **Also.** Late and Very late marks on Owed, for everyone (the only red dot in the menu: Very late sales). Sold-out
+      products wait under a fold on Sell; one whose pieces are all reserved stays in the grid, marked Reserved. The Dashboard no longer scrolls sideways on a phone.
+    - **From the three repositories** (ideas only, no code copied): `cantaro86/Financial-Models-Numerical-Methods`
+      (first time a level is reached → the order-by day; ranges against luck → this batch against the earlier ones,
+      because 6 of the 8 weekly changes so far were within luck), `LechGrzelak/Computational-Finance-Course` (lumpy
+      sales, and simulation, done here as three exact sums) and `wilsonfreitas/awesome-quant` (the one-page tear sheet
+      of pyfolio and quantstats). Tried and left out: a Kalman filter and moving averages for the pace (they missed by
+      more than the app does), portfolio weights for flavours, simulation inside the app.
+    - **Database.** `20261225030000_order_by_spare.sql` (`pod_days_at`, `pods_out_first` and `pods_empty_days`, the spare in
+      `batch_plan_at` and `batch_range_at`, `fund_odds` over three weeks) and `20261225040000_home.sql` (`risk_at` with one payout figure and the to-do lines,
+      `home_today()`, `home_report()`, `collectibles()` with days and late, five messages with the new page names).
+    - **Help.** Every SOP, picture, screen, word, problem and planning topic follows the new names; SOPs 13, 14 and 15 are
+      rewritten around Home, the spare and Can pay out; a new topic says what Home's numbers mean.
+    - **Tests.** 953 database checks, 0 failures; the browser tests moved to the new pages, names and figures.
+    - **Left for step 2.** Merge Profit by batch into Stock → Batches. Gross profit after delivery fees on Sales and Trends.
+      Left out until there is a reason: a red dot on Stock, holidays in the delivery days, a cash chart, any forecast model.
+
 ## Decisions the owner made
 
 - Funds show gross sales, net sales and "floating" (unpaid and non-cash money).
@@ -515,6 +567,7 @@ the bottom. Commits on `main` hold the code for each step.
 - (25 Dec) Pieces reserved for a customer can't be sold to someone else, except by the owner or manager with Sell anyway,
   which takes them off that reservation. They stay protected while the register may sell more than the stock count (see
   item 39).
+- (25 Dec, **to be approved**) Home with five buttons, and one payout figure that puts the next batch first (see item 40).
 
 ## Live state at hand-off (11 Nov 2026)
 
@@ -537,8 +590,15 @@ the bottom. Commits on `main` hold the code for each step.
 
 ## Open items
 
+- **Home and the new layout wait for the owner's approval** (item 40). After it: apply the two migrations live, push, check
+  the live figures, then bring the two Claude Docs copies (SOPs and App handbook, Finance guide) up to date. Two weeks
+  later, check that it worked: Trends and Money opened 6 times a day or fewer (the Dashboard and the Overview were 18), no
+  empty shelf days, nothing Very late on a Monday, and Money by pick-up reached 7 to 9.5 times in 10. Then step 2.
+- **Is the spare the right size?** If more than 30 pods are still there when the next batch comes, twice in a row, go to 8
+  times in 10. If the shelf still empties, the pace or the delivery days are wrong, not the spare. New Year is in Batch 6's
+  delivery days: ask the supplier whether parcels move on 30 Dec to 1 Jan.
 - Not built yet (need a workflow decided): monthly close, a nightly drawer-count routine (the count itself is built:
-  Finance → Where the money is), accountant export, VAT (only above ₱3M yearly sales).
+  Money → Where the money is), accountant export, VAT (only above ₱3M yearly sales).
 - Adding pieces to a batch after it arrived (Add a product to this batch, Fix) changes its cost, so the batch then
   shows money to pay the supplier until a payment is recorded (or more paid than it cost, if pieces were removed).
 - Editing or undoing a recorded customer payment (suggested next).
@@ -546,53 +606,49 @@ the bottom. Commits on `main` hold the code for each step.
   Until it has one, the owner counts that place after a deposit; the count's difference moves into the register's
   figure, which sets both right.
 - **Watch on Owed to the owner** (phase 2 of item 34): Watch when a loan is more than 30 days old, more than one
-  batch's Suggested, or the owner lent at two pick-ups in a row. Ready to add as an owner status in the `risk_at`
-  wrapper (oldest unpaid loan first in, first out against pay-backs; the Suggested from Risk's payout; the last two
-  batches by order day each with owner money to be paid back). Nothing depends on it.
-- **A pay-back isn't held back for running costs**: Risk's Suggested payout keeps a month of running costs, Can pay
-  back now keeps only tax, suppliers and the reserve. Tiny today (₱740 of expenses since opening). Fix when it matters:
-  show Risk's hold as advice on the Owed card, or cap Can pay back now at the fund now − the hold.
+  batch's Suggested, or the owner lent at two pick-ups in a row. Ready to add as an owner status in `risk_at` (oldest
+  unpaid loan first in, first out against pay-backs; the Suggested from Risks' payout; the last two batches by order day
+  each with owner money to be paid back). Nothing depends on it.
+- **Running costs aren't held back**: Can pay out and Can pay back now keep tax, suppliers and the next batch, not the
+  month's running costs (₱3,935 of expenses since opening on 25 Dec, ₱2,820 of it one "Other" expense). When it matters,
+  take a month of them off both.
+- **What was the ₱2,820 "Other" expense of 21 Dec?** (owner) If it belongs to a batch, or was a payout, record it as that.
 - **"Owner pays the rest" on the pick-up form**: when the fund is short on pick-up, SOP 3 records it as two payments
   (company fund, then the owner's money). A split on the form would save a step.
 - **An outside-loan record** (lender, interest, due day) before any money from outside the owners. Investment stays
   kept in. No interest on the owner's money; revisit if Owed to the owner passes ₱10,000 or is owed for 60 days.
-- **Set Batch 5's reserve** on Finance: Can pay back now stays ₱0 until it is set. Tell the manager the new rule (debt
-  before profit) before the next payout. Ask the owner whether GCash lands in a personal wallet; if so, a separate shop
-  wallet, or at least a weekly count.
-- Help's pictures were regenerated on 8 Dec (finance, distribute, order-payment). No handbook picture shows Where the
-  money is or Owed to the owner yet; add one with `e2e/shots-*.js` if the owner wants it.
+- **Set money aside for Batch 6** on Money: nothing is set aside on 25 Dec, and Home shows it as Act now until it is. Tell
+  the manager the rule of 8 Dec (debt before profit) before the next payout. Ask the owner whether GCash lands in a
+  personal wallet; if so, a separate shop wallet, or at least a weekly count.
+- Help's pictures were all taken again on 25 Dec, with a new one of Home; the Money picture shows Where the money is. None
+  shows Owed to the owner; add one with `e2e/shots-*.js` if the owner wants it.
 - A recorded loss isn't used up first in, first out: after the product is restocked, the lost pieces can
-  show as "left" in the next batch. Deleting a product also removes what was paid for it from Finance.
-- Distributions recorded before a split change keep their old shares unless edited.
+  show as "left" in the next batch. Deleting a product also removes what was paid for it from the books.
+- Payouts recorded before a split change keep their old shares unless edited.
 - The system map exists only in the original account and its money section uses the old Company funds labels;
   the Finance guide replaces it. Recreate it in the owner's account if it is still wanted.
 - The SOP doc and Finance guide doc are copies: when lib/help.ts or docs/finance-guide.md changes, update the
-  doc too (`node docs/sop-doc.js`).
+  doc too (`node docs/sop-doc.js`). Both still have the old page names, until Home goes live.
 - **Switch to the pace-based plan**: check the switch rule at the 4 Jan 2027 review (the first monthly review) on
-  Restock → Next batch (7 batches sold out, 5 deliveries measured, 4 order gaps, paces within 25%); at the usual rhythm
-  it is met about 29 Jan 2027 (1 Dec 07:02). Then build the pace-based order (decision F).
-- **The assumed risk likelihoods** (R3 tax 50%, R5 supplier can't supply 5%, R6 payout leaves the next order short
-  10%) are guesses: the owner replaces them at the first Monday review, and with three months of records later.
+  Stock → Next batch (7 batches sold out, 5 deliveries measured, 4 order gaps, paces within 25%). On 25 Dec it stood at 4,
+  3, 2 and 47% apart; at the usual rhythm it is met about 2 Feb 2027. Then build the pace-based order (decision F).
+- **The assumed risk likelihoods** (R3 tax 50%, R5 supplier can't supply 5%) are guesses: the owner replaces them at a
+  Monday review, and with three months of records later. R6 (a payout leaves the next order short) the owner set to 0% on
+  1 Dec.
 - **Supplier terms**: whether the supplier accepts payment on pick-up, sells single pieces (not only flavour sets),
   has a smallest order, and has XBLACK MAX. Until the owner says, terms are "unknown" and short at order shows Watch.
   A smallest order would join the fee floor under the Minimum (a setting, not built).
-- **The order-by day keeps no spare** (found with the range, 1 Dec): a batch ordered on its order-by day itself sells
-  out before the next one arrives 56% of the time, about ₱612 of empty shelf a batch; ordering 3.8 days earlier cuts
-  that to 9.5% (₱53). An earlier order also means an earlier pick-up with less money in, so it needs its own analysis
-  (before the 4 Jan review).
-- **D6** (owner to decide): count the batch on the way's own sales in the next pick-up's money. On 1 Dec (03:38) it
-  would raise Batch 5's Suggested from ₱5,701 (32 pieces) to ₱9,054 (51 pieces), and move Batch 6's order-by from
-  about 13 Dec to 17 Dec.
+- **D6** (owner to decide): count the batch on the way's own sales in the next pick-up's money. On 1 Dec (03:38, under
+  the rules of that day) it would raise Batch 5's Suggested from ₱5,701 (32 pieces) to ₱9,054 (51 pieces), and move
+  Batch 6's order-by from about 13 Dec to 17 Dec.
 - **"A week" in the Minimum** could become an owner setting: at 10 days the Minimum rises 13 pieces (₱2,279) and
   Batch 5 turns short (1 Dec).
-- **Speed with many open balances**: the money odds are exact over every open balance (16 on 1 Dec; at 07:02 the
-  first `batch_plan` call took 0.17 s and `risk_report` 0.24 s live). Check the time again if many more buyers owe at
-  once.
-- **A backup supplier**: one supplier supplies everything (Risk: supplier and lines on Watch).
-- **Tax rate**: 0% until the accountant confirms (3% percentage tax for non-VAT sellers would be ₱913 on sales to
-  30 Nov (₱30,440), about ₱683 a month; 1 Dec 07:02).
-- **Late / Very late on Collectibles**: the thresholds show on Risk and the Scorecard (owner, manager); Collectibles
-  (everyone) still lists balances without them.
+- **Speed with many open balances**: the money odds are exact over every open balance (19 on 25 Dec), and now add up
+  three weeks instead of one. On a local copy of 25 Dec `batch_plan` took about 0.2 s, `risk_report` 0.4 s and
+  `home_today` 0.2 s. Check the time again if many more buyers owe at once.
+- **A backup supplier**: one supplier supplies everything (Risks: supplier and lines on Watch).
+- **Tax rate**: 0% until the accountant confirms (3% percentage tax for non-VAT sellers would be ₱1,648 on sales to 25 Dec,
+  about ₱1,064 a month).
 - **Whether staff see the stock-out line** (days of stock left, order-by): it shows no money, so it could be shown to
   staff; the owner hasn't decided.
 - Each page still crosses the Pacific (Philippines ↔ US East); moving Supabase and Vercel to Singapore would
@@ -600,12 +656,12 @@ the bottom. Commits on `main` hold the code for each step.
 - **Owed in days of sales and batch-arrival days** (owner to decide; found by the recompute, 7 Dec). The figure divides
   what is owed by all sales a day, but the usual 9 days is how long credit sales take to be paid: at the usual pace it
   settles near 7.4 days. Big batch-arrival days push it the wrong way: 29 Nov read Watch (12.03 days) with ₱7,880 owed
-  against ₱7,888 expected at the shop's usual pace; 22 Nov read On track (4.66) with ₱680 Late and ₱240 Very late; on
-  6 Dec ₱8,660 was owed against ₱7,670 expected, about ₱990 slower than usual. Option: keep the number on screen, but
-  rate it on "owed above the usual pace" plus Late / Very late. Risk and the Scorecard would change together. Also:
-  with no sale in the 30 days to a period's end, the figure and its colour are blank on both pages (nothing to divide
-  by), even with money still owed; if the owner wants, show "nothing sold in 30 days" with the amount owed, or rate it
-  Act now when money is owed and nothing sells.
+  against ₱7,888 expected at the shop's usual pace; 22 Nov read On track (4.66) with ₱680 Late and ₱240 Very late; on 6
+  Dec ₱8,660 was owed against ₱7,670 expected, about ₱990 slower than usual. Option: keep the number on screen, but rate
+  it on "owed above the usual pace" plus Late / Very late. Home, Risks and the Weekly review would change together.
+  Also: with no sale in the 30 days to a period's end, the figure and its colour are blank on all three pages (nothing
+  to divide by), even with money still owed; if the owner wants, show "nothing sold in 30 days" with the amount owed, or
+  rate it Act now when money is owed and nothing sells.
 - **Net sales a day, November against October** (−51%) compares a full month with October's 5 opening days. It passes
   by itself: Month → Last compares two full months from January (December against November). This month also counts
   today as a whole day (on 7 Dec at 06:21 December read −62% a day against November; on 6 full days −55%).
@@ -616,12 +672,12 @@ the bottom. Commits on `main` hold the code for each step.
 - **Is the manager a co-owner, or paid by a share of profit?** (owner). A co-owned business is taxed as a corporation;
   a profit share paid as pay is a running cost, which would lower profit (and EBITDA).
 - **A reseller pace in the plan.** Do it at the 4 Jan review, or once resellers buy in 2 or more separate weeks of a
-  month, and before the switch to the pace-based plan (about 28 Jan).
+  month, and before the switch to the pace-based plan (about 2 Feb).
   - Add the reseller pieces of the last 30 days ÷ 30 to the need, with no extra spare, and show them on Next batch.
   - Also leave resellers out of the devices' new buyers a day, which needs `batch_plan_at`.
   - If resellers came back every 14 days, leaving them out would under-order about 8 pods a batch.
-- **Opportunity cost and the Scorecard mix reseller and shop sales.** ₱ an empty day goes up about 6% for one
-  order, and the Scorecard's bridge reads a reseller order as "a lower price a piece". Split them if resellers
+- **Empty shelves and the Weekly review mix reseller and shop sales.** ₱ an empty day goes up about 6% for one
+  order, and the Weekly review's bridge reads a reseller order as "a lower price a piece". Split them if resellers
   become regular.
 - **How far below regular prices** (not built: "No need to complicate"). If wanted, store each sale line's regular
   price from then on and show it next to Reseller sales.

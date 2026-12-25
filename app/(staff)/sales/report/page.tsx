@@ -1,9 +1,10 @@
-// Sales → Finance → Report (owner only): one batch, compared with another (the one before it unless picked).
+// Sales → Reports → Batch report (owner only): one batch, compared with another (the one before it unless picked).
 // What it made, how fast it sold, when it earned back its cost, where each peso of net sales went, who still
 // owes, how each flavour sold, the statement side by side, and what to do next.
-// Totals come from the batch's statement (batch_statements + its expenses, exactly as on Finance → Batches);
+// Totals come from the batch's statement (batch_statements + its expenses, exactly as on Profit by batch);
 // each day's sales, the flavours, who owes and how it was paid come from batch_report
 // (supabase/migrations/20261125000000_batch_report.sql). The calculations are in lib/batch-report.ts.
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
@@ -12,12 +13,11 @@ import { Kpi, KpiGrid } from "@/components/Kpi";
 import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
-import { Topbar } from "@/components/Topbar";
 import { DayLines } from "@/components/report/DayLines";
 import { PartsBars, type PartsRow } from "@/components/report/PartsBars";
 import { BatchDateForm } from "@/components/finance/EditForms";
-import { FinanceNav } from "@/components/finance/FinanceNav";
 import { ReportPicker } from "@/components/report/ReportPicker";
+import { ReportTop } from "@/components/reports/ReportTop";
 import { SalesNav } from "@/components/sales/SalesNav";
 import { requireActiveStaff } from "@/lib/auth";
 import {
@@ -39,6 +39,7 @@ import { addDays, manilaToday } from "@/lib/time";
 import { batchStatement, loadBatchStatements, loadBatches, type Batch } from "../../restock/data";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Batch report" };
 
 type SP = { batch?: string; vs?: string; date?: string };
 type RealBatch = Batch & { id: string; batch_no: number; received_on: string };
@@ -123,7 +124,7 @@ export default async function BatchReportPage({ searchParams }: { searchParams: 
     body = (
       <EmptyState
         title="No batches yet."
-        text="The report compares batches. Order stock under Restock and tap Arrived when it comes; its report shows here once it has arrived."
+        text="The report compares batches. Order stock (Stock → Next batch) and tap Arrived when it comes: its report shows here from that day."
         action={
           <Link className="btn btn--money" href="/restock/order">
             <Icon name="plus" />
@@ -157,11 +158,10 @@ export default async function BatchReportPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <Topbar title="Batch report" />
+      <ReportTop title="Batch report" />
       <Main>
         <div className="stack stack-6 fin rpt">
-          <SalesNav current="finance" />
-          <FinanceNav current="report" profile={profile} />
+          <SalesNav current="reports" />
           {current && (
             <ReportPicker
               batches={batches.map((b) => ({ id: b.id, label: `Batch ${b.batch_no}` }))}
@@ -321,14 +321,14 @@ function Report({
         <ul className="rpt-notes">
           <li>
             From the app&apos;s own records, as of {asOf}. Each sale is matched to the batch its pieces came from, first in, first
-            out. The totals are the batch&apos;s statement on Finance → Batches.
+            out. The totals are the batch&apos;s statement on Profit by batch.
           </li>
           <li>
             Net profit so far = net sales − cost of the pieces sold − their share of shipping and restocking fees − the
             batch&apos;s expenses
             {taxRateBp > 0 ? " − the percentage tax estimate" : ""}
             {both.some((f) => f.st.countDiffs !== 0) ? " ± counts and losses" : ""}. Shares are owner {ownerShare} and manager {managerShare},
-            before general expenses: a guide, not a payout (what can be paid out is Safe to distribute on Overview).
+            before general expenses: a guide, not a payout (what can be paid out is Can pay out, on Money).
           </li>
           <li>
             Pace = pieces sold ÷ days from arrival to the last sale, both counted. Day 0 is the day the batch arrived.
@@ -604,7 +604,7 @@ function Tiles({ a, b, ownerShare, managerShare }: { a: BatchFigures; b: BatchFi
       </KpiGrid>
       <p className="t-sm muted">
         Shares are each batch&apos;s net profit so far split {ownerShare} : {managerShare}, before general expenses. They are a
-        guide, not a payout: what can be paid out is Safe to distribute (Finance → Overview).
+        guide, not a payout: what can be paid out is Can pay out, on Money.
       </p>
     </>
   );
@@ -742,7 +742,7 @@ function PaidAndOwed({ all }: { all: BatchFigures[] }) {
       </div>
       {a.st.owed > 0 && (
         <Link className="btn btn--secondary btn--sm rpt-action" href="/collectibles">
-          Open Collectibles
+          Collect on Owed
         </Link>
       )}
     </Section>
@@ -900,7 +900,7 @@ function NextSteps({ a, b, others, newestId }: { a: BatchFigures; b: BatchFigure
   if (a.st.owed > 0) {
     steps.push(
       <>
-        <strong>Collect the {pesos(a.st.owed)} still owed on {a.title}</strong> from {plural(a.owedBuyers, "buyer")} (Collectibles):{" "}
+        <strong>Collect the {pesos(a.st.owed)} still owed on {a.title}</strong> from {plural(a.owedBuyers, "buyer")} (Owed):{" "}
         {listing([...a.owed.slice(0, 6).map((o) => `${o.buyer} ${pesos(o.cents)}`), ...(a.owed.length > 6 ? [`${a.owed.length - 6} more`] : [])])}.
       </>,
     );
@@ -916,7 +916,7 @@ function NextSteps({ a, b, others, newestId }: { a: BatchFigures; b: BatchFigure
   }
   steps.push(
     <>
-      <strong>Check that all of {a.title}&apos;s costs are entered</strong> (Restock → Expenses, with {a.title} picked).
+      <strong>Check that all of {a.title}&apos;s costs are entered</strong> (Money → Expenses, with {a.title} picked).
       {b && b.st.expenseTotal > a.st.expenseTotal
         ? ` ${b.title} carries ${pesos(b.st.expenseTotal)} of expenses and ${a.title} ${pesos(a.st.expenseTotal)} so far; a missing cost makes ${a.title} look better than it is.`
         : ""}
@@ -942,14 +942,14 @@ function NextSteps({ a, b, others, newestId }: { a: BatchFigures; b: BatchFigure
         {b && b.pace !== null && b.sellDays !== null
           ? `; ${b.title} sold ${b.st.sold} in ${plural(b.sellDays, "day")} (${fmtPace(b.pace)} a day)`
           : ""}
-        . Restock → Reorder works out what to order from the last 28 days of sales.
+        . Stock → Next batch works out by when to order, and how much.
       </>,
     );
   }
   if (a.id === newestId && a.st.sold > 0 && a.st.left > 0 && a.st.left <= Math.max(3, Math.round(a.st.received * 0.1))) {
     steps.push(
       <>
-        <strong>Order the next batch now, and tap Arrived on it the day it comes</strong> (Restock → Order stock): {a.title} is
+        <strong>Order the next batch now, and tap Arrived on it the day it comes</strong> (Stock → Next batch → Order stock): {a.title} is
         almost sold out.
       </>,
     );
