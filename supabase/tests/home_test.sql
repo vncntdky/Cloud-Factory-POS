@@ -1,4 +1,4 @@
--- Home checks (25 Dec: 20261225020000_home.sql): Risk's to-do lines and Can pay out, home_report, Owed's late marks.
+-- Home checks (25 Dec: 20261225040000_home.sql): Risk's to-do lines and Can pay out, home_report, Owed's late marks.
 -- Included from pos_test.sql after owner_money_test.sql, whose helpers it uses with plan_test.sql's (pg_temp.p1_at,
 -- p1_batch, p1_sell, p1_keys). Fixtures are written as postgres with their own moments; Risk is read at 10:00 today
 -- (hm_at), two days to the minute after the newest batch came. Buyers are made up.

@@ -1,6 +1,6 @@
 -- Home (25 Dec 2026): one payout figure, the to-do lines and the first page's own numbers. The owner asked for a key
 -- dashboard; Home opens on what to do, the money, the next batch, this batch and the month (analysis/key-dashboard.md).
--- Builds on 20261225010000_order_by_spare.sql (the order-by day with its spare, the money odds over three weeks).
+-- Builds on 20261225030000_order_by_spare.sql (the order-by day with its spare, the money odds over three weeks).
 --
 -- * risk_at (Risks, Home and the Weekly review read risk_report):
 --   - payout: "Can we take money out?" had three answers (Safe to distribute, the suggested payout, "Hold payouts"). Now one,

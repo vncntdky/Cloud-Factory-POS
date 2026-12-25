@@ -1,12 +1,12 @@
-// End-to-end: Sales → Finance → Opportunity cost against mock-restock.js (its report fixtures block answers
+// End-to-end: Sales → Reports → Empty shelves (Opportunity cost until 25 Dec) against mock-restock.js (its report fixtures block answers
 // opportunity_report for the period asked for: the default Month view from e2e/fixtures/opportunity_report.month.json,
 // Week and Quarter from opportunity_report.json; the database's own answers, opportunity_at on the golden shop at
 // 30 Nov 18:45, Month This and Quarter This; e2e/fixtures/make.sh rebuilds them). Owner: package P5.
-// Owner and manager: the chip on Finance, the period chips (URL and the database call), the answer and the tiles,
+// Owner and manager: the way in from Reports, the period chips (URL and the database call), the answer and the tiles,
 // the reasons in order with their status words, each empty stretch (the 26-28 Nov paragraph says "Ordered late" and
 // then the supplier in one paragraph), other costs, a 360px phone and dark mode with no sideways scroll.
 // OPP=empty (mock and suite): opportunity_report.empty-now.json, the same shop at 27 Nov 18:45 (Month This), the shelf
-// empty since Thu 26 Nov 11:16 and Batch 3 due Sat 28 Nov 12:00: "The shelf is empty now" comes first. Staff: no chip,
+// empty since Thu 26 Nov 11:16 and Batch 3 due Sat 28 Nov 12:00: "The shelf is empty now" comes first. Staff: no way in,
 // the page says who it is for, and the data is never asked for. ROLE=owner|manager|cashier (the same as the mock's).
 // BASE / MOCK override the app and mock addresses (default 127.0.0.1:3100 and :54321).
 const { chromium } = require("playwright");
@@ -43,23 +43,24 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
 
   if (ROLE === "cashier") {
     const mark = (await getLog()).length;
-    await page.goto(`${B}/sales/pnl`, { timeout: 120000 });
-    check("no Opportunity cost chip", (await page.getByRole("link", { name: "Opportunity cost", exact: true }).count()) === 0);
+    await page.goto(`${B}/sales/reports`, { timeout: 120000 });
+    check("no Reports list, so no Empty shelves in it", (await page.getByText("This page is for owners and managers.").count()) === 1 && (await page.getByRole("link", { name: /Empty shelves/ }).count()) === 0);
     await page.goto(`${B}/sales/opportunity`, { timeout: 120000 });
-    check("the page says it is for owners and managers", (await page.getByText("Opportunity cost is for owners and managers.").count()) === 1);
+    check("the page says it is for owners and managers", (await page.getByText("This report is for owners and managers.").count()) === 1);
     check("the data was never asked for", (await oppCalls(mark)).length === 0, JSON.stringify(await oppCalls(mark)));
     return done();
   }
 
-  // The way in: Finance → the Opportunity cost chip.
-  await page.goto(`${B}/sales/pnl`, { timeout: 120000 });
-  const chip = page.locator("nav.fin-views").getByRole("link", { name: "Opportunity cost", exact: true });
-  check("Finance shows the Opportunity cost chip", (await chip.count()) === 1);
+  // The way in: Reports → Empty shelves.
+  await page.goto(`${B}/sales/reports`, { timeout: 120000 });
+  const row = page.locator("main").getByRole("link", { name: /^Empty shelves/ });
+  check("Reports lists Empty shelves, with what it answers", (await row.count()) === 1 && (await row.innerText()).replace(/\s+/g, " ").trim() === "Empty shelves What sold-out days cost, and why");
   let mark = (await getLog()).length;
-  await chip.click();
+  await row.click();
   await page.waitForURL(/\/sales\/opportunity/, { timeout: 120000 });
   await page.locator(".opp-answer").waitFor({ timeout: 120000 });
-  check("the chip is the current one", (await page.locator("nav.fin-views a[aria-current]").innerText()).trim() === "Opportunity cost");
+  check("Reports stays lit, with the way back to the list", (await page.locator('nav[aria-label="Sales"] a[aria-current="page"]').innerText()).trim() === "Reports"
+    && (await page.getByRole("link", { name: "Back to Reports" }).getAttribute("href")) === "/sales/reports" && (await page.title()) === "Empty shelves");
   let calls = await oppCalls(mark);
   check("it asks for This month by default", calls.some((c) => c.body.p_period === "month" && c.body.p_back === 0), JSON.stringify(calls.map((c) => c.body)));
 
@@ -77,7 +78,7 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
     check("…since when, so far, the batch due, and what the stretch costs if it comes then",
       t.slice(now).startsWith("The shelf is empty now, since Thu 26 Nov 11:16 (about ₱464 so far). Batch 3 is due Sat 28 Nov. If it comes on Sat 28 Nov 12:00, this empty stretch costs about ₱719 in all."),
       t.slice(now, now + 200));
-    check("…with a way to Restock", (await page.locator(".opp-now").getByRole("link", { name: "Open Restock" }).count()) === 1);
+    check("…with a way to the next batch", (await page.locator(".opp-now").getByRole("link", { name: "Open Next batch" }).getAttribute("href")) === "/restock");
     const first = (await page.locator(".opp-stretch").first().innerText()).replace(/\s+/g, " ");
     check("the open stretch runs to now", /^Thu 26 Nov 11:16 to now Batch 3 · 1\.3 days so far · about ₱464 /.test(first), first);
     check("…ordered late so far, and what it costs by the time the batch comes",
@@ -124,7 +125,7 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
   const actions = await lines.locator(".opp-line__action").allInnerTexts();
   check(
     "what to do, for Act now and Watch only",
-    actions.length === 2 && actions[0].includes("Order by the Order-by day on Restock") && actions[1].includes("Record every order with its day"),
+    actions.length === 2 && actions[0].includes("Order by the day on Stock → Next batch.") && actions[1].includes("Record every order with its day"),
     actions.join(" / "),
   );
   await page.getByText("Show as table").first().click();
@@ -155,8 +156,8 @@ const oppCalls = async (mark) => (await getLog()).slice(mark).filter((l) => l.rp
 
   // Other costs (This period only) and the "up to" hint.
   const other = (await page.locator("section", { has: page.getByRole("heading", { name: "Other costs" }) }).innerText()).replace(/\s+/g, " ");
-  check("the payout made too early, Act now: the plan's next batch (₱5,402) less the fund (₱1,750), of the ₱4,232 paid out",
-    /A payout made before the next order was covered Act now ₱3,652 of the ₱4,232 paid out on Wed 25 Nov\. The next batch costs about ₱5,402; the fund holds ₱1,750\./.test(other), other);
+  check("the payout made too early, Act now: the plan's next batch (₱4,029) less the fund (₱1,750), of the ₱4,232 paid out, and what to do",
+    /A payout made before the next order was covered Act now ₱2,279 of the ₱4,232 paid out on Wed 25 Nov\. The next batch costs about ₱4,029; the fund holds ₱1,750\. Set money aside for the next order before any payout\. ₱2,279/.test(other), other);
   check("money tied up in what buyers owe and in stock", /about ₱123 a month/.test(other) && /about ₱67 a month/.test(other), other);
   const upto = await page.locator(".opp-upto").innerText();
   check("the up-to hint, no colour", upto === "Up to ₱14,298 if thin shelves lose sales too." && (await page.locator(".opp-upto .chip").count()) === 0, upto);

@@ -17,7 +17,7 @@
 -- why and the oracle figure it uses. A rule change in M1-M4 that moves them (for example a minimum or maximum per batch)
 -- must update these figures too.
 -- 25 Dec: the order-by day keeps a spare, the money odds are the average of a slow, a usual and a fast week, and one payout
--- figure (20261225010000, 20261225020000). The figures they move are worked out again apart from the database, from the
+-- figure (20261225030000, 20261225040000). The figures they move are worked out again apart from the database, from the
 -- same records: fixtures/spare_20261225.py prints every one of them. Its one-week figures are the ones this file had.
 reset role;
 select pg_temp.clean_shop();

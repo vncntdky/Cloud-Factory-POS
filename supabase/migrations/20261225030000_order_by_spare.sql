@@ -1,6 +1,6 @@
 -- The order-by day keeps a spare, and the money odds use a slow, a usual and a fast week (25 Dec 2026). The owner asked for
 -- a key dashboard. Home will show these two figures first thing, so they are put right before it
--- (analysis/key-dashboard.md, section 3; Home itself is the next file, 20261225020000_home.sql).
+-- (analysis/key-dashboard.md, section 3; Home itself is the next file, 20261225040000_home.sql).
 --
 -- 1. The order-by day. It aimed at the average: ordered that day, a batch landed as the pods ran out on average, and since
 --    pods sell in bursts they ran out first 1 time in 2. Now it is the last moment when the pods on the shelf and on the

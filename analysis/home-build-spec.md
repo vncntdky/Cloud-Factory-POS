@@ -28,7 +28,7 @@ staff never see costs, profit, Home, Money or Reports; no `loading.tsx`; no new 
 Two migrations (each must be small enough to apply live in one call, under about 60 KB; full bodies of changed functions,
 copied from their latest version, changes marked `(25 Dec)`, the project's way):
 
-### 1a. `supabase/migrations/20261225010000_order_by_spare.sql`
+### 1a. `supabase/migrations/20261225030000_order_by_spare.sql`
 
 Start from the drafts in `dash/arch/` (`helpers.sql`, `order_at.sql`, `weeks.sql`, `cover.sql`, `new_batch_range_at.sql`,
 `new_batch_plan_at.sql`). They were installed on a copy of the live shop and give the consultant's figures: order by
@@ -40,7 +40,7 @@ Start from the drafts in `dash/arch/` (`helpers.sql`, `order_at.sql`, `weeks.sql
 - New keys: `target.order_at_pods`, `target.out_first_now`, `target.average_by`; `pace.swing`, `pace.days_seen`.
 - Helpers are internal: `search_path ''`, revoked from public, anon and authenticated, like the other `*_at` helpers.
 
-### 1b. `supabase/migrations/20261225020000_home.sql`
+### 1b. `supabase/migrations/20261225040000_home.sql`
 
 - **`risk_at`** (its `risk_at_base` body):
   - `payout`: one figure. `kept_for_batch_cents` = the largest of the reserve still kept, the next batch's Suggested cost

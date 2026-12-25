@@ -1,9 +1,9 @@
-// End-to-end: Sales → Finance → Scorecard against mock-restock.js. Its report fixtures block answers from e2e/fixtures/*.json,
+// End-to-end: Sales → Reports → Weekly review (the Scorecard until 25 Dec) against mock-restock.js. Its report fixtures block answers from e2e/fixtures/*.json,
 // the database's own answers on the golden shop at 30 Nov 18:45 (e2e/fixtures/make.sh): period_report and shelf_report
 // are This month whatever period is asked for (November, with October's 5 days before it: the profit bridge and the
 // changes a day show); opportunity_report follows the period: the Month view gets November's (shelf filled 41%, 72% in
 // October; credit share 83%), the Quarter (and the Week) the Quarter's (46%, nothing before it; 80%); risk_report is
-// the same moment (the order-by day Sat 28 Nov 01:11 shows as Fri 27 Nov, the deadline rule). SC=quarter (mock and
+// the same moment (the order-by day Wed 25 Nov 01:03 shows as Tue 24 Nov, the deadline rule). SC=quarter (mock and
 // suite): period_report.quarter.json and shelf_report.quarter.json, This quarter with no quarter before it (nothing to
 // compare with, no profit bridge). Both bridges are drawn a row a step (StepBridge): every step's label and amount
 // show on a 360px phone with nothing to scroll, in whole pesos that add up exactly to the totals shown (the Week chip
@@ -16,11 +16,11 @@
 // Batch 1 in Owners in and in Stock; Net profit says "before income tax". The owner's run (no SC) also checks the
 // reasons sentence itself (lib/scorecard.ts madeWhy, compiled on the fly) in cases no fixture reaches: buyers paying down
 // what they owed on either side of the gap, and parts that cancel out to the peso.
-// Owner and manager: the chip on Finance, the four reports asked for together (same period), the period chips (URL and
+// Owner and manager: the way in from Reports, the four reports asked for together (same period), the period chips (URL and
 // the database calls), the six sections in order, the bottom line (at most 3 sentences, status in words), the figures
-// of the fixtures, one link each to Opportunity cost and Risk, "too few days on the shelf to rank" for a short flavour,
-// no number from Opportunity cost's causes or Risk's odds, a 360px phone and dark mode with no sideways scroll.
-// Staff: no chip, the page says who it is for, and no report is asked for. ROLE=owner|manager|cashier (as the mock's).
+// of the fixtures, one link each to Empty shelves and Risks, "too few days on the shelf to rank" for a short flavour,
+// no number from Empty shelves' causes or Risks' odds, a 360px phone and dark mode with no sideways scroll.
+// Staff: no way in, the page says who it is for, and no report is asked for. ROLE=owner|manager|cashier (as the mock's).
 // BASE / MOCK override the app and mock addresses (default 127.0.0.1:3100 and :54321).
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -51,14 +51,14 @@ const addsUp = (rows) => {
   const v = rows.map((r) => pesoValue(r.slice(r.lastIndexOf(" ") + 1)));
   return v.length >= 2 && v.every(Number.isFinite) && v.slice(1, -1).reduce((a, b) => a + b, v[0]) === v[v.length - 1];
 };
-/** lib/scorecard.ts's pure functions, compiled on the fly with TypeScript's own transpiler (its runtime imports,
- *  lib/report-period, format and time, import nothing themselves), for sentences no fixture reaches. */
+/** lib/scorecard.ts's pure functions, compiled on the fly with TypeScript's own transpiler, with the modules it needs when
+ *  it runs (lib/report-period, risk, format and time), for sentences no fixture reaches. */
 const loadScorecard = () => {
   const ts = require("typescript");
   const path = require("path");
   const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "scorecard-"));
   try {
-    for (const f of ["scorecard", "report-period", "format", "time"]) {
+    for (const f of ["scorecard", "report-period", "risk", "format", "time"]) {
       const src = fs.readFileSync(path.join(__dirname, "..", "lib", `${f}.ts`), "utf8");
       const out = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
       fs.writeFileSync(path.join(dir, `${f}.js`), out.outputText);
@@ -93,10 +93,10 @@ const loadScorecard = () => {
 
   if (ROLE === "cashier") {
     const mark = (await getLog()).length;
-    await page.goto(`${B}/sales/pnl`, { timeout: 120000 });
-    check("no Scorecard chip", (await page.getByRole("link", { name: "Scorecard", exact: true }).count()) === 0);
+    await page.goto(`${B}/sales/reports`, { timeout: 120000 });
+    check("no Reports list, so no Weekly review in it", (await page.getByText("This page is for owners and managers.").count()) === 1 && (await page.getByRole("link", { name: /Weekly review/ }).count()) === 0);
     await page.goto(`${B}/sales/scorecard`, { timeout: 120000 });
-    check("the page says it is for owners and managers", (await page.getByText("The scorecard is for owners and managers.").count()) === 1);
+    check("the page says it is for owners and managers", (await page.getByText("The weekly review is for owners and managers.").count()) === 1);
     const calls = await reportCalls(mark);
     check("no report was asked for", calls.length === 0, JSON.stringify(calls.map((c) => c.rpc)));
     return done();
@@ -176,15 +176,18 @@ const loadScorecard = () => {
     }
   }
 
-  // The way in: Finance → the Scorecard chip.
-  await page.goto(`${B}/sales/pnl`, { timeout: 120000 });
-  const chip = page.locator("nav.fin-views").getByRole("link", { name: "Scorecard", exact: true });
-  check("Finance shows the Scorecard chip", (await chip.count()) === 1);
+  // The way in: Reports → Weekly review, the first in the list ("due" on Mondays, by the real day).
+  await page.goto(`${B}/sales/reports`, { timeout: 120000 });
+  const row = page.locator("main").getByRole("link", { name: /^Weekly review/ });
+  const monday = new Date(Date.now() + 8 * 3600000).getUTCDay() === 1;
+  check("Reports lists the Weekly review first, with what it answers", flat(await page.locator(".report-row").first().innerText()) === `Weekly review ${monday ? "due " : ""}How did the week or month go, and what to do`,
+    flat(await page.locator(".report-row").first().innerText()));
   let mark = (await getLog()).length;
-  await chip.click();
+  await row.click();
   await page.waitForURL(/\/sales\/scorecard/, { timeout: 120000 });
   await page.locator(".sc-bottom").waitFor({ timeout: 120000 });
-  check("the chip is the current one", (await page.locator("nav.fin-views a[aria-current]").innerText()).trim() === "Scorecard");
+  check("Reports stays lit, with the way back to the list", (await page.locator('nav[aria-label="Sales"] a[aria-current="page"]').innerText()).trim() === "Reports"
+    && (await page.getByRole("link", { name: "Back to Reports" }).getAttribute("href")) === "/sales/reports" && (await page.title()) === "Weekly review");
   let calls = await reportCalls(mark);
   const asked = (fn, period, back) => calls.some((c) => c.rpc === fn && c.body.p_period === period && c.body.p_back === back);
   check(
@@ -225,19 +228,21 @@ const loadScorecard = () => {
   check("the bottom line has 1 to 3 sentences", n >= 1 && n <= 3, String(n));
   const b = (await items.allInnerTexts()).map(flat);
   check(
-    "first: short for Batch 4 (the plan's ₱5,402) if paid at order (Watch)",
-    /^Watch Batch 4 will cost about ₱5,402 and the fund holds ₱1,750: ₱3,652 short if the supplier asks to be paid when you order\. Hold payouts, collect what is owed, or ask to pay on pick-up\. Risk/.test(b[0] || ""),
+    "first: short for Batch 4 (the plan's ₱4,029) if paid at order (Watch)",
+    /^Watch Batch 4 will cost about ₱4,029 and the fund holds ₱1,750: ₱2,279 short if the supplier asks to be paid when you order\. Hold payouts, collect what is owed, or ask to pay on pick-up\. Risks/.test(b[0] || ""),
     b[0],
   );
-  check("second: order Batch 4 today (Act now); its order-by day (Sat 28 Nov 01:11) reads Fri 27 Nov, as on Restock",
-    /^Act now Order Batch 4 today: its order-by day was Fri 27 Nov\. Restock/.test(b[1] || ""), b[1]);
-  // The Bottom line's links ("Risk →", "Restock →", …) are 44 px tall tap targets on a phone.
+  check("second: order Batch 4 today (Act now); its order-by day (Wed 25 Nov 01:03) reads Tue 24 Nov, as on Next batch",
+    /^Act now Order Batch 4 today: its order-by day was Tue 24 Nov\. Next batch/.test(b[1] || ""), b[1]);
+  const goes = await page.locator(".sc-bottom a.sc-go").evaluateAll((els) => els.map((a) => a.getAttribute("href")));
+  check("…each with its link: Risks, then Next batch", goes[0].startsWith("/sales/risk") && goes[1] === "/restock", goes.join(" "));
+  // The Bottom line's links ("Risks →", "Next batch →", …) are 44 px tall tap targets on a phone.
   const goH = await page.locator("a.sc-go").evaluateAll((els) => els.map((a) => Math.round(a.getBoundingClientRect().height)));
   check("every 'act on it' link (a.sc-go) is at least 44 px tall", goH.length >= 3 && goH.every((h) => h >= 44), goH.join(","));
   if (QUARTER)
     check(
       "third: nothing to compare profit with, so the shelf empty, the headline figure only (Act now)",
-      /^Act now The shelf had nothing to sell for 5\.4 days: about ₱2,565 of profit lost\. Opportunity cost/.test(b[2] || ""),
+      /^Act now The shelf had nothing to sell for 5\.4 days: about ₱2,565 of profit lost\. Empty shelves/.test(b[2] || ""),
       b[2],
     );
   else {
@@ -337,8 +342,8 @@ const loadScorecard = () => {
   );
   const heads = (await section("Shelf").locator(".chart__table thead th").allInnerTexts()).map(flat);
   check("the table's short heads: Day, Flavours, Pieces, Sales", heads.join(" | ").toLowerCase() === "day | flavours | pieces | sales", heads.join(" | "));
-  const opp = section("Shelf").locator(".sc-goline").getByRole("link", { name: /Opportunity cost/ });
-  check("one line to Opportunity cost: about ₱2,565", /Act now Profit lost to empty shelves: about ₱2,565 Opportunity cost/.test(flat(await section("Shelf").locator(".sc-goline").innerText())));
+  const opp = section("Shelf").locator(".sc-goline").getByRole("link", { name: /Empty shelves/ });
+  check("one line to Empty shelves: about ₱2,565", /Act now Profit lost to empty shelves: about ₱2,565 Empty shelves/.test(flat(await section("Shelf").locator(".sc-goline").innerText())));
   const oppHref = QUARTER ? "/sales/opportunity?period=quarter&back=0" : "/sales/opportunity?period=month&back=0";
   check("…linked for the same period", (await opp.getAttribute("href")) === oppHref, await opp.getAttribute("href"));
 
@@ -351,7 +356,7 @@ const loadScorecard = () => {
     col.includes(QUARTER ? "80% of this quarter's sales were sold on credit" : "83% of this month's sales were sold on credit"));
   check("the footnote: owed in days at the end of the period, still owed as of now",
     col.includes("Owed in days of sales is at the end of the period; Still owed is as of now, every sale not paid in full yet."));
-  // Owed in days of sales (period_report's owed_days): right after the lead, above the bars, with Risk's label, figure
+  // Owed in days of sales (period_report's owed_days): right after the lead, above the bars, with Risks' label, figure
   // (one decimal) and rule; This period, so "owe now". The period before's figure under it (none for the Quarter).
   const owedRow = flat(await section("Collections").locator(".sc-owed").innerText());
   check("Owed in days of sales 13.9 days Watch: what buyers owe now, ₱713 a day, On track up to 9 days",
@@ -401,19 +406,21 @@ const loadScorecard = () => {
       ? "₱12,181 of this quarter's profit isn't cash yet: ₱9,950 more owed by buyers, ₱2,231 more stock on the shelf and on the way. Cash from running the shop takes off the ₱5,039 of stock the owners paid the supplier for, as if the shop paid it; in the chart above, it shows under both Owners in and Stock."
       : "₱5,733 of November's profit isn't cash yet: ₱4,510 more owed by buyers, ₱1,223 more stock on the shelf and on the way."),
     madeWhy);
-  check("…the row and its sentence sit between the walk and Safe to distribute",
+  check("…the row and its sentence sit between the walk and Can pay out now",
     await section("Cash and payouts").evaluate((s) => {
       const [bridge, made, now] = [".step-bridge", ".sc-made", ".sc-now"].map((q) => s.querySelector(q));
       return !!(bridge && made && now && bridge.compareDocumentPosition(made) & Node.DOCUMENT_POSITION_FOLLOWING
         && made.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING);
     }));
-  check("Safe to distribute ₱0, reserve ₱8,000, owner capital ₱5,039", /Safe to distribute now .*₱0/.test(cash) && /Inventory reserve .*₱8,000/.test(cash) && /Owner capital .*₱5,039/.test(cash));
+  check("Can pay out ₱0 now and why (Batch 4 at the ₱8,000 set aside), ₱8,000 set aside for the next batch, owner capital ₱5,039",
+    cash.includes("Can pay out now cash less tax, suppliers and Batch 4 (₱8,000): nothing is left yet ₱0") && cash.includes("Set aside for the next batch kept back for the next order ₱8,000")
+      && /Owner capital .*₱5,039/.test(cash), cash.slice(cash.indexOf("Can pay out now"), cash.indexOf("Can pay out now") + 260));
   // Nothing is owed to the owner in the golden shop (owed_owner_cents 0), so no "Owed to the owner now" line, and no
   // "Paid back" step in the cash walk (repaid_cents 0).
   check("…no Owed to the owner line while nothing is owed, and no Paid back step", !/Owed to the owner now/.test(cash)
     && !(await bridges(section("Cash and payouts"))).flat().some((x) => /^Paid back /.test(x)), cash.slice(0, 300));
   const riskLine = flat(await section("Cash and payouts").locator(".sc-goline").innerText());
-  check("one line to Risk: the top risk", /^Act now Top risk: the shelf may empty before Batch 4 arrives, about ₱1,305 expected Risk/.test(riskLine), riskLine);
+  check("one line to Risks: the top risk", /^Act now Top risk: the shelf may empty before Batch 4 arrives, about ₱1,305 expected Risks/.test(riskLine), riskLine);
   check("…linked to the register", (await section("Cash and payouts").locator(".sc-goline a").getAttribute("href")) === "/sales/risk#register");
 
   // 6. Products.
@@ -438,26 +445,27 @@ const loadScorecard = () => {
   const few = flat(await prod.locator(".sc-toofew").innerText());
   check("…lists the short flavour with its rate", few.includes("BLXCK Signature Bubblegum 5.04 a day over 0.6 days · 3 pieces sold"), few.slice(0, 300));
 
-  // No number twice: nothing from Opportunity cost's causes and stretches or Risk's odds, concentration or hold.
+  // No number twice: nothing from Empty shelves' causes and stretches or Risks' odds, concentration or range.
   const all = await text();
-  // (₱3,652 is both Opportunity cost's payout figure and Risk's short at order, which the bottom line names. Risk's
-  // "Owed in days of sales" 13.9 days shows here on purpose since 7 Dec: the Scorecard has it at the end of each period,
-  // with Risk's label and rule, and for This period the two agree.)
+  // (₱2,279 is both Empty shelves' payout figure and Risks' short at order, which the bottom line names. Risks'
+  // "Owed in days of sales" 13.9 days shows here on purpose since 7 Dec: the Weekly review has it at the end of each
+  // period, with Risks' label and rule, and for This period the two agree.)
   const elsewhere = ["Ordered late", "No order day", "Supplier slower", "₱970", "₱2,430", "₱1,461", "₱135", "₱14,609", "₱14,298", "₱3,344",
-    "18.4%", "84.3%", "87.3%", "₱2,211", "14 buyers", "₱5,574", "₱4,474", "₱7,257"];
+    "17.8%", "44.8%", "49.9%", "₱6,810", "14 buyers", "₱4,055", "₱3,157", "₱7,203"];
   const found = elsewhere.filter((x) => all.includes(x));
-  check("no number from Opportunity cost's causes or Risk's odds", found.length === 0, found.join(", "));
+  check("no number from Empty shelves' causes or Risks' odds", found.length === 0, found.join(", "));
   check("no buyer names", !/Zed|Buyer \d|customer_name/.test(all));
   await page.getByText("How it's worked out").click();
   check("How it's worked out opens", (await text()).includes("Weeks run Monday to Sunday"));
-  check("How it's worked out: Late once 4 in 5 had been paid, Very late once 19 in 20 (as Help and Risk say)",
+  check("How it's worked out: Can pay out is the figure Home and Money have, by the same rule", (await text()).includes("Can pay out: the same figure as on Home and Money. Cash less tax, what is owed to suppliers and the next batch (its Suggested cost, or what is set aside when that is more), never above the profit kept, and ₱0 until the owner is paid back."));
+  check("How it's worked out: Late once 4 in 5 had been paid, Very late once 19 in 20 (as Help and Risks say)",
     (await text()).includes("Late once 4 in 5 had been paid, Very late once 19 in 20 had been paid and at least a week after Late (7 and 30 days until 10 are paid)."));
   await page.screenshot({ path: `${__dirname}/shots/scorecard-${ROLE}${QUARTER ? "-quarter" : ""}.png`, fullPage: true });
 
   // The links go where they say.
   await opp.click();
   await page.waitForURL(QUARTER ? /\/sales\/opportunity\?period=quarter&back=0/ : /\/sales\/opportunity\?period=month&back=0/, { timeout: 120000 });
-  check("Opportunity cost opens from the shelf line", true);
+  check("Empty shelves opens from the shelf line", true);
   await page.goBack();
   await page.locator(".sc-bottom").waitFor({ timeout: 120000 });
 
@@ -511,7 +519,7 @@ const loadScorecard = () => {
   check("Quarter keeps Last", asked("period_report", "quarter", 1));
   check("the picked chips are marked", (await page.locator('a.filter-chip[aria-current="true"]').allInnerTexts()).map((x) => x.trim()).join(" / ") === "Quarter / Last quarter");
   check(
-    "the Opportunity cost link keeps the period",
+    "the Empty shelves link keeps the period",
     (await section("Shelf").locator(".sc-goline a").getAttribute("href")) === "/sales/opportunity?period=quarter&back=1",
   );
 

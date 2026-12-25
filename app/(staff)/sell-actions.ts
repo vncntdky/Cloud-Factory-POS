@@ -6,6 +6,7 @@
 // sale (owner or manager) each item's price; the database checks every rule.
 // "Not paid yet" (unpaid) needs the buyer's name; the total then shows in Collectibles. A reseller sale is never
 // Not paid yet: it is paid at checkout.
+// Selling reservations goes through public.sell_reservations instead: the same sale, and it closes them with it.
 import { revalidatePath } from "next/cache";
 import { requireActiveStaff } from "@/lib/auth";
 import { friendlyError } from "@/lib/db-errors";
@@ -23,8 +24,8 @@ export type SaleInput = {
   ageVerified: boolean;
   /** Optional, except for unpaid sales. */
   customerName: string;
-  /** Selling a reservation: it closes with this sale. */
-  reservationId?: string | null;
+  /** The reservations being sold, all of one customer: they close with this sale. */
+  reservationIds?: string[];
   /** Reseller price (owners and managers): each item carries its price, no discount, the reseller's name, paid now. */
   reseller?: boolean;
 };
@@ -74,6 +75,10 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
     if (input.method === "unpaid") return { ok: false, error: "A reseller pays at checkout: pick how they paid." };
   }
   if (input.method === "unpaid" && !buyer) return { ok: false, error: "Add the buyer's name so you know who to collect from." };
+  const reservations = input.reservationIds ?? [];
+  if (!Array.isArray(reservations) || !reservations.every(isUuid)) {
+    return { ok: false, error: "Something went wrong. Please try again." };
+  }
   if (!input.ageVerified) return { ok: false, error: "Check the customer's ID first." };
 
   let staff;
@@ -83,23 +88,24 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
     return { ok: false, error: e instanceof Error ? e.message : "Sign in again." };
   }
 
-  const { data, error } = await staff.supabase.rpc("complete_sale", {
-    p: {
-      client_ref: input.clientRef,
-      items: input.items.map((i) => ({
-        product_id: i.productId,
-        quantity: i.quantity,
-        ...(reseller ? { price_cents: i.priceCents } : {}),
-      })),
-      discount_cents: input.discountCents,
-      payment_method: input.method,
-      tendered_cents: input.method === "cash" ? input.tenderedCents : null,
-      reference: input.method === "cash" || input.method === "unpaid" ? "" : input.reference.trim().slice(0, 60),
-      age_verified: input.ageVerified,
-      customer_name: buyer,
-      reseller,
-    },
-  });
+  const p = {
+    client_ref: input.clientRef,
+    items: input.items.map((i) => ({
+      product_id: i.productId,
+      quantity: i.quantity,
+      ...(reseller ? { price_cents: i.priceCents } : {}),
+    })),
+    discount_cents: input.discountCents,
+    payment_method: input.method,
+    tendered_cents: input.method === "cash" ? input.tenderedCents : null,
+    reference: input.method === "cash" || input.method === "unpaid" ? "" : input.reference.trim().slice(0, 60),
+    age_verified: input.ageVerified,
+    customer_name: buyer,
+    reseller,
+  };
+  const { data, error } = await (reservations.length > 0
+    ? staff.supabase.rpc("sell_reservations", { p, p_reservations: reservations })
+    : staff.supabase.rpc("complete_sale", { p }));
   if (error) return { ok: false, error: friendlyError(error) };
 
   const r = data as {
@@ -116,11 +122,6 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
   if (r.repeat) {
     const { data: saved } = await staff.supabase.from("sales").select("payment_method").eq("id", r.id).maybeSingle();
     if (saved) method = (saved as { payment_method: SaleMethod }).payment_method;
-  }
-  // A reservation sold here closes with this sale. The sale stands even if this fails (it can be
-  // cancelled from the product page).
-  if (input.reservationId && isUuid(input.reservationId)) {
-    await staff.supabase.rpc("close_reservation", { p_id: input.reservationId, p_sale: r.id });
   }
   // Stock counts on the register, the low-stock badge, today's sales and Collectibles all change.
   revalidatePath("/", "layout");

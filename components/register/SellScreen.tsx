@@ -1,5 +1,6 @@
-// Sell: the register, at /sell for everyone and at / for staff. Loads the active products, categories, the checkout rules
-// and the names of buyers who still owe (suggested in the buyer field, so the same person is spelled the same way).
+// Sell: the register, at /sell for everyone and at / for staff. Loads the active products, categories, the checkout rules,
+// the reservations and the names of buyers who still owe (suggested in the buyer field, so the same person is spelled the
+// same way).
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Main } from "@/components/Main";
@@ -7,14 +8,14 @@ import { Topbar } from "@/components/Topbar";
 import { Register, type RegisterProduct } from "@/components/register/Register";
 import { requireActiveStaff } from "@/lib/auth";
 import { buyerKey } from "@/lib/format";
-import { isUuid } from "@/lib/ids";
+import { heldPieces, type Hold } from "@/lib/holds";
 import { can } from "@/lib/permissions";
 import { eyebrowDate } from "@/lib/time";
 
-/** reservationId: selling a reservation (/sell?reservation=…); anything that isn't one is left out. */
+/** reservationId: Sell was tapped on that reservation (a product's Reserved card opens /sell?reservation=…). */
 export async function SellScreen({ reservationId }: { reservationId?: string }) {
   const { supabase, profile } = await requireActiveStaff();
-  const [products, categories, settings, owed, held, selling] = await Promise.all([
+  const [products, categories, settings, owed, held] = await Promise.all([
     supabase
       .from("products")
       .select("id, brand, name, variant, barcode, price_cents, on_hand, category_id, photo_path")
@@ -25,20 +26,11 @@ export async function SellScreen({ reservationId }: { reservationId?: string }) 
     supabase.from("categories").select("id, name").eq("active", true).order("sort_order").order("name"),
     supabase.from("settings").select("min_age, staff_discount_limit_cents, allow_negative_stock").maybeSingle(),
     supabase.rpc("collectibles"),
-    supabase.from("reservations").select("product_id, qty").eq("status", "active"),
-    isUuid(reservationId)
-      ? supabase
-          .from("reservations")
-          .select("id, product_id, qty, customer_name")
-          .eq("id", reservationId)
-          .eq("status", "active")
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
+    supabase.from("reservations").select("id, product_id, qty, customer_name").eq("status", "active").order("created_at"),
   ]);
-  const reservedBy = new Map<string, number>();
-  for (const r of (held.data ?? []) as { product_id: string; qty: number }[])
-    reservedBy.set(r.product_id, (reservedBy.get(r.product_id) ?? 0) + r.qty);
-  const sell = selling.data as { id: string; product_id: string; qty: number; customer_name: string } | null;
+  const holds: Hold[] = ((held.data ?? []) as { id: string; product_id: string; qty: number; customer_name: string }[]).map(
+    (r) => ({ id: r.id, productId: r.product_id, qty: r.qty, customerName: r.customer_name }),
+  );
   const s = settings.data as { min_age: number; staff_discount_limit_cents: number; allow_negative_stock: boolean } | null;
   const canEditProducts = can(profile, "editProducts");
   const buyerNames = new Map<string, string>();
@@ -74,11 +66,10 @@ export async function SellScreen({ reservationId }: { reservationId?: string }) 
           <Register
             products={((products.data ?? []) as Omit<RegisterProduct, "reserved">[]).map((p) => ({
               ...p,
-              reserved: reservedBy.get(p.id) ?? 0,
+              reserved: heldPieces(holds, p.id),
             }))}
-            reservation={
-              sell ? { id: sell.id, productId: sell.product_id, qty: sell.qty, customerName: sell.customer_name } : null
-            }
+            holds={holds}
+            reservationId={reservationId}
             categories={(categories.data ?? []) as { id: string; name: string }[]}
             minAge={s?.min_age ?? 18}
             discountLimitCents={can(profile, "unlimitedDiscount") ? null : (s?.staff_discount_limit_cents ?? 0)}

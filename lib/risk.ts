@@ -20,7 +20,7 @@ export type RiskReport = {
       p_short: number; e_short_cents: number; wait_days: number; wait_cost_cents: number };
     what_if: { fast_delivery_p_short: number; slow_collections_p_short: number };
     status: { at_order: Rag; pickup: Rag; wait: Rag };
-    // Home's Next batch card (20261225020000; absent in older reports): the plan's order, or what is on the way. The
+    // Home's Next batch card (20261225040000; absent in older reports): the plan's order, or what is on the way. The
     // order-by day and the pods to order at are null with a batch on the way; expected_on and days_late only then.
     pods?: number; devices?: number; order_by?: string | null; order_by_status?: Rag; order_at_pods?: number | null;
     pods_left?: number | null; expected_on?: string | null; days_late?: number | null };
@@ -45,7 +45,7 @@ export type RiskReport = {
     last_release: { cents: number; on: string } | null; status: { suggested: Rag; reserve: Rag };
     // Owed to the owner (20261208000000; absent in older reports): payouts wait until it is ₱0.
     owed_owner_cents?: number; can_pay_back_cents?: number; reserve_due?: boolean;
-    // The one payout figure (20261225020000; absent in older reports). kept_for_batch_cents: the largest of the reserve
+    // The one payout figure (20261225040000; absent in older reports). kept_for_batch_cents: the largest of the reserve
     // still kept and the next batch's Suggested and Minimum (reserve_for). can_pay_out_cents = 0 while the owner is owed,
     // else max(0, the lower of the profit kept and cash − tax not yet paid − owed to suppliers − kept_for_batch_cents);
     // owner_cents + manager_cents = it. why: what makes it ₱0, else null. safe_cents stays what the app allows.
@@ -54,7 +54,7 @@ export type RiskReport = {
   concentration: { suppliers: number; top_supplier_share: number | null; lines_on_shelf: number; lines: string[];
     week_without_delivery_cents: number | null; status: { supplier: Rag; lines: Rag } };
   tax: { rate_bp: number; confirmed: boolean; at_3pct_to_date_cents: number; at_3pct_month_cents: number; status: Rag };
-  // Home's lines, already in order: Act now first (20261225020000; absent in older reports).
+  // Home's lines, already in order: Act now first (20261225040000; absent in older reports).
   to_do?: ToDo[];
 };
 

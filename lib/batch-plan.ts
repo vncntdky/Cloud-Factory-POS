@@ -30,7 +30,7 @@ export type BatchPlan = {
       order_gaps: number; need_gaps: 4; spread_pct: number | null; need_spread_pct: 25; met: boolean; about: string | null } };
   current_batch: { batch_id: string; batch_no: number; arrived_at: string; days_on_shelf: number } | null;
   // swing: how much more the pods sold a day vary than pure luck gives (variance ÷ average), over days_seen full days that
-  // began with pods on the shelf (25 Dec, 20261225010000; absent in older plans).
+  // began with pods on the shelf (25 Dec, 20261225030000; absent in older plans).
   pace: { pods: number; devices: number; pods_history: number | null; waiting_buyers: number; new_buyers_a_day: number | null; guess: boolean;
     swing?: number | null; days_seen?: number | null };
   delivery: { lead_days: number; lead_sd: number; lo_days: number; hi_days: number; measured: number; guess: boolean; rhythm_days: number };

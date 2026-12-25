@@ -6,6 +6,8 @@
 // wait under a closed fold. Prices shown here are for the cashier; the database prices the sale again when it's
 // completed. Owners and managers can tick Reseller price and type each price, paid at checkout (no "Not paid yet");
 // the database checks them.
+// Sell on a reservation puts its pieces in the cart; one sale can take several of the same customer (lib/holds.ts), and
+// the database closes each one with the sale.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -19,6 +21,7 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
   SALE_METHODS,
+  buyerKey,
   centsToInput,
   pesos,
   pesos2,
@@ -26,6 +29,7 @@ import {
   toCents,
   type SaleMethod,
 } from "@/lib/format";
+import { customerHolds, heldPieces, sellHold, withoutHeld, type Hold } from "@/lib/holds";
 import { photoThumb } from "@/lib/photos";
 
 export type RegisterProduct = {
@@ -54,8 +58,10 @@ export type RegisterProps = {
   canResell: boolean;
   /** Buyers who still owe, suggested in the buyer field. */
   buyerNames: string[];
-  /** Selling a reservation (/sell?reservation=…): its pieces go in the cart and are free to sell. */
-  reservation?: { id: string; productId: string; qty: number; customerName: string } | null;
+  /** Every active reservation, oldest first. */
+  holds: Hold[];
+  /** Sell tapped on a reservation (/sell?reservation=…): its pieces go in the cart and are free to sell. */
+  reservationId?: string | null;
 };
 
 type Line = { id: string; qty: number };
@@ -94,7 +100,8 @@ export function Register({
   canEditProducts,
   canResell,
   buyerNames,
-  reservation = null,
+  holds,
+  reservationId = null,
 }: RegisterProps) {
   const router = useRouter();
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -107,9 +114,14 @@ export function Register({
   const deferredQuery = useDeferredValue(query);
   const [category, setCategory] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
+  /** The reservations Sell was tapped on, saved with the cart. */
+  const [holdIds, setHoldIds] = useState<string[]>([]);
+  /** The customer whose reserved pieces left the cart when Sell was tapped for another one. */
+  const [putBack, setPutBack] = useState<string | null>(null);
   const [clientRef, setClientRef] = useState<string>("");
 
-  const [buyer, setBuyer] = useState("");
+  /** null: nothing typed, so a reservation's customer shows (see `buyer`). */
+  const [typedBuyer, setBuyer] = useState<string | null>(null);
   const [discount, setDiscount] = useState("");
   const [method, setMethod] = useState<SaleMethod>("cash");
   const [tendered, setTendered] = useState("");
@@ -128,47 +140,65 @@ export function Register({
   const sheetRef = useRef<HTMLDialogElement>(null);
   const doneRef = useRef<HTMLDialogElement>(null);
 
-  // The cart survives a reload (per device). Lines for products that are gone are dropped.
+  // The cart survives a reload (per device), and so do the reservations being sold from it, so Sell on a second one for
+  // the same customer adds to the first. Lines for products that are gone are dropped; reservations closed since (on
+  // another phone) no longer count, and their pieces stay in the cart as ordinary ones.
   useEffect(() => {
+    let cart: Line[] = [];
+    let ids: string[] = [];
+    let ref = "";
     try {
-      const saved = JSON.parse(localStorage.getItem(CART_KEY) ?? "null") as { ref?: string; lines?: Line[] } | null;
-      if (saved?.lines?.length) setLines(saved.lines.filter((l) => byId.has(l.id) && l.qty > 0));
-      setClientRef(saved?.ref || newRef());
+      const saved = JSON.parse(localStorage.getItem(CART_KEY) ?? "null") as { ref?: string; lines?: Line[]; holds?: string[] } | null;
+      cart = (saved?.lines ?? []).filter((l) => byId.has(l.id) && l.qty > 0);
+      ids = saved?.holds ?? [];
+      ref = saved?.ref ?? "";
     } catch {
-      setClientRef(newRef());
+      /* nothing usable saved: start with an empty cart */
     }
+    // Sell was tapped on a reservation: its pieces go in the cart; the customer's name follows (`buyer`).
+    const hold = holds.find((h) => h.id === reservationId && byId.has(h.productId));
+    if (hold) {
+      const next = sellHold(holds, hold, cart, ids);
+      cart = next.lines;
+      ids = next.tapped;
+      setPutBack(next.putBack);
+      // Drop ?reservation= so a reload keeps the cart as it is.
+      router.replace("/sell", { scroll: false });
+    }
+    setLines(cart);
+    setHoldIds(ids);
+    setClientRef(ref || newRef());
     // Only on first load: later product changes are reconciled at checkout by the database.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (!clientRef) return;
     try {
-      localStorage.setItem(CART_KEY, JSON.stringify({ ref: clientRef, lines }));
+      localStorage.setItem(CART_KEY, JSON.stringify({ ref: clientRef, lines, holds: holdIds }));
     } catch {
       /* storage blocked: the cart still works for this page */
     }
-  }, [clientRef, lines]);
+  }, [clientRef, lines, holdIds]);
 
   const qtyOf = (id: string) => lines.find((l) => l.id === id)?.qty ?? 0;
 
-  // A reservation being sold: its customer's pieces are free for this sale.
-  const [selling, setSelling] = useState(reservation);
+  /** Selling a reservation: everything reserved for that customer (else empty). All of it is free for this sale, not only
+   *  the last one tapped, and the ones whose product is in the cart (`selling`) close with it. */
+  const theirs = customerHolds(holds, holdIds, lines);
+  const selling = theirs.filter((h) => qtyOf(h.productId) > 0);
+  const heldFor = selling[0]?.customerName ?? null;
+  const buyer = typedBuyer ?? heldFor ?? "";
+  /** Reserved pieces of a product that are for other customers. */
+  const heldForOthers = (p: RegisterProduct) => p.reserved - heldPieces(theirs, p.id);
   /** Pieces that can go in this sale: on the shelf, minus what's held for other customers. */
-  const free = (p: RegisterProduct) => p.on_hand - p.reserved + (selling && selling.productId === p.id ? selling.qty : 0);
-  useEffect(() => {
-    if (!reservation || !byId.has(reservation.productId)) return;
-    setLines((ls) =>
-      ls.some((l) => l.id === reservation.productId)
-        ? ls.map((l) => (l.id === reservation.productId ? { ...l, qty: Math.max(l.qty, reservation.qty) } : l))
-        : [...ls, { id: reservation.productId, qty: reservation.qty }],
-    );
-    setBuyer(reservation.customerName);
-    // Once, when the register opens for a reservation.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const free = (p: RegisterProduct) => p.on_hand - heldForOthers(p);
+  /** Fewer pieces in the cart than the customer reserved: these stay reserved after the sale. The database takes only the
+   *  pieces sold off the reservation, because the rest is still promised (maybe paid for); ✕ on the product cancels it. */
+  const staysReserved = (id: string) => Math.max(0, heldPieces(selling, id) - qtyOf(id));
+  /** "Not now": their reserved pieces go out of the cart and stay reserved. */
   function stopSelling() {
-    setSelling(null);
-    router.replace("/sell", { scroll: false });
+    setLines(withoutHeld(lines, selling));
+    setHoldIds([]);
   }
 
   function add(p: RegisterProduct, n = 1) {
@@ -177,8 +207,8 @@ export function Register({
       toast({
         text:
           free(p) <= 0
-            ? `${productLabel(p)} is ${p.reserved > 0 && p.on_hand > 0 ? "all reserved" : "out of stock"}`
-            : `Only ${free(p)} of ${productLabel(p)} free to sell${p.reserved > 0 ? ` (${p.reserved} reserved)` : ""}`,
+            ? `${productLabel(p)} is ${heldForOthers(p) > 0 && p.on_hand > 0 ? "all reserved" : "out of stock"}`
+            : `Only ${free(p)} of ${productLabel(p)} free to sell${heldForOthers(p) > 0 ? ` (${heldForOthers(p)} reserved)` : ""}`,
         icon: "alert",
       });
       return false;
@@ -190,15 +220,22 @@ export function Register({
     return true;
   }
 
+  /** Takes a product out. If it was reserved, this sale no longer sells that reservation, even if the product is
+   *  added again (it may be for someone else); the customer's others in the cart are still being sold. */
+  function remove(id: string) {
+    setLines((ls) => ls.filter((l) => l.id !== id));
+    setHoldIds(selling.filter((h) => h.productId !== id).map((h) => h.id));
+  }
+
   function setQty(id: string, qty: number) {
     if (qty <= 0) {
-      setLines((ls) => ls.filter((l) => l.id !== id));
+      remove(id);
       return;
     }
     const p = byId.get(id);
     if (p && !allowNegative && qty > free(p)) {
       toast({
-        text: `Only ${free(p)} of ${productLabel(p)} free to sell${p.reserved > 0 ? ` (${p.reserved} reserved)` : ""}`,
+        text: `Only ${free(p)} of ${productLabel(p)} free to sell${heldForOthers(p) > 0 ? ` (${heldForOthers(p)} reserved)` : ""}`,
         icon: "alert",
       });
       return;
@@ -213,19 +250,24 @@ export function Register({
       add(p);
       return;
     }
-    setLines((ls) => ls.filter((l) => l.id !== p.id));
+    const before = holdIds;
+    remove(p.id);
     toast({
       text: `Removed ${productLabel(p)}`,
       icon: "trash",
       duration: 3000,
       actionLabel: "Undo",
-      onAction: () => setLines((ls) => (ls.some((l) => l.id === p.id) ? ls : [...ls, { id: p.id, qty: q }])),
+      onAction: () => {
+        setLines((ls) => (ls.some((l) => l.id === p.id) ? ls : [...ls, { id: p.id, qty: q }]));
+        setHoldIds(before);
+      },
     });
   }
 
   function clearCart() {
     setLines([]);
-    setBuyer("");
+    setHoldIds([]);
+    setBuyer(null);
     setDiscount("");
     setTendered("");
     setReference("");
@@ -348,6 +390,8 @@ export function Register({
   const pickPayment = resell && method === "unpaid";
   const unpaid = method === "unpaid" && !resell;
   const buyerName = buyer.trim().replace(/\s+/g, " ");
+  // Reserved pieces are sold in their customer's name (or with no name): the database refuses another one.
+  const wrongBuyer = heldFor !== null && buyerName !== "" && buyerKey(buyerName) !== buyerKey(heldFor);
   // Tiles get a photo area once any product has a photo, so the grid stays even.
   const showPhotos = useMemo(() => products.some((p) => p.photo_path), [products]);
 
@@ -368,9 +412,11 @@ export function Register({
                   ? "Cash received is less than the total"
                   : unpaid && !buyerName
                     ? "Add the buyer's name for a sale that isn't paid yet"
-                    : !ageOk
-                      ? `Confirm the customer is ${minAge}+`
-                      : null;
+                    : wrongBuyer
+                      ? `These pieces are reserved for ${heldFor}. Put that name back, or take them out of the cart`
+                      : !ageOk
+                        ? `Confirm the customer is ${minAge}+`
+                        : null;
 
   function openCheckout() {
     if (cart.length === 0) return;
@@ -396,7 +442,7 @@ export function Register({
       reference,
       ageVerified: ageOk,
       customerName: buyerName,
-      reservationId: selling?.id ?? null,
+      reservationIds: selling.map((h) => h.id),
     }).catch(() => ({ ok: false as const, error: "Couldn't reach the server. Check your connection and try again." }));
     setBusy(false);
     if (!res.ok) {
@@ -414,7 +460,6 @@ export function Register({
       reseller: res.reseller,
     });
     clearCart();
-    if (selling) stopSelling();
     router.refresh();
   }
 
@@ -437,7 +482,7 @@ export function Register({
         data-qty={q || undefined}
         aria-pressed={q > 0}
         aria-disabled={soldOut || undefined}
-        aria-label={`${productLabel(p)}, ${pesos(p.price_cents)}, ${out ? "none free to sell" : `${avail} free to sell`}${p.reserved > 0 ? `, ${p.reserved} reserved` : ""}${q ? `, ${q} in cart, tap to remove` : ""}`}
+        aria-label={`${productLabel(p)}, ${pesos(p.price_cents)}, ${out ? "none free to sell" : `${avail} free to sell`}${heldForOthers(p) > 0 ? `, ${heldForOthers(p)} reserved` : ""}${q ? `, ${q} in cart, tap to remove` : ""}`}
         onClick={() => toggle(p)}
       >
         {showPhotos && (
@@ -459,7 +504,7 @@ export function Register({
             <Money cents={p.price_cents} />
           </span>
           <span className={`product-tile__stock${out ? " is-out" : low ? " is-low" : ""}`}>
-            {out ? (p.reserved > 0 && p.on_hand > 0 ? "Reserved" : "Out") : `${avail} left`}
+            {out ? (heldForOthers(p) > 0 && p.on_hand > 0 ? "Reserved" : "Out") : `${avail} left`}
           </span>
         </span>
         <span className="product-tile__qty" aria-hidden="true">
@@ -488,6 +533,7 @@ export function Register({
               <Money cents={priceOf(l.product)} /> each
               {resell && typedCents(l.product) !== null && " · reseller"}
               {!allowNegative && l.qty >= l.product.on_hand && " · last in stock"}
+              {staysReserved(l.id) > 0 && ` · ${staysReserved(l.id)} more stay${staysReserved(l.id) === 1 ? "s" : ""} reserved`}
             </span>
           </div>
           <div className="qty" role="group" aria-label={`Quantity of ${productLabel(l.product)}`}>
@@ -517,18 +563,35 @@ export function Register({
   return (
     <div className="register">
       <div className="register__shop stack">
-        {selling && byId.has(selling.productId) && (
+        {heldFor !== null && (
           <div className="notice notice--info" role="status">
             <Icon name="bag" />
-            <div className="grow">
+            <div>
               <p className="notice__title">
-                Selling {selling.customerName}&apos;s reservation: {productLabel(byId.get(selling.productId)!)} × {selling.qty}
+                Selling {heldFor}&apos;s reservation{selling.length > 1 ? "s" : ""}
               </p>
-              <p>It&apos;s in the cart with their name. The reservation closes when you charge.</p>
+              {cart
+                .filter((l) => heldPieces(selling, l.id) > 0)
+                .map((l) => (
+                  <p key={l.id}>
+                    {productLabel(l.product)} ×&nbsp;{Math.min(l.qty, heldPieces(selling, l.id))}
+                    {staysReserved(l.id) > 0 && ` of ${heldPieces(selling, l.id)}`}
+                  </p>
+                ))}
+              <p>
+                {cart.some((l) => staysReserved(l.id) > 0)
+                  ? "The rest stays reserved."
+                  : selling.length > 1
+                    ? "They close when you charge."
+                    : "It closes when you charge."}
+              </p>
+              {putBack && <p>{putBack}&apos;s pieces are out of the cart. They stay reserved.</p>}
             </div>
-            <button type="button" className="text-btn" onClick={stopSelling}>
-              Not now
-            </button>
+            <div className="notice__actions">
+              <button type="button" className="text-btn" onClick={stopSelling}>
+                Not now
+              </button>
+            </div>
           </div>
         )}
         <form className="search search--lg" role="search" onSubmit={onSearchSubmit}>
@@ -800,7 +863,7 @@ export function Register({
               list={buyerNames.length > 0 ? "co-buyer-names" : undefined}
               value={buyer}
               onChange={(e) => setBuyer(e.target.value)}
-              aria-invalid={((unpaid || resell) && !buyerName && buyer !== "") || undefined}
+              aria-invalid={wrongBuyer || ((unpaid || resell) && !buyerName && buyer !== "") || undefined}
               aria-describedby="co-buyer-hint"
             />
             {buyerNames.length > 0 && (

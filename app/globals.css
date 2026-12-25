@@ -1925,6 +1925,11 @@ a.kpi--due::after { background: var(--mint-ink); }
 }
 .app--flow .toast-region,
 .toast-region--above-bar { bottom: calc(var(--safe-bottom) + 96px); }
+/* Phones: the action bar sits on top of the tab bar, so clear both. :has() rather than the class above, which is set
+   when the toast is shown: the bar can come with the toast (the first scan of a sale) or after it. */
+@media (max-width: 767.98px) {
+  .app:not(.app--flow):has(.actionbar) .toast-region { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 96px); }
+}
 .toast {
   display: flex;
   align-items: center;

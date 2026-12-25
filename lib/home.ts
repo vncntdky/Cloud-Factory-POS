@@ -1,6 +1,6 @@
 // Home (/, owners and managers): home_report()'s type, and the page's words. What to do, Can pay out and the next batch
 // come from home_today() (lib/risk.ts). Every rule and status is worked out in the database
-// (supabase/migrations/20261225020000_home.sql); these functions only put them in words. Pure: "today", "so far" and
+// (supabase/migrations/20261225040000_home.sql); these functions only put them in words. Pure: "today", "so far" and
 // "3 days late" are counted from the report's own day, so the page reads the same however late it is opened.
 import { podsDevices } from "./batch-plan";
 import { pesos } from "./format";

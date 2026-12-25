@@ -1,8 +1,8 @@
-// End-to-end: the owner's batch report (Sales → Finance → Report) against mock-restock.js with REPORT=1 (two
-// batches), or REPORT=3 (three, the newest with nothing sold: All batches). Owner: the way in from Finance and from a batch's page, the picker (another batch, nothing to compare),
+// End-to-end: the owner's batch report (Sales → Reports → Batch report) against mock-restock.js with REPORT=1 (two
+// batches), or REPORT=3 (three, the newest with nothing sold: All batches). Owner: the way in from Reports and from a batch's page, the picker (another batch, nothing to compare),
 // tiles, both day-by-day charts with their readout (pointer and keys), bars drawn to scale, flavours, statement,
 // next steps, a 360px phone and dark mode with no sideways scroll, the database asked for both batches.
-// Managers and staff: no way in, and the page says it is for the owner. ROLE=owner|manager|cashier.
+// Managers and staff: no way in (a manager's Reports list has no Batch report), and the page says it is for the owner. ROLE=owner|manager|cashier.
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -27,8 +27,13 @@ const B3 = "bbbbbbbb-0000-4000-8000-000000000003";
   const text = async () => (await page.locator("main").innerText()).replace(/\s+/g, " ");
 
   if (ROLE !== "owner") {
-    await page.goto(`${B}/sales/pnl`);
-    check("no Report chip on Finance", (await page.getByRole("link", { name: "Report", exact: true }).count()) === 0);
+    await page.goto(`${B}/sales/reports`);
+    if (ROLE === "manager") {
+      const names = (await page.locator(".report-row .list-row__title > span:first-child").allInnerTexts()).map((x) => x.trim());
+      check("Reports lists every report but the Batch report", names.length === 8 && !names.includes("Batch report") && (await page.locator('main a[href^="/sales/report?"], main a[href="/sales/report"]').count()) === 0, names.join(" / "));
+    } else {
+      check("Reports is for owners and managers: no list, no Batch report", (await page.getByText("This page is for owners and managers.").count()) === 1 && (await page.locator(".report-row").count()) === 0);
+    }
     await page.goto(`${B}/restock/batches/${B1}`);
     check("no Report button on a batch's page", (await page.getByRole("link", { name: /Batch 1 report/ }).count()) === 0);
     await page.goto(`${B}/sales/report`);
@@ -84,12 +89,13 @@ const B3 = "bbbbbbbb-0000-4000-8000-000000000003";
     return;
   }
 
-  // The way in: Finance → Report.
-  await page.goto(`${B}/sales/pnl`);
-  await page.getByRole("link", { name: "Report", exact: true }).click();
+  // The way in: Reports → Batch report.
+  await page.goto(`${B}/sales/reports`);
+  await page.getByRole("link", { name: /^Batch report/ }).click();
   await page.waitForURL(/\/sales\/report$/, { waitUntil: "commit" });
   await page.getByRole("heading", { name: "How fast it sold" }).waitFor();
-  check("Finance → Report opens the batch report", true);
+  check("Reports → Batch report opens it, with Reports lit and the way back to the list", (await page.locator('nav[aria-label="Sales"] a[aria-current="page"]').innerText()).trim() === "Reports"
+    && (await page.getByRole("link", { name: "Back to Reports" }).getAttribute("href")) === "/sales/reports");
   const batchSel = page.getByLabel("Batch", { exact: true });
   const vsSel = page.getByLabel("Compare with");
   check("it starts on the newest batch, compared with the one before", (await batchSel.inputValue()) === B2 && (await vsSel.inputValue()) === B1);

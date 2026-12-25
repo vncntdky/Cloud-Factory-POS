@@ -52,6 +52,11 @@ under Help & SOPs).
   `sales.reseller` is the only new column. Reports: `sales_summary.reseller` and `finance_totals` `reseller_*`
   (inside net and cogs). Paces leave reseller orders out: `plan_sale_lines_at` (plan, Risk) and `sales_pace`
   (Restock's stock by product).
+- **Reservations** (pieces held for a customer; `20261225010000_sell_reservations.sql`, `lib/holds.ts`, SOP 7):
+  `sell_reservations(p, p_reservations)` makes the sale (`complete_sale`) and closes every reservation it fulfils as
+  sold with that sale's id, all of one customer (buyer key); a sale that would close another customer's is refused.
+  Fewer pieces than held: `qty` goes down by the pieces sold, the rest stays active. The cart remembers the reservations
+  Sell was tapped on; `close_reservation` is for cancelling.
 - **Landed cost** per piece = its cost + the batch's restocking fees (shipping, tax, MOOE, other) ÷ pieces received.
 - **Finance** (`supabase/migrations/20261118000000_finance.sql`, `lib/finance.ts`, Sales → Finance):
   - Profit & loss is accrual; cash flow is cash; balance: cash + receivables + inventory + stock on the way =
@@ -129,12 +134,12 @@ under Help & SOPs).
    the shop's own data). The owner asked for this. Its analyses go in `analysis/`.
 1. **Migration**: `supabase/migrations/YYYYMMDDHHMMSS_name.sql`, then add checks to `supabase/tests/pos_test.sql`
    (the report checks live in files it includes at its end: `audit_test.sql`, `report_helpers.sql`,
-   `reseller_test.sql`, `money_test.sql`, `plan_test.sql`, `opportunity_test.sql`, `scorecard_test.sql`,
-   `risk_test.sql`, `owner_money_test.sql`, `golden_test.sql` on the anonymised 30 Nov shop in
+   `reseller_test.sql`, `reservations_test.sql`, `money_test.sql`, `plan_test.sql`, `opportunity_test.sql`,
+   `scorecard_test.sql`, `risk_test.sql`, `owner_money_test.sql`, `golden_test.sql` on the anonymised 30 Nov shop in
    `supabase/tests/fixtures/`; they wipe the test shop, so nothing runs after them).
 2. **Database tests** on a throwaway local Postgres 16 (needs the `postgresql` package; any data dir):
    `PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash supabase/tests/run.sh` → prints `failures | checks`
-   (814 checks, 0 failures at hand-off).
+   (836 checks, 0 failures at hand-off).
 3. **Apply live** with the Supabase connector's `apply_migration` (same SQL). Changes that delete or update
    data may ask the owner to confirm.
 4. **Live data checks** as the owner, read-only, in a transaction:
