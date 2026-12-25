@@ -45,9 +45,10 @@ under Help & SOPs).
   to be paid back (the default, set in Postgres) or kept in; only the owner changes that. Investment is always kept in.
   A manager switches a payment only between the company fund and owner money to be paid back (`batch_pay` refuses the
   rest, so two edits can't turn money owed to the owner into capital).
-- **Reseller price** (`20261212000000_reseller_price.sql`, SOP 20): `complete_sale` with `reseller: true` (owner,
-  manager; 42501 for staff, a retried tap too) prices each item at its typed `price_cents`: ₱1 to the regular price,
-  one per product, no discount, name required (checks `sales_reseller_needs_buyer`, `sales_reseller_no_discount`).
+- **Reseller price** (`20261212000000_reseller_price.sql`, `20261225000000_reseller_pay_at_checkout.sql`, SOP 20):
+  `complete_sale` with `reseller: true` (owner, manager; 42501 for staff, a retried tap too) prices each item at its
+  typed `price_cents`: ₱1 to the regular price, one per product, no discount, name required, paid at checkout (never
+  `unpaid`) (checks `sales_reseller_needs_buyer`, `sales_reseller_no_discount`, `sales_reseller_paid`).
   `sales.reseller` is the only new column. Reports: `sales_summary.reseller` and `finance_totals` `reseller_*`
   (inside net and cogs). Paces leave reseller orders out: `plan_sale_lines_at` (plan, Risk) and `sales_pace`
   (Restock's stock by product).
@@ -133,7 +134,7 @@ under Help & SOPs).
    `supabase/tests/fixtures/`; they wipe the test shop, so nothing runs after them).
 2. **Database tests** on a throwaway local Postgres 16 (needs the `postgresql` package; any data dir):
    `PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash supabase/tests/run.sh` → prints `failures | checks`
-   (807 checks, 0 failures at hand-off).
+   (814 checks, 0 failures at hand-off).
 3. **Apply live** with the Supabase connector's `apply_migration` (same SQL). Changes that delete or update
    data may ask the owner to confirm.
 4. **Live data checks** as the owner, read-only, in a transaction:

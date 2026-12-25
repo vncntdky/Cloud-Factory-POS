@@ -387,6 +387,21 @@ the bottom. Commits on `main` hold the code for each step.
       apply. A trial reseller order inside a rolled-back transaction (10 V2 pods at ₱280, cash) gave Reseller
       sales ₱2,800, cost of goods sold ₱1,510.67 and gross profit ₱1,289.33 (46%), left the plan's pace unchanged
       (3.254 pods a day) and was refused at ₱330, above the ₱320 regular price. Nothing was saved.
+36. **Resellers pay at checkout** (25 Dec, the owner's answer to the 12 Dec open question: "Resellers pay upfront").
+    - **Why.** The consultant's guardrail 7 (`analysis/resellers.md`): a 10-pod order at ₱280 is ₱2,800. On credit that
+      was 5.7 times the average credit sale and 22% of all that was owed on 12 Dec.
+    - **Built.** With Reseller price ticked, Checkout offers Cash, GCash, Maya, Card and Bank transfer, not Not paid yet,
+      and a line under Payment says why. Not paid yet picked before the tick leaves nothing picked and Charge waits
+      ("Pick how the reseller paid"), so credit is never quietly recorded as cash. Every other sale can still be Not paid
+      yet.
+    - **Database.** `20261225000000_reseller_pay_at_checkout.sql`: one refusal in `complete_sale` ("A reseller pays at
+      checkout: pick how they paid", owner and manager alike) and the table check `sales_reseller_paid`.
+    - **Help.** SOPs 8, 9 and 20 (with what to do when a reseller can't pay yet: hold the pieces, SOP 7), the Sell screen,
+      the glossary and the finance guide.
+    - **Tests.** 814 database checks, 0 failures; `e2e/test-reseller.js`.
+    - **Good to know.** A sale keeps one way to pay, so a reseller who pays part cash, part GCash needs two sales. It
+      hasn't come up: none of the credit sales paid so far (69 on 25 Dec) was paid in two ways.
+    - **Live.** (filled in after the live apply)
 
 ## Decisions the owner made
 
@@ -421,6 +436,7 @@ the bottom. Commits on `main` hold the code for each step.
 - (12 Dec) Resellers get a price typed per sale, by demand: a "Reseller price" switch at Checkout that tags the sale
   Reseller, no reseller list and no price lists. Only the owner and the manager sell at reseller prices. The finance
   report shows the reseller orders.
+- (25 Dec) Resellers pay at checkout: a sale at reseller prices is never Not paid yet (see item 36).
 
 ## Live state at hand-off (11 Nov 2026)
 
@@ -521,9 +537,6 @@ the bottom. Commits on `main` hold the code for each step.
   ₱250,000 yearly deduction. If it is chosen, the tax line becomes an income tax, and EBITDA adds it back.
 - **Is the manager a co-owner, or paid by a share of profit?** (owner). A co-owned business is taxed as a corporation;
   a profit share paid as pay is a running cost, which would lower profit (and EBITDA).
-- **Pay at checkout for reseller orders?** (owner to decide). On credit, ₱2,800 would be 5.7 times the average
-  credit sale and 22% of all that is owed (12 Dec). Refusing Not paid yet on reseller sales is one check in
-  `complete_sale`.
 - **A reseller pace in the plan.** Do it at the 4 Jan review, or once resellers buy in 2 or more separate weeks of a
   month, and before the switch to the pace-based plan (about 28 Jan).
   - Add the reseller pieces of the last 30 days ÷ 30 to the need, with no extra spare, and show them on Next batch.

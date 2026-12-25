@@ -4,7 +4,8 @@
 // from the database, checks stock, the age check and the staff discount limit, takes the stock
 // off and returns the sale number. The register sends product ids and quantities, and for a reseller
 // sale (owner or manager) each item's price; the database checks every rule.
-// "Not paid yet" (unpaid) needs the buyer's name; the total then shows in Collectibles.
+// "Not paid yet" (unpaid) needs the buyer's name; the total then shows in Collectibles. A reseller sale is never
+// Not paid yet: it is paid at checkout.
 import { revalidatePath } from "next/cache";
 import { requireActiveStaff } from "@/lib/auth";
 import { friendlyError } from "@/lib/db-errors";
@@ -24,7 +25,7 @@ export type SaleInput = {
   customerName: string;
   /** Selling a reservation: it closes with this sale. */
   reservationId?: string | null;
-  /** Reseller price (owners and managers): each item carries its price, no discount, the reseller's name. */
+  /** Reseller price (owners and managers): each item carries its price, no discount, the reseller's name, paid now. */
   reseller?: boolean;
 };
 
@@ -69,6 +70,7 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
     }
     if (!buyer) return { ok: false, error: "Add the reseller's name." };
     if (input.discountCents !== 0) return { ok: false, error: "No discount on a reseller sale: type the lower price instead." };
+    if (input.method === "unpaid") return { ok: false, error: "A reseller pays at checkout: pick how they paid." };
   }
   if (input.method === "unpaid" && !buyer) return { ok: false, error: "Add the buyer's name so you know who to collect from." };
   if (!input.ageVerified) return { ok: false, error: "Check the customer's ID first." };

@@ -4,7 +4,7 @@
 // out; quantities change with − / + in the cart; each scan adds one), then Charge opens the checkout sheet
 // (buyer, discount, payment or "Not paid yet", age check). Prices shown here are for the cashier;
 // the database prices the sale again when it's completed. Owners and managers can tick Reseller price
-// and type each price; the database checks them.
+// and type each price, paid at checkout (no "Not paid yet"); the database checks them.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -15,6 +15,7 @@ import { Money } from "@/components/Money";
 import { toast } from "@/components/Toaster";
 import {
   PAYMENT_METHOD_LABELS,
+  PAYMENT_METHODS,
   SALE_METHODS,
   centsToInput,
   pesos,
@@ -332,7 +333,10 @@ export function Register({
   const tenderedCents = method === "cash" ? (tendered.trim() === "" ? total : toCents(tendered)) : null;
   const cashShort = method === "cash" && (tenderedCents === null || tenderedCents < total);
   const change = method === "cash" && tenderedCents !== null ? tenderedCents - total : null;
-  const unpaid = method === "unpaid";
+  // A reseller pays at checkout. "Not paid yet" picked before ticking Reseller price leaves nothing picked (never a
+  // quiet change to Cash), and it is still picked if the switch goes off again.
+  const pickPayment = resell && method === "unpaid";
+  const unpaid = method === "unpaid" && !resell;
   const buyerName = buyer.trim().replace(/\s+/g, " ");
   // Tiles get a photo area once any product has a photo, so the grid stays even.
   const showPhotos = useMemo(() => products.some((p) => p.photo_path), [products]);
@@ -344,17 +348,19 @@ export function Register({
         ? cart.some((l) => priceError(l.product) !== null) ? "Fix the reseller price" : "Type the reseller price for each item"
         : resell && !buyerName
           ? "Add the reseller's name"
-          : discountBad || discountTooBig // never while Reseller price is on: no discount then
-            ? "Fix the discount"
-            : overLimit
-              ? `Discounts over ${pesos(discountLimitCents)} need an owner or manager`
-              : cashShort
-                ? "Cash received is less than the total"
-                : unpaid && !buyerName
-                  ? "Add the buyer's name for a sale that isn't paid yet"
-                  : !ageOk
-                    ? `Confirm the customer is ${minAge}+`
-                    : null;
+          : pickPayment
+            ? "Pick how the reseller paid"
+            : discountBad || discountTooBig // never while Reseller price is on: no discount then
+              ? "Fix the discount"
+              : overLimit
+                ? `Discounts over ${pesos(discountLimitCents)} need an owner or manager`
+                : cashShort
+                  ? "Cash received is less than the total"
+                  : unpaid && !buyerName
+                    ? "Add the buyer's name for a sale that isn't paid yet"
+                    : !ageOk
+                      ? `Confirm the customer is ${minAge}+`
+                      : null;
 
   function openCheckout() {
     if (cart.length === 0) return;
@@ -692,7 +698,9 @@ export function Register({
               />
               <span className="grow">
                 <span className="check-row__title">Reseller price</span>
-                <span className="t-sm muted">Type the price you agreed for each item. No discount on top.</span>
+                <span className="t-sm muted">
+                  Type the price you agreed for each item. No discount on top, and they pay now.
+                </span>
               </span>
             </label>
           )}
@@ -828,8 +836,13 @@ export function Register({
 
           <fieldset className="fieldset">
             <legend className="eyebrow">Payment</legend>
-            <div className="choice-group" role="radiogroup" aria-label="Payment method">
-              {SALE_METHODS.map((m) => (
+            <div
+              className="choice-group"
+              role="radiogroup"
+              aria-label="Payment method"
+              aria-describedby={resell ? "co-pay-hint" : undefined}
+            >
+              {(resell ? PAYMENT_METHODS : SALE_METHODS).map((m) => (
                 <button
                   key={m}
                   type="button"
@@ -842,6 +855,11 @@ export function Register({
                 </button>
               ))}
             </div>
+            {resell && (
+              <p className="field__hint" id="co-pay-hint">
+                Resellers pay at checkout, so Not paid yet is off.
+              </p>
+            )}
           </fieldset>
 
           {method === "cash" ? (
@@ -889,7 +907,7 @@ export function Register({
                 )}
               </p>
             </div>
-          ) : unpaid ? (
+          ) : pickPayment ? null : unpaid ? (
             <div className="notice notice--info" role="status">
               <Icon name="wallet" />
               <div>

@@ -165,6 +165,6 @@ Not worth building now: a reseller list, price lists, per-reseller limits, a min
 
 ## Open questions
 
-1. Owner: pay at checkout for reseller orders (guardrail 7)?
+1. Owner: pay at checkout for reseller orders (guardrail 7)? *Answered 25 Dec: yes, never on credit. Built the same day.*
 2. Owner: once the first reseller orders are in, are they one-off or regular? This decides when "Later" happens.
 3. Build: where the regular price lives on the sale line, and the same Reseller prices line on the batch statements.
