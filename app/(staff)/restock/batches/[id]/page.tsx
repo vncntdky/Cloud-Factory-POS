@@ -1,5 +1,6 @@
 // One batch: how its pieces have sold, product by product (first in, first out). id "before" is the
 // stock that came in before batches were recorded. Owners and managers.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/Icon";
@@ -11,6 +12,7 @@ import { Topbar } from "@/components/Topbar";
 import { StockFix, type FixableChange } from "@/components/inventory/StockFix";
 import { AddToBatchForm } from "@/components/restock/AddToBatchForm";
 import { BatchDetailsForm } from "@/components/finance/EditForms";
+import { LandOn } from "@/components/finance/LandOn";
 import { BatchPnlCard } from "@/components/restock/BatchPnlCard";
 import { MakeBatchForm } from "@/components/restock/MakeBatchForm";
 import { MovePayments } from "@/components/restock/MovePayments";
@@ -39,6 +41,7 @@ import {
 } from "../../data";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Batch" };
 
 const DAY_MS = 86_400_000;
 
@@ -499,6 +502,8 @@ export default async function BatchPage({
             Sales are matched first in, first out: a product&apos;s older pieces sell before this batch&apos;s. Counts and
             losses recorded for this batch change what&apos;s left. Tap Fix to correct pieces or cost entered by mistake.
           </p>
+          {/* A payment, an expense, the split or the restock costs just saved: back on its card, where the notice is. */}
+          <LandOn id={sp.paid ? "payments" : sp.expense || sp.split || sp.costs ? "pnl" : null} stamp={Date.now()} />
         </div>
       </Main>
     </>
@@ -514,7 +519,7 @@ type OrderBatch = Batch & { id: string };
 
 /**
  * After an order or a delivery: when the company fund paid, or the owner's money to be paid back (it comes out of the
- * fund when the owner is paid back), the inventory reserve is used up, so Finance asks for the next one.
+ * fund when the owner is paid back), the money set aside is used up, so Money asks for the next batch's.
  */
 function ReserveAsk({ payments }: { payments: BatchPayment[] }) {
   const company = payments.some((p) => p.source === "company");
@@ -523,7 +528,7 @@ function ReserveAsk({ payments }: { payments: BatchPayment[] }) {
     <>
       {" "}
       {company ? "It was paid from the company fund" : "It was paid with the owner's money, to be paid back from the company fund"}:{" "}
-      <Link href="/sales/pnl#next-restock">decide what to keep for the next restock</Link>.
+      <Link href="/sales/pnl#next-restock">set money aside for the next batch</Link>.
     </>
   );
 }
@@ -651,7 +656,7 @@ function OrderPage({
             isOwner={isOwner}
           />
 
-          <section className="card stack" aria-labelledby="costs-t">
+          <section className="card stack" id="costs" aria-labelledby="costs-t">
             <h2 className="card__title" id="costs-t">
               Restock costs
             </h2>
@@ -661,6 +666,7 @@ function OrderPage({
           </section>
 
           <DeleteOrder batchId={batch.id} title={title} paid={money.paid} />
+          <LandOn id={sp.paid ? "payments" : sp.costs ? "costs" : null} stamp={Date.now()} />
         </div>
       </Main>
     </>

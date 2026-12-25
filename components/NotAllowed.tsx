@@ -14,7 +14,7 @@ export function NotAllowed({ title, what, who = "owners and managers" }: { title
           title={`${what} is for ${who}.`}
           text="Ask the owner if you need access."
           action={
-            <Link className="btn btn--secondary" href="/">
+            <Link className="btn btn--secondary" href="/sell">
               Back to Sell
             </Link>
           }

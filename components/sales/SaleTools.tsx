@@ -110,7 +110,7 @@ export function DeleteSale({ id, date, label }: { id: string; date: string; labe
           </header>
           <div className="sheet__body stack stack-3">
             <p>
-              For test sales. It disappears from Sales, reports, Collectibles and batch sales as if it never happened, and its
+              For test sales. It disappears from Sales, the reports, Owed and batch sales as if it never happened, and its
               pieces go back on the shelf. This can&apos;t be undone.
             </p>
             <p className="t-sm muted">To undo a real sale, void it instead: voided sales stay in the records.</p>

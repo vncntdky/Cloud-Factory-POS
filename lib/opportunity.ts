@@ -1,5 +1,6 @@
 // Owner: package P5 (types from the build design, section 2; opportunity_report() returns this)
 // Keep the types exactly as the contract; the page's figures and sentences go below them as pure functions.
+// The page is Empty shelves since 25 Dec (its address and this file keep the old name, opportunity).
 import type { Rag } from "./report-status";
 import type { Period } from "./report-period";
 import { pesos } from "./format";
@@ -64,9 +65,9 @@ export const CAUSE_MEANS: Record<CauseKey, string> = {
 
 /** What to do, shown when a reason is Watch or Act now. */
 export const CAUSE_ACTIONS: Record<CauseKey, string> = {
-  late: "Order by the Order-by day on Restock.",
+  late: "Order by the day on Stock → Next batch.",
   supplier: "Message the supplier; record the order time.",
-  money: "Hold payouts; ask to pay on pick-up; order what the fund pays.",
+  money: "Keep payouts within Can pay out; ask to pay on pick-up; order what the fund pays.",
   unknown: "Record every order with its day.",
 };
 
@@ -153,7 +154,7 @@ export function emptyNowLine(r: OpportunityReport): { title: string; text: strin
   const sofar = n.cents === null ? `${daysText(n.days)} so far` : `about ${peso(n.cents)} so far`;
   const title = `The shelf is empty now, since ${moment(n.since)} (${sofar}).`;
   let next: string;
-  if (n.batch_no === null) next = "Nothing is on the way: order today on Restock.";
+  if (n.batch_no === null) next = "Nothing is on the way: order today (Stock → Next batch).";
   else if (n.due_at && new Date(n.due_at) < new Date(r.run_at))
     next = `Batch ${n.batch_no} was due ${dayName(n.due_at)}: message the supplier.`;
   else if (n.due_at) next = `Batch ${n.batch_no} is due ${dayName(n.due_at)}.`;
@@ -361,7 +362,7 @@ export function stretchStory(s: Stretch): string {
   if (!out.length) out.push("Under an hour of empty time, too short to give a reason.");
 
   if (s.is_open) {
-    if (s.batch_no === null) out.push("Nothing is on the way: order today on Restock.");
+    if (s.batch_no === null) out.push("Nothing is on the way: order today (Stock → Next batch).");
     else if (s.expected_arrival && s.to_arrival)
       out.push(
         `Batch ${s.batch_no} is expected ${moment(s.expected_arrival)}; by then this stretch costs about ${peso(s.to_arrival.cents)}.`,
@@ -402,7 +403,7 @@ export function otherLines(r: OpportunityReport): OtherLine[] {
       cents: wholeCents(p.uncovered_cents),
       hint: `${peso(p.uncovered_cents)} of the ${peso(p.released_cents)} paid out on ${dayName(p.released_on)}. The next batch costs about ${peso(p.next_batch_cents)}; the fund holds ${peso(p.fund_cents)}.`,
       rag: r.status.payout,
-      action: r.status.payout === "red" || r.status.payout === "amber" ? "Set the reserve for the next order before any payout." : null,
+      action: r.status.payout === "red" || r.status.payout === "amber" ? "Set money aside for the next order before any payout." : null,
     });
   }
   lines.push({
@@ -442,7 +443,7 @@ export function howItWorks(r: OpportunityReport): string[] {
   const window = range(r.period.window_from, r.period.to);
   return [
     `Pace: ${fmtDays(s.pace_open)} pieces a day on days with stock, ${window} (at most the 90 days to the period's last day; a day with stock and no sale counts as 0).`,
-    `Profit a piece: ${gp}, Finance's gross profit (net sales less landed cost) on the same days ÷ pieces sold. An empty day costs pace × profit a piece = ${peso(s.empty_day_cents)}.`,
+    `Profit a piece: ${gp}, the gross profit on Profit & loss (net sales less landed cost) for the same days ÷ pieces sold. An empty day costs pace × profit a piece = ${peso(s.empty_day_cents)}.`,
     "Each empty minute gets the first reason that fits: the supplier was slower than usual (an order in on time hadn't come), waiting for money (the fund couldn't pay an order placed in time), no order day (the batch has none), else ordered late.",
     `An order counts from the time it was entered if that was on its order day, else from noon of that day. Usual delivery: ${leadWord(s.lead_days)} days (${s.lead_guess ? "a guess until deliveries are measured" : `from ${s.measured_deliveries} measured ${s.measured_deliveries === 1 ? "delivery" : "deliveries"}`}).`,
     `"About": some of those sales may only have been delayed, not lost. "Up to" also counts thin shelves (under 70% of a full shelf of ${s.full_shelf} flavours) at the full-shelf pace${s.pace_full === null ? "" : `, ${fmtDays(s.pace_full)} a day`}.`,

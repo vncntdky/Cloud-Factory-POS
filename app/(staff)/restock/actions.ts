@@ -1,8 +1,8 @@
 "use server";
 
-// Restock tab: the reorder plan settings, applying suggested reorder points as low-stock alerts, ordering stock,
-// receiving a batch, Arrived, and payments to suppliers. Owners and managers; the database functions check the
-// role too.
+// Stock → Next batch and Batches: the reorder plan settings, applying suggested reorder points as low-stock alerts,
+// ordering stock, receiving a batch, Arrived, and payments to suppliers; and Money's forms (payouts, money set aside,
+// expenses, pay-backs, counts). Owners and managers; the database functions check the role too.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireActiveStaff, type ServerSupabase } from "@/lib/auth";
@@ -71,7 +71,7 @@ export async function applyLeadDays(fd: FormData): Promise<void> {
 }
 
 /**
- * Set each selling product's low-stock alert (Inventory, the nav badge) to its suggested reorder
+ * Set each selling product's low-stock alert (On the shelf's Low marks) to its suggested reorder
  * point. Worked out again here from the database, not taken from the page.
  */
 export async function applyReorderPoints(): Promise<void> {
@@ -458,7 +458,9 @@ function pnlBack(fd: FormData, extra: string) {
     ["/sales/pnl", "/sales/pnl?view=batches", "/restock/expenses", "/restock?view=batches"].includes(to) ||
     /^\/restock\/expenses\?batch=([0-9a-f-]{36}|general)$/.test(to);
   const base = ok ? to : "/restock/expenses";
-  return `${base}${base.includes("?") ? "&" : "?"}${extra}${base.startsWith("/restock/batches/") ? "#pnl" : ""}`;
+  // A batch's page lands on its profit and loss, Money on its settings (the split is changed there).
+  const hash = base.startsWith("/restock/batches/") ? "#pnl" : base === "/sales/pnl" ? "#settings" : "";
+  return `${base}${base.includes("?") ? "&" : "?"}${extra}${hash}`;
 }
 
 /**
@@ -541,12 +543,12 @@ export async function batchExistingStock(_prev: RestockFormState, fd: FormData):
   redirect(`/restock/batches/${data as string}?made=1`);
 }
 
-/** Release profit from the company funds, split owner : manager. Owner only (checked again in the database). */
+/** Pay out profit, split owner : manager. Owner only, up to Safe to distribute (both checked again in the database). */
 export async function releaseProfits(_prev: RestockFormState, fd: FormData): Promise<RestockFormState> {
   const staff = await manager();
   if ("error" in staff) return { error: staff.error };
   const amount = toCents(String(fd.get("amount") ?? "").trim());
-  if (amount === null || amount <= 0) return { error: "Enter the amount to release, e.g. 5000.", field: "amount" };
+  if (amount === null || amount <= 0) return { error: "Enter the amount to pay out, e.g. 5000.", field: "amount" };
   const wallet = walletField(fd);
   if (wallet === null) return { error: PICK_WALLET, field: "wallet" };
   const { error } = await staff.supabase.rpc("release_profits", {
@@ -557,7 +559,7 @@ export async function releaseProfits(_prev: RestockFormState, fd: FormData): Pro
     p_wallet: wallet ?? "cash",
   });
   if (error) return { error: friendlyError(error as DbError), field: "amount" };
-  revalidatePath("/sales/pnl");
+  afterMoneyChange();
   redirect("/sales/pnl?released=1#distributions");
 }
 
@@ -566,7 +568,7 @@ export async function undoRelease(fd: FormData): Promise<void> {
   const staff = await manager();
   if ("error" in staff || !UUID_RE.test(id)) redirect("/sales/pnl?released=error#distributions");
   const { error } = await staff.supabase.rpc("delete_fund_release", { p_id: id });
-  revalidatePath("/sales/pnl");
+  afterMoneyChange();
   redirect(`/sales/pnl?released=${error ? "error" : "undone"}#distributions`);
 }
 
@@ -596,12 +598,12 @@ export async function addToBatch(batchId: string, _prev: RestockFormState, fd: F
   redirect(`/restock/batches/${batchId}?added=1#lines-t`);
 }
 
-/** Decide how much the company funds keep for the next restock. Owners and managers. */
+/** Decide how much money is set aside for the next batch (the inventory reserve). Owners and managers. */
 export async function setRestockSetAside(_prev: RestockFormState, fd: FormData): Promise<RestockFormState> {
   const staff = await manager();
   if ("error" in staff) return { error: staff.error };
   const amount = toCents(String(fd.get("amount") ?? "").trim());
-  if (amount === null || amount < 0) return { error: "Enter the amount to keep, e.g. 5000, or 0 for nothing.", field: "amount" };
+  if (amount === null || amount < 0) return { error: "Enter the amount to set aside, e.g. 5000, or 0 for nothing.", field: "amount" };
   const { error } = await staff.supabase.rpc("set_restock_set_aside", {
     p_amount_cents: amount,
     p_note: String(fd.get("note") ?? "")
@@ -609,7 +611,7 @@ export async function setRestockSetAside(_prev: RestockFormState, fd: FormData):
       .slice(0, 200),
   });
   if (error) return { error: friendlyError(error as DbError) };
-  revalidatePath("/sales/pnl");
+  afterMoneyChange();
   redirect("/sales/pnl?kept=1#next-restock");
 }
 
@@ -631,7 +633,7 @@ export async function addCapital(_prev: RestockFormState, fd: FormData): Promise
     p_wallet: wallet ?? "cash",
   });
   if (error) return { error: friendlyError(error as DbError) };
-  revalidatePath("/sales/pnl");
+  afterMoneyChange();
   redirect("/sales/pnl?view=balance&capital=added#capital");
 }
 
@@ -641,7 +643,7 @@ export async function deleteCapital(fd: FormData): Promise<void> {
   const id = String(fd.get("id") ?? "");
   if ("error" in staff || !UUID_RE.test(id)) redirect("/sales/pnl?view=balance&capital=error#capital");
   const { error } = await staff.supabase.rpc("delete_capital", { p_id: id });
-  revalidatePath("/sales/pnl");
+  afterMoneyChange();
   redirect(`/sales/pnl?view=balance&capital=${error ? "error" : "removed"}#capital`);
 }
 
@@ -654,7 +656,7 @@ export async function setTaxRate(_prev: RestockFormState, fd: FormData): Promise
   if (!(pct >= 0 && pct <= 30)) return { error: "Enter a rate from 0 to 30, e.g. 3.", field: "rate" };
   const { error } = await staff.supabase.rpc("set_tax_rate", { p_bp: Math.round(pct * 100) });
   if (error) return { error: friendlyError(error as DbError) };
-  revalidatePath("/sales/pnl");
+  afterMoneyChange();
   redirect(fd.get("return_to") === "/sales/pnl" ? "/sales/pnl?tax=saved#settings" : "/sales/pnl?view=pl&tax=saved#pl");
 }
 
@@ -711,13 +713,13 @@ export async function updateCapital(id: string, _prev: RestockFormState, fd: For
     p_wallet: wallet ?? null,
   });
   if (error) return { error: friendlyError(error as DbError) };
-  revalidatePath("/sales/pnl");
+  afterMoneyChange();
   redirect("/sales/pnl?view=balance&capital=edited#capital");
 }
 
-/** Owner: edit a distribution's amount, date or note. */
+/** Owner: edit a payout's amount, date or note. */
 export async function updateRelease(id: string, _prev: RestockFormState, fd: FormData): Promise<RestockFormState> {
-  if (!UUID_RE.test(id)) return { error: "That distribution no longer exists." };
+  if (!UUID_RE.test(id)) return { error: "That payout no longer exists." };
   const staff = await manager();
   if ("error" in staff) return { error: staff.error };
   const amount = cents(fd);
@@ -734,12 +736,12 @@ export async function updateRelease(id: string, _prev: RestockFormState, fd: For
     p_wallet: wallet ?? null,
   });
   if (error) return { error: friendlyError(error as DbError), field: /safe/.test(error.message) ? "amount" : undefined };
-  revalidatePath("/sales/pnl");
+  afterMoneyChange();
   redirect("/sales/pnl?released=edited#distributions");
 }
 
 /**
- * The date a batch arrived, changed from its report (Sales → Finance → Report). Only the date changes; it can't be
+ * The date a batch arrived, changed from its report (Sales → Reports → Batch report). Only the date changes; it can't be
  * before the day it was ordered. Back to the same report and comparison.
  */
 export async function setBatchReceivedOn(batchId: string, compare: string, _prev: RestockFormState, fd: FormData): Promise<RestockFormState> {
@@ -790,12 +792,14 @@ export async function updateBatchDetails(batchId: string, _prev: RestockFormStat
   redirect(`/restock/batches/${batchId}?details=saved${move ? `&move=${move}` : ""}`);
 }
 
-// ───────── Owed to the owner, Move to cash and counts (Sales → Finance) ─────────
+// ───────── Owed to the owner, Move to cash and counts (Sales → Money) ─────────
 // supabase/migrations/20261208000000_owner_pay_back_and_gcash.sql. Pay-backs and the owner-money mark are the owner's
 // (the database refuses anyone else); Move to cash and the register count are owners' and managers'; a GCash, Maya or
-// bank count is the owner's. Each saves, then goes back to Finance with a notice in the query string.
+// bank count is the owner's. Each saves, then goes back to Money with a notice in the query string.
 
+/** Money moved, or what is set aside, the split or the tax rate changed: every page that shows Can pay out or cash. */
 function afterMoneyChange() {
+  revalidatePath("/");
   revalidatePath("/sales/pnl");
   revalidatePath("/sales/scorecard");
   revalidatePath("/sales/risk");
@@ -927,7 +931,7 @@ const COUNT_EXAMPLE: Record<string, string> = {
 
 /**
  * A count, made now: the drawer (owners and managers; a check only) or GCash, Maya or the bank (the owner; it sets that
- * place). Back to Finance with what the count found: ?counted=<place>&diff=<counted − records>&exp=<records>, and
+ * place). Back to Money with what the count found: ?counted=<place>&diff=<counted − records>&exp=<records>, and
  * &kind=opening for a place's first count.
  */
 export async function countMoney(_prev: RestockFormState, fd: FormData): Promise<RestockFormState> {

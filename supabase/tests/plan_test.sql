@@ -1,4 +1,4 @@
--- plan checks (M2: the per-batch plan, batch_plan()). Owner: package P1.
+-- plan checks (M2: the per-batch plan, batch_plan(); 25 Dec: the order-by day keeps a spare). Owner: package P1.
 -- Included from pos_test.sql after money_test.sql. Fixtures are written as postgres with their own moments; the plan is
 -- read at today's Manila midnight (pl_at) so every hand value below is exact. Buyers are made up.
 reset role;
@@ -84,13 +84,20 @@ reset role;
 select pg_temp.check('plan: anon can''t run batch_plan; the internal plan functions are not for authenticated',
   not has_function_privilege('anon', 'public.batch_plan()', 'execute')
   and has_function_privilege('authenticated', 'public.batch_plan()', 'execute')
-  and not has_function_privilege('authenticated', 'public.batch_plan_at(timestamptz)', 'execute')
+  and not has_function_privilege('authenticated', 'public.batch_plan_at(timestamptz, boolean)', 'execute')
   and not has_function_privilege('authenticated', 'public.plan_sale_lines_at(timestamptz)', 'execute')
   and not has_function_privilege('authenticated', 'public.plan_split_at(timestamptz, uuid, timestamptz, text, int)', 'execute')
   and not has_function_privilege('authenticated', 'public.batch_range_at(jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'public.batch_range_bounds(jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'public.batch_range_pods(bigint, bigint, bigint, bigint, bigint)', 'execute')
-  and not has_function_privilege('anon', 'public.batch_range_at(jsonb)', 'execute'));
+  and not has_function_privilege('anon', 'public.batch_range_at(jsonb)', 'execute')
+  and not exists (select 1
+                    from (values ('public.pod_days_at(timestamptz)'),
+                                 ('public.pods_out_first(numeric, float8, float8, float8, int, float8, float8, float8)'),
+                                 ('public.pods_order_by(numeric, float8, float8, int, float8, float8, float8)'),
+                                 ('public.pods_order_at(float8, float8, int, float8, float8, float8)')) f(sig)
+                   cross join (values ('anon'), ('authenticated')) r(role)
+                   where has_function_privilege(r.role, f.sig, 'execute')));
 
 -- ───────── An empty shop ─────────
 select public.batch_plan_at(now()) as pl \gset
@@ -150,12 +157,23 @@ select pg_temp.check('plan: devices'' pace leans on new buyers a day in Batch 2 
   and (:'pl'::jsonb -> 'pace' ->> 'devices')::numeric = round((2 + 7 * 2 / (37 / 12.0)) / (2 + 12.25 / 24 + 7), 3));
 select pg_temp.check('plan: one measured 7-day delivery: L 7, spread 1.75, triangle 5-7-10; rhythm 10 days',
   :'pl'::jsonb -> 'delivery' = '{"lead_days": 7.00, "lead_sd": 1.75, "lo_days": 5.00, "hi_days": 10.00, "measured": 1, "guess": false, "rhythm_days": 10.00}'::jsonb);
-select pg_temp.check('plan: pods last 3 ÷ 1.923 days: empty then, order-by 7 days before (passed: red); the target is Batch 4',
+-- The spare (25 Dec). Ten full days began with pods on the shelf: 29 to 25 days ago (Batch 1: 2, 0, 3, 0, 5 pods sold), 19
+-- to 17 (Batch 2: 4, 0, 4) and the last two (Batch 3: 1, 2). Average 2.1, variance 3.43: they swing 1.63 times what pure
+-- luck gives. The order-by days below are worked out apart from the database: fixtures/spare_20261225.py, cases().
+create function pg_temp.p1_days(t text) returns numeric language sql stable as $$
+  select extract(epoch from t::timestamptz - pg_temp.p1_at(0, '00:00')) / 86400
+$$;
+-- was "order-by 7 days before": that is the average day now (average_by), and the order-by keeps the spare before it
+select pg_temp.check('plan: pods last 3 ÷ 1.923 days: empty then, on average ordered 7 days before; the order-by day keeps a spare: 7.51 days ago (passed: red); the target is Batch 4',
   abs(extract(epoch from (:'pl'::jsonb ->> 'empty_at')::timestamptz
                          - (:'pl_at'::timestamptz + interval '1 day' * (3 / ((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7)))))) < 1
-  and abs(extract(epoch from (:'pl'::jsonb -> 'target' ->> 'order_by')::timestamptz
+  and abs(extract(epoch from (:'pl'::jsonb -> 'target' ->> 'average_by')::timestamptz
                          - ((:'pl'::jsonb ->> 'empty_at')::timestamptz - interval '7 days'))) < 1
+  and abs(pg_temp.p1_days(:'pl'::jsonb -> 'target' ->> 'order_by') + 7.5124) < 0.001
   and :'pl'::jsonb -> 'target' ->> 'order_by_status' = 'red' and (:'pl'::jsonb -> 'target' ->> 'batch_no')::int = 4);
+select pg_temp.check('plan: ten full days began with pods, which swing 1.63 times what pure luck gives (3.43 ÷ 2.1); order when 24 pods are left; ordered now, the 3 pods run out first 99.1% of the time',
+  (:'pl'::jsonb -> 'pace' ->> 'days_seen')::int = 10 and (:'pl'::jsonb -> 'pace' ->> 'swing')::numeric = 1.63
+  and (:'pl'::jsonb -> 'target' ->> 'order_at_pods')::int = 24 and abs((:'pl'::jsonb -> 'target' ->> 'out_first_now')::numeric - 0.9914) <= 0.0001);
 select pg_temp.check('plan: fees follow the line of fees against pieces (10, 8, 14 pieces: ₱58.57 + ₱6.07 a piece)',
   (:'pl'::jsonb -> 'order' ->> 'fee_fixed_cents')::int = 5857 and (:'pl'::jsonb -> 'order' ->> 'fee_per_piece_cents')::int = 607);
 select pg_temp.check('plan: switch not met: 2 of 7 sold out, 1 of 5 deliveries, 0 of 4 order gaps; plan per batch until Batch 7',
@@ -206,7 +224,7 @@ select pg_temp.check('plan: with no P20 the money on pick-up is unknown (not ₱
   and :'pl_nop20'::jsonb -> 'range' = 'null'::jsonb and :'pl_nop20'::jsonb -> 'money' -> 'cap_cents' = 'null'::jsonb
   and :'pl_nop20'::jsonb -> 'rule' ->> 'reason' = 'The money on pick-up can''t be worked out yet.'
   and (:'pl_nop20'::jsonb -> 'order' ->> 'pieces')::int = 0
-  and (select prosrc from pg_proc where oid = 'public.fund_odds(jsonb, jsonb)'::regprocedure) like '%v_unit%');
+  and (select prosrc from pg_proc where oid = 'public.fund_odds(jsonb, jsonb)'::regprocedure) like '%fund_odds_week%');
 
 -- Capital in the fund: never over the cap.
 begin;
@@ -237,11 +255,13 @@ select pg_temp.check('plan: cost = goods at the cost per piece + fees(T) = ₱58
 -- was: "pods = round(pieces × pods needed ÷ pieces needed)". RANGE.md D3: the order walks the range's path: up to the
 -- Minimum in its shape (5 pieces: round(5 × 24 ÷ 29) = 4 pods), above it each kind from its Minimum towards its Maximum
 -- (30 pieces: 24 + round(1 × 23 ÷ 31) = 25 pods, 5 devices; 31 would be 25 + 6 = ₱5,196.79, over the ₱5,000).
-select pg_temp.check('plan: the order is the range''s suggestion along its path: ₱1,000 → 4 + 1 (short), ₱5,000 → 25 + 5 = ₱4,990.71 (between), ₱50,000 → the Maximum 47 + 13 (at_max)',
+-- With the spare (25 Dec) the batch after 25 pods is due 3.87 days on, before these come: next_before_arrival (it was none)
+select pg_temp.check('plan: the order is the range''s suggestion along its path: ₱1,000 → 4 + 1 (short), ₱5,000 → 25 + 5 = ₱4,990.71 (between, the batch after due before it arrives), ₱50,000 → the Maximum 47 + 13 (at_max)',
   pg_temp.rbox(:'pl_1k'::jsonb -> 'range' -> 'suggested') = '4+1=88893' and :'pl_1k'::jsonb -> 'range' ->> 'status' = 'short'
   and :'pl_1k'::jsonb -> 'range' -> 'reasons' = '["fund_below_min", "next_before_arrival"]'::jsonb
   and pg_temp.rbox(:'pl_5k'::jsonb -> 'range' -> 'suggested') = '25+5=499071' and :'pl_5k'::jsonb -> 'range' ->> 'status' = 'between'
-  and :'pl_5k'::jsonb -> 'range' -> 'reasons' = '[]'::jsonb and :'pl_5k'::jsonb -> 'range' ->> 'rag' = 'green'
+  and :'pl_5k'::jsonb -> 'range' -> 'reasons' = '["next_before_arrival"]'::jsonb and :'pl_5k'::jsonb -> 'range' ->> 'rag' = 'green'
+  and abs(pg_temp.p1_days(:'pl_5k'::jsonb -> 'range' -> 'suggested' ->> 'next_order_by') - 3.8666) < 0.001
   and pg_temp.rbox(:'pl_50k'::jsonb -> 'range' -> 'suggested') = '47+13=1007286' and :'pl_50k'::jsonb -> 'range' ->> 'status' = 'at_max'
   and pg_temp.order_is_suggested(:'pl_1k'::jsonb) and pg_temp.order_is_suggested(:'pl_5k'::jsonb)
   and pg_temp.order_is_suggested(:'pl_50k'::jsonb)
@@ -250,15 +270,14 @@ select pg_temp.check('plan: the order is the range''s suggestion along its path:
   and pg_temp.range_problems(:'pl_50k'::jsonb -> 'range', 5000000, 15000, 20000, 41000 / 7.0, 4250 / 7.0) = '');
 -- RANGE.md D4: the batch after this one is due when the pods ordered run out, less the delivery, never before this
 -- order: ₱1,000's 4 pods don't cover the 10.46 buyers waiting, so it is due now; the Maximum's 47 last
--- (47 − 10.46) ÷ 1.923 = 19.0 days after it arrives.
-select pg_temp.check('plan: next.order_by is the suggestion''s next order-by: now for ₱1,000 (4 pods for 10.46 waiting), 19.0 days on for the Maximum',
+-- (47 − 10.46) ÷ 1.923 = 19.0 days after it arrives. (25 Dec) Its batch after keeps the spare: due 12.03 days on, not 19.0.
+select pg_temp.check('plan: next.order_by is the suggestion''s next order-by: now for ₱1,000 (4 pods for 10.46 waiting), 12.03 days on for the Maximum, whose pods last 19.0 days',
   (:'pl_1k'::jsonb -> 'next' ->> 'order_by') = (:'pl_1k'::jsonb -> 'range' -> 'suggested' ->> 'next_order_by')
   and (:'pl_1k'::jsonb -> 'next' ->> 'order_by')::timestamptz = :'pl_at'::timestamptz
   and (:'pl_1k'::jsonb -> 'range' -> 'suggested' ->> 'pods_last_days')::numeric = 0
   and (:'pl_50k'::jsonb -> 'next' ->> 'order_by') = (:'pl_50k'::jsonb -> 'range' -> 'suggested' ->> 'next_order_by')
   and (:'pl_50k'::jsonb -> 'range' -> 'suggested' ->> 'pods_last_days')::numeric = 19.0
-  and abs(extract(epoch from (:'pl_50k'::jsonb -> 'next' ->> 'order_by')::timestamptz - :'pl_at'::timestamptz) / 86400
-          - (47 - (7 * (3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7) - 3)) / ((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7))) < 0.0001);
+  and abs(pg_temp.p1_days(:'pl_50k'::jsonb -> 'next' ->> 'order_by') - 12.0334) < 0.001);
 select pg_temp.check('plan: the flavours add up to the pods ordered, none below 0; Apple (fastest, sold out) gets the most',
   (select sum((i ->> 'qty')::int) filter (where i ->> 'kind' = 'pod') = (:'pl_50k'::jsonb -> 'order' ->> 'pods')::int
           and sum((i ->> 'qty')::int) filter (where i ->> 'kind' = 'device') = (:'pl_50k'::jsonb -> 'order' ->> 'devices')::int
@@ -314,10 +333,14 @@ select pg_temp.check('plan: a batch on the way: due 7 days after it was ordered,
   and (:'pl_otw'::jsonb -> 'on_the_way' -> 0 ->> 'days_past_due')::numeric = 1.63
   and (:'pl_otw'::jsonb -> 'on_the_way' -> 0 ->> 'owed_cents')::int = 175000
   and (:'pl_otw'::jsonb -> 'money' ->> 'due_first_cents')::int = 175000);
-select pg_temp.check('plan: with Batch 4 on the way the target is Batch 5, order-by = now + (3 + 12 pods) ÷ pace − L',
+-- was "order-by = now + (3 + 12 pods) ÷ pace − L" (0.80 days on, Watch): the average day now
+select pg_temp.check('plan: with Batch 4 on the way the target is Batch 5: on average now + (3 + 12 pods) ÷ pace − L, with the spare 3.13 days ago (red); ordered now, the 15 pods run out first 42% of the time',
   (:'pl_otw'::jsonb -> 'target' ->> 'batch_no')::int = 5
-  and abs(extract(epoch from (:'pl_otw'::jsonb -> 'target' ->> 'order_by')::timestamptz
+  and abs(extract(epoch from (:'pl_otw'::jsonb -> 'target' ->> 'average_by')::timestamptz
                          - (:'pl_at'::timestamptz + interval '1 day' * (15 / ((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7)) - 7)))) < 1
+  and abs(pg_temp.p1_days(:'pl_otw'::jsonb -> 'target' ->> 'order_by') + 3.1334) < 0.001
+  and :'pl_otw'::jsonb -> 'target' ->> 'order_by_status' = 'red' and (:'pl_otw'::jsonb -> 'target' ->> 'order_at_pods')::int = 24
+  and abs((:'pl_otw'::jsonb -> 'target' ->> 'out_first_now')::numeric - 0.4225) <= 0.0001
   and abs(extract(epoch from (:'pl_otw'::jsonb ->> 'empty_at')::timestamptz
                          - (:'pl_at'::timestamptz + interval '1 day' * (15 / ((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7)))))) < 1);
 select pg_temp.check('plan: the BatchPlan keys, exactly (lib/batch-plan.ts; "range" added: RANGE.md section 2)',
@@ -327,11 +350,11 @@ select pg_temp.check('plan: the BatchPlan keys, exactly (lib/batch-plan.ts; "ran
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'rule') = 'kind,reason,switch'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'rule' -> 'switch') = 'about,measured_deliveries,met,need_deliveries,need_gaps,need_sold_out,need_spread_pct,order_gaps,sold_out_batches,spread_pct'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'current_batch') = 'arrived_at,batch_id,batch_no,days_on_shelf'
-  and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'pace') = 'devices,guess,new_buyers_a_day,pods,pods_history,waiting_buyers'
+  and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'pace') = 'days_seen,devices,guess,new_buyers_a_day,pods,pods_history,swing,waiting_buyers'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'delivery') = 'guess,hi_days,lead_days,lead_sd,lo_days,measured,rhythm_days'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'on_hand') = 'devices,pods'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'on_the_way' -> 0) = 'batch_id,batch_no,cost_cents,days_past_due,devices,due_at,ordered_on,owed_cents,pods'
-  and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'target') = 'arrives_about,batch_no,order_by,order_by_status'
+  and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'target') = 'arrives_about,average_by,batch_no,order_at_pods,order_by,order_by_status,out_first_now'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'need') = 'cost_cents,devices,pieces,pods'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'money') = 'cap_cents,due_first_cents,mean_cents,p20_cents,p5_cents,p_short,pickup_from,pickup_to'
   and pg_temp.p1_keys(:'pl_otw'::jsonb -> 'order') = 'capped,cost_cents,devices,fee_fixed_cents,fee_per_piece_cents,fees_cents,goods_cents,pieces,pods'
@@ -363,8 +386,9 @@ select pg_temp.check('plan: a flavour that costs more than the average: the orde
   and pg_temp.rbox(:'pl_mix'::jsonb -> 'range' -> 'min') = '24+5=579464');
 
 -- ───────── D5: the money on pick-up is counted from the planned order, also with nothing on the way ─────────
--- 40 more Berry in Batch 3: 43 pods last 22.4 days, so Batch 4 is ordered about 15.4 days from now (green). Its pick-up
--- is 5 to 10 days after that order: whole days 20 to 24 (counted from now it would have been days 5 to 9).
+-- 40 more Berry in Batch 3: 43 pods last 22.4 days, so Batch 4 is ordered 7.27 days from now (green; on average 15.36, the
+-- order-by until 25 Dec). Its pick-up is 5 to 10 days after that order: whole days 12 to 16 (days 20 to 24 without the
+-- spare; counted from now it would be days 5 to 9).
 begin;
 update public.products set on_hand = on_hand + 40 where id = 'c2000000-0000-4000-8000-000000000002';
 insert into public.stock_movements (product_id, kind, delta, on_hand_after, unit_cost_cents, batch_id, created_at)
@@ -372,12 +396,13 @@ select p.id, 'restock', 40, p.on_hand, 15000, :'pl_b3', :'pl_at'::timestamptz - 
   from public.products p where p.id = 'c2000000-0000-4000-8000-000000000002';
 select public.batch_plan_at(:'pl_at') as pl_ahead \gset
 rollback;
-select pg_temp.check('plan: with the order-by 15.4 days ahead and nothing on the way, the pick-up is counted from it: days 20 to 24, not 5 to 9 (RANGE.md D5)',
+select pg_temp.check('plan: with the order-by 7.27 days ahead (15.36 on average) and nothing on the way, the pick-up is counted from it: days 12 to 16, not 5 to 9 (RANGE.md D5)',
   :'pl_ahead'::jsonb -> 'on_the_way' = '[]'::jsonb and :'pl_ahead'::jsonb -> 'target' ->> 'order_by_status' = 'green'
-  and abs(extract(epoch from (:'pl_ahead'::jsonb -> 'target' ->> 'order_by')::timestamptz - :'pl_at'::timestamptz) / 86400
-          - (43 / ((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7)) - 7)) < 0.0001
-  and (:'pl_ahead'::jsonb -> 'money' ->> 'pickup_from')::date = public.manila_today() + 20
-  and (:'pl_ahead'::jsonb -> 'money' ->> 'pickup_to')::date = public.manila_today() + 24
+  and abs(pg_temp.p1_days(:'pl_ahead'::jsonb -> 'target' ->> 'average_by') - (43 / ((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7)) - 7)) < 0.0001
+  and abs(pg_temp.p1_days(:'pl_ahead'::jsonb -> 'target' ->> 'order_by') - 7.2723) < 0.001
+  and abs((:'pl_ahead'::jsonb -> 'target' ->> 'out_first_now')::numeric - 0.0010) <= 0.0001
+  and (:'pl_ahead'::jsonb -> 'money' ->> 'pickup_from')::date = public.manila_today() + 12
+  and (:'pl_ahead'::jsonb -> 'money' ->> 'pickup_to')::date = public.manila_today() + 16
   and (:'pl_ahead'::jsonb -> 'range' ->> 'order_at') = (:'pl_ahead'::jsonb -> 'target' ->> 'order_by'));
 
 -- ───────── The range itself: batch_range_at's hand-checkable cases (RANGE.md section 4) ─────────
@@ -558,3 +583,123 @@ select pg_temp.check('plan: every other moment passes the range checks, and its 
   and :'pl_early'::jsonb -> 'range' -> 'reasons' ? 'two_on_the_way'
   and (:'pl_early'::jsonb -> 'range' -> 'max' ->> 'fees_cents')::int = 0
   and position('Buyer' in :'pl_otw') + position('Buyer' in :'pl_mix') + position('Buyer' in :'pl_fast') = 0);
+
+-- ───────── The spare: the pods against the delivery (25 Dec) ─────────
+-- pods_out_first against the same chances worked out apart from the database (fixtures/spare_20261225.py --grid: log-gamma
+-- functions, where the database adds logarithms pod by pod): its own 20 slices of the delivery, and the exact triangle
+-- (4,000 slices). The shop of 25 Dec, the golden shop, a calm and slow shop, a one-sided delivery, and shops 50 and 150
+-- times as busy (900 and 3,000 pods), where the first chances are too small for the plain numbers.
+select count(*) as pl_g_n, max(abs(public.pods_out_first(g.n, g.d, g.pace, g.swing, g.seen, g.lo, g.usual, g.hi) - g.p20)) as pl_g_20,
+       max(abs(public.pods_out_first(g.n, g.d, g.pace, g.swing, g.seen, g.lo, g.usual, g.hi) - g.exact)) as pl_g_exact
+  from (values
+  (1, -3, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.986934303, 0.986993),
+  (1, 0, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.999707357, 0.999709),
+  (1, 3.4783, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.999995218, 0.999995),
+  (1, 9, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.999999988, 1.000000),
+  (10, -3, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.490030869, 0.490068),
+  (10, 0, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.861847653, 0.861929),
+  (10, 3.4783, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.982006397, 0.982024),
+  (10, 9, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.999560038, 0.999561),
+  (20, -3, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.107260695, 0.107187),
+  (20, 0, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.418094312, 0.418094),
+  (20, 3.4783, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.778660686, 0.778709),
+  (20, 9, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.976762030, 0.976774),
+  (32, -3, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.010667747, 0.010648),
+  (32, 0, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.093458816, 0.093415),
+  (32, 3.4783, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.353922640, 0.353912),
+  (32, 9, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.798459680, 0.798489),
+  (44, -3, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.000793882, 0.000791),
+  (44, 0, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.013662952, 0.013647),
+  (44, 3.4783, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.099987410, 0.099958),
+  (44, 9, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.467799616, 0.467804),
+  (70, -3, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.000001661, 0.000002),
+  (70, 0, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.000094379, 0.000094),
+  (70, 3.4783, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.002309853, 0.002307),
+  (70, 9, 2.763, 3.47, 52, 4.5, 6.5, 9.5, 0.050073667, 0.050059),
+  (3, -6, 3.045, 3, 4, 5, 7, 10, 0.501064327, 0.500956),
+  (3, 0, 3.045, 3, 4, 5, 7, 10, 0.993996603, 0.994004),
+  (3, 2, 3.045, 3, 4, 5, 7, 10, 0.998224180, 0.998226),
+  (13, -6, 3.045, 3, 4, 5, 7, 10, 0.071550329, 0.071423),
+  (13, 0, 3.045, 3, 4, 5, 7, 10, 0.782646069, 0.782705),
+  (13, 2, 3.045, 3, 4, 5, 7, 10, 0.889302830, 0.889336),
+  (36, -6, 3.045, 3, 4, 5, 7, 10, 0.000499051, 0.000496),
+  (36, 0, 3.045, 3, 4, 5, 7, 10, 0.136511914, 0.136483),
+  (36, 2, 3.045, 3, 4, 5, 7, 10, 0.269257157, 0.269249),
+  (12, 1, 0.4, 1.2, 30, 0.5, 1, 4, 0.000012536, 0.000013),
+  (0.4, 0, 1, 2, 10, 5, 7, 10, 0.972941325, 0.972954),
+  (150, 4, 12, 6, 20, 5, 7, 10, 0.331913276, 0.331887),
+  (60, 2, 5, 1.2, 200, 3, 3, 6, 0.000176313, 0.000175),
+  (900, 0, 120, 4, 40, 5, 7, 10, 0.426814996, 0.426612),
+  (3000, 0, 400, 8, 60, 5, 7, 10, 0.423368155, 0.423105)
+  ) g(n, d, pace, swing, seen, lo, usual, hi, p20, exact) \gset
+select pg_temp.check('spare: the chance the pods run out before the batch comes is the independent calculation''s on a grid of 39 cases (20 slices of the delivery within a millionth, the exact triangle within 0.04%)',
+  :pl_g_n = 39 and :pl_g_20 < 0.000001 and :pl_g_exact < 0.0004);
+select pg_temp.check('spare: with no pods they are out already (100%); with nothing selling, or a batch that would be here by now, never (0%); part of a pod counts as one; a delivery of one fixed day works',
+  public.pods_out_first(0, 0, 2.8, 3.5, 52, 4.5, 6.5, 9.5) = 1 and public.pods_out_first(-2.5, 0, 2.8, 3.5, 52, 4.5, 6.5, 9.5) = 1
+  and public.pods_out_first(5, 0, 0, 3.5, 52, 4.5, 6.5, 9.5) = 0 and public.pods_out_first(5, -9.5, 2.8, 3.5, 52, 4.5, 6.5, 9.5) = 0
+  and public.pods_out_first(4.2, 1, 2.8, 3.5, 52, 4.5, 6.5, 9.5) = public.pods_out_first(5, 1, 2.8, 3.5, 52, 4.5, 6.5, 9.5)
+  and abs(public.pods_out_first(20, 0, 2.8, 3.5, 52, 6.5, 6.5, 6.5) - public.pods_out_first(20, 0, 2.8, 3.5, 52, 6.499, 6.5, 6.501)) < 0.0001);
+-- the order-by on 7 × 4 × 3 shops: pods on the shelf, pods a day, how much they swing
+create temporary table pl_by as
+select n, pace, swing, public.pods_order_by(n, pace, swing, 40, 4.5, 6.5, 9.5) as by_days, n / pace - 6.5 as average
+  from unnest(array[1, 5, 13, 32, 44, 70, 110]) n, unnest(array[0.4, 1.9, 2.763, 6]::float8[]) pace, unnest(array[1.2, 3.47, 8]::float8[]) swing;
+select pg_temp.check('spare: the order-by is the last moment when the pods run out first at most 1 time in 10 (a minute and a half later it is more), always before the average day',
+  (select count(*) = 84 and bool_and(public.pods_out_first(n, by_days, pace, swing, 40, 4.5, 6.5, 9.5) <= 0.10
+                                     and public.pods_out_first(n, by_days + 0.001, pace, swing, 40, 4.5, 6.5, 9.5) > 0.10
+                                     and by_days < average and by_days > -9.5) from pl_by));
+select pg_temp.check('spare: more pods or a slower pace move the order-by later',
+  (select bool_and(coalesce(by_days > fewer, true)) from (select by_days, lag(by_days) over (partition by pace, swing order by n) as fewer from pl_by) x)
+  and (select bool_and(coalesce(by_days < slower, true)) from (select by_days, lag(by_days) over (partition by n, swing order by pace) as slower from pl_by) x));
+select pg_temp.check('spare: the pods to order at are the fewest that outlast a delivery ordered now 9 times in 10: with one fewer the order-by has passed',
+  (select bool_and(public.pods_out_first(x.k, 0, x.pace, x.swing, 40, 4.5, 6.5, 9.5) <= 0.10
+                   and public.pods_out_first(x.k - 1, 0, x.pace, x.swing, 40, 4.5, 6.5, 9.5) > 0.10
+                   and public.pods_order_by(x.k, x.pace, x.swing, 40, 4.5, 6.5, 9.5) > -0.001
+                   and public.pods_order_by(x.k - 1, x.pace, x.swing, 40, 4.5, 6.5, 9.5) < 0)
+     from (select distinct pace, swing, public.pods_order_at(pace, swing, 40, 4.5, 6.5, 9.5) as k from pl_by) x)
+  and public.pods_order_at(2.763, 3.47, 52, 4.5, 6.5, 9.5) = 32 and public.pods_order_at(0, 3, 40, 4.5, 6.5, 9.5) is null);
+select pg_temp.check('spare: with no pods left, or none selling, the order-by is the slowest delivery ago; with sales so wild that even the average day keeps 9 in 10, it is the average day, never later',
+  public.pods_order_by(0, 2.8, 3.5, 52, 4.5, 6.5, 9.5) = -9.5 and public.pods_order_by(-3, 2.8, 3.5, 52, 4.5, 6.5, 9.5) = -9.5
+  and public.pods_order_by(5, 0, 3.5, 52, 4.5, 6.5, 9.5) = -9.5
+  and public.pods_out_first(1, 1 / 3.0 - 6.5, 3, 130, 40, 4.5, 6.5, 9.5) <= 0.10
+  and abs(public.pods_order_by(1, 3, 130, 40, 4.5, 6.5, 9.5) - (1 / 3.0 - 6.5)) < 1e-9);
+drop table pl_by;
+-- How much the days swing: with under 10 full days that began with pods it is 3 (Batch 1's shop, read 25 days ago: 4 days);
+-- calm days never count as under 1.2. The day of the arrival itself, days that began with nothing, devices and reseller
+-- orders don't count.
+select pg_temp.clean_shop();
+insert into public.categories (id, name) values ('c1000000-0000-4000-8000-000000000001', 'Test Pods'),
+                                                ('c1000000-0000-4000-8000-000000000002', 'Test Device');
+insert into public.products (id, category_id, brand, name, price_cents) values
+  ('c2000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000001', 'Test Pods', 'Apple', 30000),
+  ('c2000000-0000-4000-8000-000000000003', 'c1000000-0000-4000-8000-000000000002', 'Test Device', 'Puff', 35000);
+select pg_temp.p1_batch(1, null, pg_temp.p1_at(14, '10:00'), pg_temp.p1_at(14, '10:00'), 0,
+  format('[%s, "qty": 12, "cost": 15000}, %s, "qty": 9, "cost": 20000}]', :'pl_apple', :'pl_puff')::jsonb) as pl_x \gset
+-- one pod a day from the day it came to 3 days ago (12 days), 9 Puffs in one sale 5 days ago; the last two days began empty
+select pg_temp.p1_sell(pg_temp.p1_at(g, '12:00'), 'Buyer 01', format('[%s, "qty": 1}]', :'pl_apple')::jsonb) from generate_series(3, 14) g;
+select pg_temp.p1_sell(pg_temp.p1_at(5, '15:00'), 'Buyer 02', format('[%s, "qty": 9}]', :'pl_puff')::jsonb) as pl_x \gset
+select days as pl_cd, swing as pl_cs from public.pod_days_at(:'pl_at') \gset
+select days as pl_yd, swing as pl_ys from public.pod_days_at(pg_temp.p1_at(6, '00:00')) \gset
+begin;
+update public.sales set reseller = true, payment_method = 'cash', balance_cents = 0
+ where business_date = public.manila_today() - 8;
+select days as pl_rd, swing as pl_rs from public.pod_days_at(:'pl_at') \gset
+rollback;
+select pg_temp.check('spare: 11 full days began with pods (not the day they came, nor the 2 that began empty), one pod sold on each: calm, so the swing is the least, 1.2; read when 7 days were seen it is the starting 3',
+  :pl_cd = 11 and :pl_cs = 1.2 and :pl_yd = 7 and :pl_ys = 3);
+select pg_temp.check('spare: a reseller order''s day still counts, with none of its pods sold (11 days, 10 pods: still calm)',
+  :pl_rd = 11 and :pl_rs = 1.2);
+select pg_temp.check('spare: before anything has come there are no days, and the swing is the starting 3',
+  (select days = 0 and swing = 3 from public.pod_days_at(pg_temp.p1_at(40, '00:00'))));
+
+-- The range with a spare for the batch after (R-T1 with sales swinging 2 times, 30 days seen, a 5-7-10 delivery). At the
+-- arrival 28, 40 and 53 pods are left for it (Minimum, suggestion, Maximum): it is due 4.01, 6.49 and 9.20 days on, where
+-- the average gives 7, 10 and 13.25 (fixtures/spare_20261225.py's order_by). Nothing else changes but the reason.
+select public.batch_range_at(pg_temp.rt('{"swing": 2, "days_seen": 30, "lead_lo": 5, "lead_hi": 10}')) as rt1s \gset
+select pg_temp.check('range R-T1 with a spare: the batch after is due at +4.01, +6.49 and +9.20 days (7, 10 and 13.25 on average): before this one arrives at the suggestion; the boxes, their costs and how long their pods last are as without it',
+  abs(pg_temp.rdays(:'rt1s'::jsonb -> 'min' ->> 'next_order_by') - 4.0117) <= 0.001
+  and abs(pg_temp.rdays(:'rt1s'::jsonb -> 'suggested' ->> 'next_order_by') - 6.4921) <= 0.001
+  and abs(pg_temp.rdays(:'rt1s'::jsonb -> 'max' ->> 'next_order_by') - 9.2027) <= 0.001
+  and :'rt1s'::jsonb -> 'reasons' = '["next_before_arrival", "devices_out"]'::jsonb
+  and (:'rt1s'::jsonb - 'reasons') #- '{min,next_order_by}' #- '{max,next_order_by}' #- '{suggested,next_order_by}'
+      = (:'rt1'::jsonb - 'reasons') #- '{min,next_order_by}' #- '{max,next_order_by}' #- '{suggested,next_order_by}'
+  and pg_temp.range_problems(:'rt1s'::jsonb, 1400000, 16500, 20000, 17400, 225) = '');

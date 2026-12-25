@@ -1,5 +1,7 @@
-// Collectibles: who owes the shop, from sales charged as "Not paid yet". Grouped by buyer, oldest
-// first. Every active staff member sees the list and can record a payment (?q= filters by name).
+// Owed: who owes the shop, from sales charged as "Not paid yet". Grouped by buyer: those with a Very late sale first,
+// then Late, then the oldest. Late and Very late come with each sale from collectibles(), by the rule Risks uses. Every
+// active staff member sees the list and can record a payment (?q= filters by name).
+import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
@@ -15,6 +17,7 @@ import { can } from "@/lib/permissions";
 import { formatManilaDate, manilaToday, relativeTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Owed by buyers" };
 
 type Owed = {
   id: string;
@@ -25,11 +28,30 @@ type Owed = {
   total_cents: number;
   balance_cents: number;
   items: { name: string; quantity: number }[];
+  /** Days since the sale, and how late it is (null: within the time buyers usually take). Absent before 25 Dec. */
+  days?: number;
+  late?: "late" | "very_late" | null;
 };
 
 type Buyer = { key: string; name: string; owed: number; sales: Owed[] };
 
-export default async function CollectiblesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+/** Very late first, then Late, then the rest. */
+const lateRank = (late: Owed["late"]) => (late === "very_late" ? 0 : late === "late" ? 1 : 2);
+
+/** "Very late · 26 days": how late a sale is, in words. */
+function LateMark({ s }: { s: Owed }) {
+  if (!s.late) return null;
+  return (
+    <span className="owed-late">
+      <span className={`chip ${s.late === "very_late" ? "chip--danger" : "chip--warn"}`}>
+        {s.late === "very_late" ? "Very late" : "Late"}
+      </span>
+      {s.days !== undefined && <span className="t-sm muted">{s.days} days</span>}
+    </span>
+  );
+}
+
+export default async function OwedPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { supabase, profile } = await requireActiveStaff();
   const q = ((await searchParams).q ?? "").trim().slice(0, 80);
   const { data, error } = await supabase.rpc("collectibles");
@@ -47,15 +69,21 @@ export default async function CollectiblesPage({ searchParams }: { searchParams:
     b.sales.push(r);
     byKey.set(key, b);
   }
-  const buyers = [...byKey.values()];
+  // A buyer goes by their worst mark; buyers with the same mark stay oldest first (the sort is stable).
+  const rank = (b: Buyer) => Math.min(...b.sales.map((s) => lateRank(s.late)));
+  const buyers = [...byKey.values()].sort((a, b) => rank(a) - rank(b));
   const needle = buyerKey(q);
   const shown = needle ? buyers.filter((b) => b.key.includes(needle)) : buyers;
   const total = buyers.reduce((n, b) => n + b.owed, 0);
   const oldest = rows[0];
+  const veryLate = rows.filter((r) => r.late === "very_late");
+  const late = rows.filter((r) => r.late === "late");
+  const sum = (xs: Owed[]) => xs.reduce((n, x) => n + x.balance_cents, 0);
+  const plural = (n: number) => `${n} ${n === 1 ? "sale" : "sales"}`;
 
   return (
     <>
-      <Topbar title="Collectibles" />
+      <Topbar title="Owed by buyers" />
       <Main>
         <div className="stack stack-6">
           {error ? (
@@ -71,7 +99,7 @@ export default async function CollectiblesPage({ searchParams }: { searchParams:
               title="Nobody owes the shop anything."
               text="When a sale is saved as “Not paid yet”, it waits here under the buyer's name until it's collected."
               action={
-                <Link className="btn btn--primary" href="/">
+                <Link className="btn btn--primary" href="/sell">
                   Go to Sell
                 </Link>
               }
@@ -82,9 +110,9 @@ export default async function CollectiblesPage({ searchParams }: { searchParams:
                 <Kpi
                   variant="hero"
                   wide
-                  label="Owed to the shop"
+                  label="Total owed"
                   value={<Money cents={total} />}
-                  meta={`${buyers.length} ${buyers.length === 1 ? "buyer" : "buyers"} · ${rows.length} ${rows.length === 1 ? "sale" : "sales"}`}
+                  meta={`${buyers.length} ${buyers.length === 1 ? "buyer" : "buyers"} · ${plural(rows.length)}`}
                 />
                 {oldest && (
                   <Kpi
@@ -94,7 +122,28 @@ export default async function CollectiblesPage({ searchParams }: { searchParams:
                     variant={oldest.business_date < today ? "alert" : undefined}
                   />
                 )}
+                {(veryLate.length > 0 || late.length > 0) && (
+                  <Kpi
+                    label={veryLate.length > 0 ? "Very late" : "Late"}
+                    value={<Money cents={sum(veryLate.length > 0 ? veryLate : late)} />}
+                    meta={
+                      veryLate.length > 0 && late.length > 0 ? (
+                        <>
+                          {plural(veryLate.length)}; <Money cents={sum(late)} /> more is late
+                        </>
+                      ) : (
+                        `${plural(veryLate.length + late.length)}: collect first`
+                      )
+                    }
+                    variant={veryLate.length > 0 ? "alert" : undefined}
+                  />
+                )}
               </KpiGrid>
+              {(veryLate.length > 0 || late.length > 0) && (
+                <p className="t-sm muted">
+                  Late: longer than 4 in 5 past sales took to be paid. Very late: longer than 19 in 20.
+                </p>
+              )}
 
               {buyers.length > 1 && (
                 <form className="search search--lg" role="search" method="get" action="/collectibles">
@@ -135,12 +184,18 @@ export default async function CollectiblesPage({ searchParams }: { searchParams:
                     <ul className="list" role="list">
                       {b.sales.map((s) => {
                         const label = `Sale ${saleNo(s.sale_number)} · ${formatManilaDate(s.business_date)}`;
+                        const title = (
+                          <>
+                            Sale {saleNo(s.sale_number)} · <span className="nowrap">{formatManilaDate(s.business_date)}</span>
+                          </>
+                        );
                         return (
-                          <li key={s.id} className="list-row">
+                          <li key={s.id} className="list-row owed-row">
                             <span className="list-row__main">
                               <span className="list-row__title">
-                                {canOpen(s) ? <Link href={`/sales/${s.id}`}>{label}</Link> : <span>{label}</span>}
+                                {canOpen(s) ? <Link href={`/sales/${s.id}`}>{title}</Link> : <span>{title}</span>}
                               </span>
+                              <LateMark s={s} />
                               <span className="list-row__meta">
                                 {s.items.map((i) => (i.quantity > 1 ? `${i.quantity}× ${i.name}` : i.name)).join(", ")}
                               </span>

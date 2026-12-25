@@ -1,5 +1,7 @@
-// Inventory: every product with what's on the shelf. ?f= all | low | out | hidden, ?q= search.
-// Everyone sees stock levels; owners and managers also see costs and can add and change stock.
+// Stock → On the shelf: every product with what's left of it. ?f= all | low | out | hidden, ?q= search.
+// Everyone sees stock levels; owners and managers also see costs, can add and change stock, and have Next batch and
+// Batches beside it (staff have only this page, called Stock).
+import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
@@ -7,7 +9,8 @@ import { Kpi, KpiGrid } from "@/components/Kpi";
 import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { Topbar } from "@/components/Topbar";
-import { requireActiveStaff } from "@/lib/auth";
+import { StockNav } from "@/components/inventory/StockNav";
+import { requireActiveStaff, requireStaff, type Profile } from "@/lib/auth";
 import { friendlyError } from "@/lib/db-errors";
 import { productLabel } from "@/lib/format";
 import { can } from "@/lib/permissions";
@@ -64,6 +67,13 @@ function StockChip({ p }: { p: Row }) {
 }
 
 type SP = { f?: string; q?: string; deleted?: string; imported?: string };
+
+/** What this page is called: one of the three Stock pages for owners and managers, all of Stock for staff. */
+const titleFor = (profile: Profile) => (can(profile, "editStock") ? "On the shelf" : "Stock");
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: titleFor((await requireStaff()).profile) };
+}
 
 export default async function InventoryPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireActiveStaff();
@@ -126,24 +136,28 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <Topbar
-        title="Inventory"
+        title={titleFor(profile)}
         actions={
           editor ? (
             <>
               <Link className="btn btn--secondary btn--sm" href="/inventory/import" aria-label="Import products from a CSV file">
                 <Icon name="upload" />
-                Import
+                {/* On the narrowest phones the picture alone, so the page's title fits (the link's label says it all). */}
+                <span className="hide-xs">Import</span>
               </Link>
               <Link className="btn btn--money btn--sm" href="/inventory/new" aria-label="Add product">
                 <Icon name="plus" />
-                Add<span className="hide-narrow"> product</span>
+                <span>
+                  Add<span className="hide-narrow"> product</span>
+                </span>
               </Link>
             </>
           ) : undefined
         }
       />
       <Main>
-        <div className="stack stack-6">
+        <div className="stack stack-6 names-wrap">
+          {can(profile, "editStock") && <StockNav current="shelf" />}
           {sp.imported !== undefined && (
             <div className="notice notice--success" role="status">
               <Icon name="check" />
@@ -151,7 +165,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                 <p className="notice__title">
                   {Number(sp.imported) === 1 ? "1 product" : `${Number(sp.imported) || 0} products`} added from your file.
                 </p>
-                <p>They start with 0 pieces. Receive their stock with Restock → Receive batch.</p>
+                <p>They start with 0 pieces. Receive their stock with Stock → Next batch → Receive.</p>
               </div>
             </div>
           )}

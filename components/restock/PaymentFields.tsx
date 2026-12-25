@@ -42,7 +42,7 @@ export function SourceFollowUp({
   if (!isOwner)
     return (
       <p className="field__hint">
-        {payBack ? "To be paid back to the owner" : "Kept in the shop as owner capital"} (the owner can change this on Finance →
+        {payBack ? "To be paid back to the owner" : "Kept in the shop as owner capital"} (the owner can change this on Reports →
         Balance).
       </p>
     );

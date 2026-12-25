@@ -11,48 +11,52 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { initials } from "@/lib/format";
 import { roleLabel } from "@/lib/permissions";
 
-function isCurrent(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+/**
+ * The menu button lit on a page: its own, or the one the page is under. Restock's pages are under Stock, except Expenses
+ * (Sales → Money); "/" is Home for owners and managers and Sell for staff.
+ */
+function litHref(pathname: string, manager: boolean): string | null {
+  const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+  if (pathname === "/") return manager ? "/" : "/sell";
+  if (under("/restock/expenses")) return "/sales";
+  if (under("/restock")) return "/inventory";
+  return ["/sell", "/sales", "/inventory", "/collectibles", "/settings", "/activity", "/help"].find(under) ?? null;
 }
 
 export type ShellUser = {
   name: string;
   role: string;
-  /** Owner: settings and staff, and the Activity log (side nav only; on a phone it is under Settings & staff). */
+  /** Owner: staff settings, and the Activity log (side nav only; on a phone it is under Settings & staff). */
   owner: boolean;
-  /** Owner or manager: Restock. */
+  /** Owner or manager: Home, and Settings off the phone's bar (its button is at the top of Home). */
   manager: boolean;
 };
 
 export type ShellCounts = {
-  /** Active products at or under their reorder level. */
-  reorder: number | null;
-  /** Buyers with money still owed (Collectibles). */
-  owed: number | null;
+  /** Sales not paid yet that are Very late (Risk's rule): the only mark on the menu. */
+  veryLate: number | null;
 };
 
 type NavItem = {
   href: string;
   label: string;
-  /** Tab bar label (phone), when the full label is too long. */
-  short?: string;
   icon: IconName;
   count?: number | null;
-  /** Screen-reader text after the count: ", 3 low on stock". */
+  /** Screen-reader text after the count: ", 2 very late". */
   countText?: string;
   /** Side nav only, not the phone tab bar. */
   sideOnly?: boolean;
 };
 
+/** Owner and manager: Home · Sell · Sales · Stock · Owed, and Settings on the side menu. Staff: Settings in place of Home. */
 function navItems(counts: ShellCounts, user: ShellUser): NavItem[] {
   return [
-    { href: "/", label: "Sell", icon: "cart" },
+    ...(user.manager ? [{ href: "/", label: "Home", icon: "home" as const }] : []),
+    { href: "/sell", label: "Sell", icon: "cart" },
     { href: "/sales", label: "Sales", icon: "receipt" },
-    { href: "/inventory", label: "Inventory", icon: "box", count: counts.reorder, countText: "low on stock" },
-    ...(user.manager ? [{ href: "/restock", label: "Restock", icon: "truck" as const }] : []),
-    { href: "/collectibles", label: "Collectibles", short: "Owed", icon: "wallet", count: counts.owed, countText: "owe money" },
-    { href: "/settings", label: user.owner ? "Settings & staff" : "Settings", short: "Settings", icon: "settings" },
+    { href: "/inventory", label: "Stock", icon: "box" },
+    { href: "/collectibles", label: "Owed", icon: "wallet", count: counts.veryLate, countText: "very late" },
+    { href: "/settings", label: user.owner ? "Settings & staff" : "Settings", icon: "settings", sideOnly: user.manager },
     ...(user.owner ? [{ href: "/activity", label: "Activity log", icon: "clock" as const, sideOnly: true }] : []),
   ];
 }
@@ -86,10 +90,10 @@ export function SideNav({
   theme: string | null;
   shopName: string;
 }) {
-  const pathname = usePathname() ?? "/";
+  const lit = litHref(usePathname() ?? "/", user.manager);
   return (
     <nav className="sidenav" aria-label="Main">
-      <Link className="sidenav__brand" href="/" aria-label={`${shopName}, Sell`}>
+      <Link className="sidenav__brand" href="/" aria-label={`${shopName}, ${user.manager ? "Home" : "Sell"}`}>
         <span className="logo" aria-hidden="true">
           {initials(shopName).slice(0, 1)}
         </span>
@@ -97,11 +101,10 @@ export function SideNav({
       </Link>
       <ul className="sidenav__list" role="list">
         {navItems(counts, user).map((item) => {
-          const current = isCurrent(pathname, item.href);
           const count = item.count ?? 0;
           return (
             <li key={item.href}>
-              <Link className="sidenav__link" href={item.href} aria-current={current ? "page" : undefined}>
+              <Link className="sidenav__link" href={item.href} aria-current={item.href === lit ? "page" : undefined}>
                 <Icon name={item.icon} />
                 <span className="sidenav__label">{item.label}</span>
                 <LinkPending />
@@ -122,7 +125,7 @@ export function SideNav({
       </ul>
       <div className="sidenav__footer">
         <Who user={user} />
-        <Link className="btn btn--ghost btn--sm sidenav__signout" href="/help" aria-current={isCurrent(pathname, "/help") ? "page" : undefined}>
+        <Link className="btn btn--ghost btn--sm sidenav__signout" href="/help" aria-current={lit === "/help" ? "page" : undefined}>
           <Icon name="help" />
           <span className="sidenav__label">Help &amp; SOPs</span>
         </Link>
@@ -140,7 +143,7 @@ export function SideNav({
 
 /** Bottom tab bar (phone). Theme and sign out live on the Settings page. */
 export function PhoneNav({ user, counts }: { user: ShellUser; counts: ShellCounts }) {
-  const pathname = usePathname() ?? "/";
+  const lit = litHref(usePathname() ?? "/", user.manager);
   return (
     <nav className="tabbar" aria-label="Main">
       {navItems(counts, user).filter((item) => !item.sideOnly).map((item) => {
@@ -150,14 +153,14 @@ export function PhoneNav({ user, counts }: { user: ShellUser; counts: ShellCount
             key={item.href}
             className="tabbar__item"
             href={item.href}
-            aria-current={isCurrent(pathname, item.href) ? "page" : undefined}
+            aria-current={item.href === lit ? "page" : undefined}
           >
             <LinkPending />
             <span className="tabbar__icon">
               <Icon name={item.icon} />
               {count > 0 && <span className="attention-dot" aria-hidden="true" />}
             </span>
-            {item.short ?? item.label}
+            {item.label}
             {count > 0 && (
               <span className="sr-only">
                 , {count} {item.countText}

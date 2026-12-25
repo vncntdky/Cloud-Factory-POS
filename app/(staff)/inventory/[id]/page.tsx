@@ -175,7 +175,7 @@ export default async function ProductPage({
               <Icon name="info" />
               <div>
                 <p className="notice__title">Not for sale.</p>
-                <p>It&apos;s hidden from the register. Tick “For sale” below to sell it again.</p>
+                <p>It&apos;s hidden from Sell. Tick “For sale” below to sell it again.</p>
               </div>
             </div>
           )}

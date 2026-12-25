@@ -29,7 +29,7 @@ export function PlanForm({ plan }: { plan: RestockPlan }) {
     );
   }
   return (
-    <form onSubmit={onSubmit} className="stack" aria-label="Reorder plan">
+    <form onSubmit={onSubmit} className="stack" aria-label="Pace-based plan">
       <div className="form-grid form-grid--3">
         {FIELDS.map((f) => (
           <div className="field" key={f.name}>

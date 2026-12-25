@@ -1,7 +1,8 @@
-// Sales → Finance → Opportunity cost (owner and manager): what empty shelves cost, and why, for a Week, Month or
+// Sales → Reports → Empty shelves (owner and manager): what sold-out days cost, and why, for a Week, Month or
 // Quarter, This or Last. Data: opportunity_report(p_period, p_back) (supabase/migrations/20261130020000_opportunity_report.sql),
 // the approved scorecard's rules in Postgres. The figures, sentences and statuses are worked out in lib/opportunity.ts;
 // this page only lays them out. Owner: package P5.
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
@@ -11,12 +12,11 @@ import { LinkPending } from "@/components/LinkPending";
 import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
-import { Topbar } from "@/components/Topbar";
-import { FinanceNav } from "@/components/finance/FinanceNav";
 import { CauseLines, CostLines } from "@/components/opportunity/CauseLines";
 import { StretchList } from "@/components/opportunity/StretchList";
 import { PartsBars } from "@/components/report/PartsBars";
 import { PeriodChips } from "@/components/reports/PeriodChips";
+import { ReportTop } from "@/components/reports/ReportTop";
 import { Status } from "@/components/reports/Status";
 import { SalesNav } from "@/components/sales/SalesNav";
 import { requireActiveStaff } from "@/lib/auth";
@@ -41,12 +41,13 @@ import { can } from "@/lib/permissions";
 import { parsePeriod } from "@/lib/report-period";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Empty shelves" };
 
 type SP = Record<string, string | string[] | undefined>;
 
 export default async function OpportunityPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireActiveStaff();
-  if (!can(profile, "seeCosts")) return <NotAllowed title="Opportunity cost" what="Opportunity cost" />;
+  if (!can(profile, "seeCosts")) return <NotAllowed title="Empty shelves" what="This report" />;
   const { period, back } = parsePeriod(await searchParams);
 
   const { data, error } = await supabase.rpc("opportunity_report", { p_period: period, p_back: back });
@@ -76,11 +77,10 @@ export default async function OpportunityPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <Topbar title="Opportunity cost" />
+      <ReportTop title="Empty shelves" />
       <Main>
         <div className="stack stack-6 fin opp">
-          <SalesNav current="finance" />
-          <FinanceNav current="opportunity" profile={profile} />
+          <SalesNav current="reports" />
           <div className="stack stack-2">
             <PeriodChips basePath="/sales/opportunity" period={period} back={back} />
             {r && <p className="t-sm muted opp-caption">{periodCaption(r.period)}</p>}
@@ -97,7 +97,7 @@ function Problem({ text }: { text: string }) {
     <div className="notice notice--danger" role="alert">
       <Icon name="alert" />
       <div>
-        <p className="notice__title">Couldn&apos;t load Opportunity cost.</p>
+        <p className="notice__title">Couldn&apos;t load what empty shelves cost.</p>
         <p>{text}</p>
       </div>
     </div>
@@ -132,7 +132,7 @@ function Report({ r }: { r: OpportunityReport }) {
           </div>
           <div className="notice__actions">
             <Link className="btn btn--secondary btn--sm opp-link" href="/restock">
-              Open Restock
+              Open Next batch
               <LinkPending />
             </Link>
           </div>
@@ -144,7 +144,7 @@ function Report({ r }: { r: OpportunityReport }) {
         <span>{answer.text}</span>
       </p>
 
-      <KpiGrid aria-label="Opportunity cost">
+      <KpiGrid aria-label="What empty shelves cost">
         {tiles.map((t) => (
           <Kpi
             key={t.key}

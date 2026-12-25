@@ -1,4 +1,4 @@
-// One line of a Finance statement (inside <dl className="cost-list">). Costs and money out show in
+// One line of a statement or a money card (inside <dl className="cost-list">). Costs and money out show in
 // brackets; a total line is bold with a rule above it.
 import type { ReactNode } from "react";
 import { Money } from "@/components/Money";

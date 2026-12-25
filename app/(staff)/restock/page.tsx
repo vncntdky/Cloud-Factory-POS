@@ -1,5 +1,7 @@
-// Restock: what to order and when (Reorder: the Next batch card from the per-batch plan, then each product's stock),
-// and how each delivery batch has sold (Batches, ?view=batches). Owners and managers.
+// Stock → Next batch: what to order and when (the per-batch plan's card), the batches on the way, then each product's
+// stock and the pace-based plan, folded: they aren't used yet. Stock → Batches (?view=batches): how each delivery batch
+// has sold. Owners and managers.
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
@@ -10,6 +12,8 @@ import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
 import { Topbar } from "@/components/Topbar";
+import { StockNav } from "@/components/inventory/StockNav";
+import { Fold } from "@/components/reports/Fold";
 import { NextBatchCard } from "@/components/restock/NextBatchCard";
 import { PlanForm } from "@/components/restock/PlanForm";
 import { ExpenseForm } from "@/components/restock/PnlForms";
@@ -45,17 +49,24 @@ const SECTIONS: { status: PlanStatus; title: string }[] = [
   { status: "idle", title: `No sales in ${PACE_DAYS} days` },
 ];
 
+const viewOf = (sp: SP) => (sp.view === "batches" ? "batches" : "next");
+const TITLES = { next: "Next batch", batches: "Batches" };
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SP> }): Promise<Metadata> {
+  return { title: TITLES[viewOf(await searchParams)] };
+}
+
 export default async function RestockPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireActiveStaff();
-  if (!can(profile, "editStock")) return <NotAllowed title="Restock" what="Restocking" />;
   const sp = await searchParams;
-  const view = sp.view === "batches" ? "batches" : "reorder";
+  const view = viewOf(sp);
+  if (!can(profile, "editStock")) return <NotAllowed title={TITLES[view]} what="This page" />;
 
   const alerts = sp.alerts === undefined ? null : sp.alerts === "error" ? -1 : Number(sp.alerts) || 0;
   const planError = sp.plan === "error";
   const notice =
     sp.plan === "saved"
-      ? "Reorder plan saved."
+      ? "Pace-based plan saved."
       : alerts === null || alerts < 0
         ? null
         : alerts === 0
@@ -65,16 +76,25 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <Topbar
-        title="Restock"
+        title={TITLES[view]}
         actions={
-          <Link className="btn btn--money btn--sm" href="/restock/order">
-            <Icon name="plus" />
-            Order stock
-          </Link>
+          <>
+            <Link className="btn btn--secondary btn--sm" href="/restock/receive" aria-label="Receive a batch that is already here">
+              Receive
+            </Link>
+            <Link className="btn btn--money btn--sm" href="/restock/order" aria-label="Order stock">
+              <Icon name="plus" />
+              {/* One piece of text: the button's gap is for its icon. */}
+              <span>
+                Order<span className="hide-narrow"> stock</span>
+              </span>
+            </Link>
+          </>
         }
       />
       <Main>
-        <div className="stack stack-6">
+        <div className="stack stack-6 names-wrap">
+          <StockNav current={view} />
           {notice && (
             <div className="notice notice--success" role="status">
               <Icon name="check" />
@@ -99,23 +119,8 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
               </div>
             </div>
           )}
-          <nav className="segmented" aria-label="Restock">
-            <Link className="segmented__option" href="/restock" aria-current={view === "reorder" ? "page" : undefined}>
-              Reorder
-            </Link>
-            <Link
-              className="segmented__option"
-              href="/restock?view=batches"
-              aria-current={view === "batches" ? "page" : undefined}
-            >
-              Batches
-            </Link>
-            <Link className="segmented__option" href="/restock/expenses">
-              Expenses
-            </Link>
-          </nav>
-          {view === "reorder" ? (
-            <ReorderView supabase={supabase} />
+          {view === "next" ? (
+            <NextBatchView supabase={supabase} />
           ) : (
             <BatchesView supabase={supabase} expense={sp.expense} removed={sp.order === "removed"} />
           )}
@@ -171,7 +176,7 @@ function ProductRow({ p, thumbs }: { p: RestockProduct; thumbs: boolean }) {
             <span>{productLabel(p)}</span>
             <PlanChip p={p} />
           </span>
-          <span className="list-row__meta">{meta.join(" · ")}</span>
+          <span className="list-row__meta list-row__meta--wrap">{meta.join(" · ")}</span>
         </span>
         <span className="list-row__trail stock-count">
           <span className={`num-lg${p.on_hand <= 0 ? " num--danger" : ""}`}>{p.on_hand}</span>
@@ -182,7 +187,7 @@ function ProductRow({ p, thumbs }: { p: RestockProduct; thumbs: boolean }) {
   );
 }
 
-async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
+async function NextBatchView({ supabase }: { supabase: ServerSupabase }) {
   const [{ products, plan, onTheWay, lead, error }, shop, batchPlan] = await Promise.all([
     loadReorderPlan(supabase),
     supabase.from("settings").select("business_name").maybeSingle(),
@@ -200,7 +205,18 @@ async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
     );
   }
   if (products.length === 0) {
-    return <EmptyState title="No products yet." text="Add products in Inventory; the reorder plan starts once they sell." />;
+    return (
+      <EmptyState
+        title="No products yet."
+        text="Add the products you sell, then order them. The plan for the next batch starts once they sell."
+        action={
+          <Link className="btn btn--money" href="/inventory/new">
+            <Icon name="plus" />
+            Add product
+          </Link>
+        }
+      />
+    );
   }
 
   // The pace-based plan (pace × days − in stock, per product): kept for after the per-batch rule, folded away.
@@ -220,28 +236,6 @@ async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
   return (
     <>
       <NextBatchCard plan={batchPlan.plan} error={batchPlan.error} shopName={shopName} />
-
-      <h2 className="plan__title plan__title--rule" id="stock-t">
-        Stock by product
-      </h2>
-      <KpiGrid aria-label="Stock by product">
-        <Kpi
-          variant={orderNow > 0 ? "alert" : undefined}
-          label="Order now"
-          value={<span className="num">{orderNow}</span>}
-          meta={orderNow === 1 ? "product" : "products"}
-        />
-        <Kpi label="Within a week" value={<span className="num">{soon}</span>} meta={soon === 1 ? "product" : "products"} />
-        {onTheWay.length > 0 && (
-          <Kpi
-            wide
-            label="On the way"
-            value={<span className="num">{onTheWay.reduce((n, b) => n + b.pieces, 0)} pcs</span>}
-            meta={`${onTheWay.length} order${onTheWay.length === 1 ? "" : "s"} · counted as in stock`}
-            href="#coming-t"
-          />
-        )}
-      </KpiGrid>
 
       {onTheWay.length > 0 && (
         <section className="stack stack-2" aria-labelledby="coming-t">
@@ -265,7 +259,7 @@ async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
                         </span>
                         <span className="chip chip--info">On the way</span>
                       </span>
-                      <span className="list-row__meta">
+                      <span className="list-row__meta list-row__meta--wrap">
                         {b.ordered_on && `Ordered ${formatManilaDate(b.ordered_on)}`}
                         {since !== null && ` · ${since === 0 ? "today" : `${since} day${since === 1 ? "" : "s"} ago`}`}
                         {since !== null && since > plan.lead && ` · later than the ${plan.lead}-day delivery time`}
@@ -284,40 +278,54 @@ async function ReorderView({ supabase }: { supabase: ServerSupabase }) {
         </section>
       )}
 
-      {changes > 0 && (
-        <div className="stack stack-2">
-          <div className="btn-row">
-            <form action={applyReorderPoints}>
-              <button type="submit" className="btn btn--secondary">
-                <Icon name="bell" />
-                Update low-stock alerts ({changes})
-              </button>
-            </form>
-          </div>
-          <p className="t-sm muted">Sets each selling product&apos;s low-stock alert (the Inventory badge) to its reorder point.</p>
-        </div>
-      )}
+      {/* Each product against its reorder point: part of the pace-based plan below, so closed until that plan is used. */}
+      <Fold id="stock-by-product" title="Stock by product" meta="What is left of each, and the low-stock alerts">
+        <p className="t-sm muted">
+          Each product against its reorder point, by what it sold in the last {PACE_DAYS} days. Pieces on the way count as in
+          stock. It belongs to the pace-based plan below ({paceRuleTag(batchPlan.plan)}): the card above says what to order.
+        </p>
+        <KpiGrid aria-label="Stock by product">
+          <Kpi label="Order now" value={<span className="num">{orderNow}</span>} meta={orderNow === 1 ? "product, by pace" : "products, by pace"} />
+          <Kpi label="Within a week" value={<span className="num">{soon}</span>} meta={soon === 1 ? "product, by pace" : "products, by pace"} />
+        </KpiGrid>
 
-      {SECTIONS.map((s) => {
-        const items = products.filter((p) => p.plan.status === s.status);
-        if (items.length === 0) return null;
-        if (s.status !== "idle") items.sort((a, b) => (a.plan.daysLeft ?? 0) - (b.plan.daysLeft ?? 0));
-        return (
-          <section key={s.status} className="stack stack-2" aria-labelledby={`sec-${s.status}`}>
-            <div className="section-head">
-              <h2 className="eyebrow" id={`sec-${s.status}`}>
-                {s.title}
-              </h2>
-              <span className="section-head__count num">{items.length}</span>
+        {changes > 0 && (
+          <div className="stack stack-2">
+            <div className="btn-row">
+              <form action={applyReorderPoints}>
+                <button type="submit" className="btn btn--secondary">
+                  <Icon name="bell" />
+                  Update low-stock alerts ({changes})
+                </button>
+              </form>
             </div>
-            <ul className="list" role="list">
-              {items.map((p) => (
-                <ProductRow key={p.id} p={p} thumbs={thumbs} />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+            <p className="t-sm muted">
+              Sets each selling product&apos;s low-stock alert (the Low mark on the shelf) to its reorder point.
+            </p>
+          </div>
+        )}
+
+        {SECTIONS.map((s) => {
+          const items = products.filter((p) => p.plan.status === s.status);
+          if (items.length === 0) return null;
+          if (s.status !== "idle") items.sort((a, b) => (a.plan.daysLeft ?? 0) - (b.plan.daysLeft ?? 0));
+          return (
+            <section key={s.status} className="stack stack-2" aria-labelledby={`sec-${s.status}`}>
+              <div className="section-head">
+                <h2 className="eyebrow" id={`sec-${s.status}`}>
+                  {s.title}
+                </h2>
+                <span className="section-head__count num">{items.length}</span>
+              </div>
+              <ul className="list" role="list">
+                {items.map((p) => (
+                  <ProductRow key={p.id} p={p} thumbs={thumbs} />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </Fold>
 
       <details className="cat plan-pace" id="pace-plan">
         <summary className="cat__head">
@@ -415,12 +423,15 @@ async function BatchesView({ supabase, expense, removed }: { supabase: ServerSup
   const hasBatches = list.some((b) => b.batch.id !== null);
   const all = totals(list.flatMap((b) => b.rows));
   const today = manilaToday();
-  // Each batch's net profit so far and the owner / manager shares of it: the same figures as Sales →
-  // Finance → Batches. Left out, not guessed, if the statements or the settings didn't load.
+  // Each batch's net profit so far and the owner / manager shares of it: the same figures as Reports →
+  // Profit by batch. Left out, not guessed, if the statements or the settings didn't load.
   const settings = settingsRes.data as { split_owner_parts: number; split_manager_parts: number; tax_rate_bp: number } | null;
   const profitShown = !statementsError && !settingsRes.error && settings !== null;
   const split = { owner: settings?.split_owner_parts ?? 2, manager: settings?.split_manager_parts ?? 1 };
   const taxRateBp = Number(settings?.tax_rate_bp ?? 0);
+  // What buyers owe, in whole pesos: a sale paid in part is shared between its batches to the centavo, each rounded on
+  // its own, so the parts can come to a centavo less than Owed shows.
+  const wholePesos = (cents: number) => Math.round(cents / 100) * 100;
   // Stock from before batches was paid from the till: nothing is owed on it.
   const owedSuppliers = list.reduce((n, b) => n + (b.batch.id === null ? 0 : Math.max(0, b.money.owed)), 0);
   return (
@@ -444,31 +455,6 @@ async function BatchesView({ supabase, expense, removed }: { supabase: ServerSup
           </div>
         </div>
       )}
-      <section className="card stack" aria-labelledby="batch-exp-t">
-        <div className="card__head">
-          <h2 className="card__title" id="batch-exp-t">
-            Expenses
-          </h2>
-          <Link className="text-btn" href="/restock/expenses">
-            See all
-          </Link>
-        </div>
-        <p className="t-sm muted">
-          Salaries, rent, utilities, supplies: charge them to a batch, or to the whole shop. A delivery&apos;s shipping, tax
-          and MOOE go on the batch&apos;s restock costs.
-        </p>
-        <ExpenseForm
-          batches={list
-            .filter((b) => b.batch.id !== null)
-            .map((b) => ({
-              id: b.batch.id!,
-              label: `${batchTitle(b.batch)}${b.batch.supplier ? ` · ${b.batch.supplier}` : ""}`,
-            }))}
-          returnTo="/restock?view=batches"
-          today={today}
-          earliest={addDays(today, -400)}
-        />
-      </section>
       {list.length > 0 && (
         <KpiGrid aria-label="All batches">
           <Kpi wide label="Sales" value={<Money cents={all.sales} />} meta={`${all.sold} pcs sold`} />
@@ -476,7 +462,7 @@ async function BatchesView({ supabase, expense, removed }: { supabase: ServerSup
             wide
             label="Still owed"
             variant={all.owed > 0 ? "alert" : undefined}
-            value={<Money cents={all.owed} />}
+            value={<Money cents={wholePesos(all.owed)} />}
             meta={all.owed > 0 ? "Customers who haven't paid, by batch below" : "Every customer has paid"}
           />
           {owedSuppliers > 0 && (
@@ -584,7 +570,7 @@ async function BatchesView({ supabase, expense, removed }: { supabase: ServerSup
                           <>
                             {" · "}
                             <span className="text-alert">
-                              <Money cents={t.owed} /> owed
+                              <Money cents={wholePesos(t.owed)} /> owed
                             </span>
                           </>
                         )}
@@ -618,6 +604,31 @@ async function BatchesView({ supabase, expense, removed }: { supabase: ServerSup
           </ul>
         </section>
       )}
+      <section className="card stack" aria-labelledby="batch-exp-t">
+        <div className="card__head">
+          <h2 className="card__title" id="batch-exp-t">
+            Expenses
+          </h2>
+          <Link className="text-btn" href="/restock/expenses">
+            See all
+          </Link>
+        </div>
+        <p className="t-sm muted">
+          Salaries, rent, utilities, supplies: charge them to a batch, or to the whole shop. A delivery&apos;s shipping, tax
+          and MOOE go on the batch&apos;s restock costs.
+        </p>
+        <ExpenseForm
+          batches={list
+            .filter((b) => b.batch.id !== null)
+            .map((b) => ({
+              id: b.batch.id!,
+              label: `${batchTitle(b.batch)}${b.batch.supplier ? ` · ${b.batch.supplier}` : ""}`,
+            }))}
+          returnTo="/restock?view=batches"
+          today={today}
+          earliest={addDays(today, -400)}
+        />
+      </section>
     </>
   );
 }
