@@ -409,6 +409,31 @@ the bottom. Commits on `main` hold the code for each step.
       (1 of them a reseller's: 10 pods at ₱250 on 12 Dec, paid in cash). Tried on the live shop in a transaction that was
       undone: a reseller order on Not paid yet was refused for the owner and the manager, the same order went through in
       cash and in GCash (₱2,500, nothing owed), and an ordinary credit sale still went through (₱640 owed).
+37. **One sale closes every reservation it sells** (25 Dec, a bug the owner reported: Sell on two products reserved for
+    one customer, one Charge, and only the second reservation closed).
+    - **Why it happened.** The cart is kept on the phone, but the register remembered only the last reservation Sell was
+      tapped on, and closed it in a second call after the sale. The first stayed active although its pieces were sold, so
+      free to sell was too low until someone cancelled it by hand.
+    - **Built.** The cart now remembers its reservations too (`lib/holds.ts`). Sell on another product reserved for the
+      same customer adds to the cart, all of that customer's pieces count as free in it, and the note on Sell lists what
+      closes. One customer a sale: Sell for someone else takes the first customer's reserved pieces out (they stay
+      reserved, and the note says so), and Charge waits while someone else's name is typed.
+    - **Fewer pieces than reserved (decided here).** The rest stays reserved: it is still promised, maybe with a deposit.
+      A reservation left over shows on Inventory → Reserved and is one tap (✕) to cancel; pieces let go by mistake show
+      nowhere. The cart says how many stay reserved.
+    - **Only from Sell on the reservation.** A sale rung up by hand closes nothing, even with the same name on it: two
+      buyers can share a first name. SOP 7 says to start with Sell.
+    - **Database.** `20261225010000_sell_reservations.sql`: `sell_reservations` calls `complete_sale` and closes the
+      reservations in the same transaction, so both happen or neither does. `complete_sale` and `close_reservation` didn't
+      change.
+    - **Help.** SOP 7 (more than one product, fewer pieces, always start with Sell) and SOP 20's "They can't pay yet", which
+      no longer says to remove the reservations first.
+    - **Tests.** 836 database checks, 0 failures; `e2e/test-new.js`.
+    - **Live.** Applied 25 Dec at 9:19 am Manila (`sell_reservations`, 20261225011926). It matches the tested copy exactly
+      (md5), and so do the functions around it, which didn't change. No reservation was open, so nothing had to be
+      repaired. Tried on the live shop in a transaction that was undone: two products held for one customer closed with one
+      sale, another customer's reservation stayed, someone else's name was refused, 1 piece of 2 left 1 reserved, and a
+      reseller's two flavours went in one sale (9 pods at ₱250, ₱2,250).
 
 ## Decisions the owner made
 

@@ -360,7 +360,8 @@ export const SOPS: Sop[] = [
         title: "When they pick up",
         steps: [
           "On the product page, under Reserved, tap Sell next to their name. If the note says Reseller, the owner or manager does it (SOP 20). Staff: ask them.",
-          "The Sell screen opens with their pieces and name in the cart. Finish the sale with SOP 8. The reservation closes by itself.",
+          "The Sell screen opens with their pieces and name in the cart. If they reserved more than one product, open each of the others and tap Sell next to their name before you charge: it all goes in one cart.",
+          "Finish the sale with SOP 8. Every reservation in it closes by itself.",
         ],
       },
       {
@@ -370,6 +371,16 @@ export const SOPS: Sop[] = [
           "After the Hold until date, call them once.",
           "If they cancel or don't answer, tap ✕ next to their name and confirm. The pieces are free to sell again.",
         ],
+      },
+    ],
+    notes: [
+      {
+        label: "They take fewer pieces",
+        text: "Lower the count in the cart before you charge. The rest stays reserved for them, and the cart says how many. If they don't want the rest, tap ✕ next to their name on the product page.",
+      },
+      {
+        label: "Always start with Sell next to their name",
+        text: "Rung up without it, the reservation stays open and the app keeps holding pieces that are gone. If that happened, tap ✕ next to their name.",
       },
     ],
     check: "Reserved pieces can't be sold to anyone else, so cancel reservations that are no longer needed.",
@@ -863,7 +874,7 @@ export const SOPS: Sop[] = [
       },
       {
         label: "They can't pay yet",
-        text: "Don't ring it up, and keep the pieces until they pay. To hold them, reserve each flavour in the reseller's name (SOP 7). In the Note, type Reseller and the agreed price, so staff know to ask you. When they come to pay for one flavour, tap Sell next to their name and tick Reseller price. For more than one, tap ✕ next to their name on each product, then ring them all up in one sale.",
+        text: "Don't ring it up, and keep the pieces until they pay. To hold them, reserve each flavour in the reseller's name (SOP 7). In the Note, type Reseller and the agreed price, so staff know to ask you. When they come to pay, tap Sell next to their name on each product: all the flavours go in one cart. Then tap Charge and tick Reseller price, and it is one sale.",
       },
       { label: "Wrong price", text: "Void the sale (SOP 10) and ring it up again." },
     ],

@@ -506,16 +506,30 @@ http
           r.sale_id = body.p_sale;
           return send(res, 204);
         }
-        if (fn === "complete_sale") {
+        if (fn === "complete_sale" || fn === "sell_reservations") {
           // A fixed answer; reseller as the database echoes it. RESELLER=1: the total from each item's price (₱350 when none).
           const items = Array.isArray(body.p?.items) ? body.p.items : [];
           const total = RESELLER ? items.reduce((n, i) => n + i.quantity * (i.price_cents ?? 35000), 0) : 105000;
           const made = madeSales.get(body.p?.client_ref);
           if (made) return send(res, 200, { ...made.answer, repeat: true });
+          // sell_reservations, as the database does: one customer a sale, the reservations sent fill in order from the
+          // pieces sold, and one that gets fewer than it holds stays active with the rest.
+          const key = (n) => (n ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+          const sold = (body.p_reservations ?? []).map((x) => reservations.find((r) => r.id === x && r.status === "active")).filter(Boolean);
+          const buyer = key(body.p?.customer_name) || key(sold[0]?.customer_name);
+          const other = sold.find((r) => key(r.customer_name) !== buyer);
+          if (other) return send(res, 400, { code: "22023", message: `Those pieces are reserved for ${other.customer_name}. Put that name on the sale, or take them out of the cart` });
           // The first sale of a run keeps the id test-new.js looks for.
           const id = `55555555-0000-4000-8000-${madeSales.size ? `0000000001${String(madeSales.size).padStart(2, "0")}` : "0000000000aa"}`;
           const answer = { id, sale_number: 9, total_cents: total, change_cents: null, balance_cents: 0, reseller: body.p?.reseller === true };
           madeSales.set(body.p?.client_ref, { answer, method: body.p?.payment_method });
+          const pcs = Object.fromEntries(items.map((i) => [i.product_id, i.quantity]));
+          for (const r of sold) {
+            const take = Math.min(r.qty, pcs[r.product_id] ?? 0);
+            pcs[r.product_id] -= take;
+            if (take === r.qty) Object.assign(r, { status: "sold", sale_id: id });
+            else r.qty -= take;
+          }
           return send(res, 200, answer);
         }
         if (fn === "company_funds")
