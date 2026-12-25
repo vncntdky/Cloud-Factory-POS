@@ -26,10 +26,11 @@ export const GOLDEN_RULES = [
   "Every piece that comes in is recorded in a batch. Never fix the shelf with a Count when a delivery arrived; record it as a restock in its batch.",
   "Every count and loss names the batch the pieces came from.",
   "Ring up every sale in the app at the moment it happens, even when the buyer pays later.",
-  "Wrong entry? Use Fix, Edit or Void on that entry (undo for a distribution). Don't enter an opposite entry to cancel it out.",
+  "Wrong entry? Use Fix, Edit or Void on that entry (undo for a payout). Don't enter an opposite entry to cancel it out.",
   "Order stock in the app the day you order it, right after you send the order, and tap Arrived on it the day it comes in.",
-  "Money only leaves the business four ways, each entered in the app with where it was paid from (Cash, GCash, Maya or Bank): a payment to a supplier on its batch (the day it was paid), an expense, an owner distribution (owner only), or a pay-back to the owner (owner only). Money goes from GCash, Maya or the bank into the drawer only with Move to cash. Money the owners put in is owner money (to be paid back, or kept in), never a sale.",
+  "Money only leaves the business four ways, each entered in the app with where it was paid from (Cash, GCash, Maya or Bank): a payment to a supplier on its batch (the day it was paid), an expense, a payout (owner only), or a pay-back to the owner (owner only). Money goes from GCash, Maya or the bank into the drawer only with Move to cash. Money the owners put in is owner money (to be paid back, or kept in), never a sale.",
   "Pay the owner back first: payouts wait until Owed to the owner is ₱0. To pay out profit while still owed, the owner can mark that money Kept in instead.",
+  "The next batch comes before a payout: pay out no more than Can pay out on Home.",
 ];
 
 export const WHO_DOES_WHAT: { task: string; owner: boolean; manager: boolean; staff: boolean }[] = [
@@ -40,14 +41,14 @@ export const WHO_DOES_WHAT: { task: string; owner: boolean; manager: boolean; st
   { task: "Sell at reseller prices", owner: true, manager: true, staff: false },
   { task: "Order and receive stock, pay suppliers, count, record losses, fix stock", owner: true, manager: true, staff: false },
   { task: "Void a sale, see past days", owner: true, manager: true, staff: false },
-  { task: "Expenses, dashboard, Finance (view)", owner: true, manager: true, staff: false },
-  { task: "Set the inventory reserve for the next restock", owner: true, manager: true, staff: false },
+  { task: "Home and Money (view), expenses", owner: true, manager: true, staff: false },
+  { task: "Set money aside for the next batch", owner: true, manager: true, staff: false },
   { task: "Move money to cash from GCash, Maya or the bank; count the register", owner: true, manager: true, staff: false },
-  { task: "Scorecard, Opportunity cost, Risk (view)", owner: true, manager: true, staff: false },
+  { task: "Reports (view): Weekly review, Empty shelves, Risks, the books, Trends", owner: true, manager: true, staff: false },
   { task: "Set assumed risk likelihoods", owner: true, manager: false, staff: false },
   { task: "Count GCash, Maya and the bank", owner: true, manager: false, staff: false },
   {
-    task: "Batch report, owner distributions, pay the owner back, mark owner money to be paid back or kept in, owner capital, tax rate, profit split",
+    task: "Batch report, payouts, pay the owner back, mark owner money to be paid back or kept in, owner capital, tax rate, profit split",
     owner: true,
     manager: false,
     staff: false,
@@ -68,7 +69,7 @@ export const SOPS: Sop[] = [
         steps: [
           "Open the shop app on the shop phone or your own phone.",
           "Enter your email and password, then tap Sign in.",
-          "Check your name and role at the bottom of the menu (Settings on a phone).",
+          "The app opens on Home (owner, manager) or on Sell (staff). Check your name and role: on a phone, in Settings (the button at the top right of Home; staff have Settings in the menu); on a computer, at the bottom of the menu.",
           "Never sign in as someone else. Every sale, void and stock change is recorded under the person who made it.",
           "At the end of your shift on a shared phone, sign out: Settings → Sign out (on a computer, Sign out at the bottom of the menu).",
         ],
@@ -78,7 +79,7 @@ export const SOPS: Sop[] = [
         steps: [
           "The new person opens the app, taps Create a staff account on the sign-in screen, enters their name, email and a password (at least 8 characters), and taps Create account.",
           "If it says Check your email, they tap the link in that email. Until you let them in, they see “Waiting for the owner to activate your account”.",
-          "Go to Settings & staff. Under Waiting for you, find them by name and email. Only let in people you know.",
+          "Go to Settings & staff (on a phone, the Settings button at the top right of Home). Under Waiting for you, find them by name and email. Only let in people you know.",
           "Pick their Role (Staff, Manager or Owner), tick Can sign in, and tap Save. It applies the next time they open a page.",
         ],
       },
@@ -90,7 +91,7 @@ export const SOPS: Sop[] = [
         ],
       },
     ],
-    check: "Staff do not see the Restock tab, costs, or the Dashboard and Finance tabs on Sales. If they do, their role is wrong.",
+    check: "Staff see five buttons: Sell, Sales, Stock, Owed and Settings. They do not see Home, costs, or Money and Reports on Sales. If they do, their role is wrong.",
   },
   {
     no: 2,
@@ -102,7 +103,7 @@ export const SOPS: Sop[] = [
       {
         title: "Add a new product",
         steps: [
-          "Go to Inventory and tap Add product.",
+          "Go to Stock → On the shelf and tap Add product.",
           "Add a photo (optional) so staff can spot it on the Sell screen.",
           "Fill in Brand, Product and Flavour / variant. Each flavour is its own product, for example Black TEO · Very Chill.",
           "Scan the box into Barcode, or leave it empty.",
@@ -122,7 +123,7 @@ export const SOPS: Sop[] = [
       {
         title: "Add many products from a CSV file",
         steps: [
-          "In Inventory, tap Import (next to Add product).",
+          "On Stock → On the shelf, tap Import (next to Add product).",
           "Tap Download template and open it in Google Sheets or Excel. Type one row per product or flavour. Product and Selling price are needed; Category, Brand, Flavour / variant, Barcode, Cost per piece, Low-stock alert at (5 if empty) and For sale (yes if empty) are optional. Write each product the way it is in the app (Brand BLXCK Signature, Product Mango), so products already there are skipped. Type prices like 340 or 1,250.50. The two Example rows are skipped.",
           "In Excel, set the Barcode column to Text before typing barcodes (select the column, then Format Cells, Text). Otherwise Excel turns long barcodes into numbers like 4.8E+12 and drops leading zeros.",
           "Save or download the sheet as CSV, then tap Choose CSV file and pick it.",
@@ -133,7 +134,7 @@ export const SOPS: Sop[] = [
       {
         title: "Change a price, cost or details",
         steps: [
-          "In Inventory, open the product and scroll to Product details.",
+          "On Stock → On the shelf, open the product and scroll to Product details.",
           "Change the Selling price, Cost per piece, Low-stock alert at, name, category or barcode, then tap Save changes.",
           "The new price is used from the next sale. Past sales keep the price they were sold at.",
           "A new Cost per piece is used for the next pieces received. Pieces already received keep their cost: fix those on the batch page (SOP 4).",
@@ -143,14 +144,14 @@ export const SOPS: Sop[] = [
         title: "Stop selling it",
         steps: [
           "In Product details, untick For sale and tap Save changes.",
-          "It leaves the Sell screen, the reorder plan, Order stock and Receive batch. Its history and batches stay. Find it in Inventory under Not for sale.",
+          "It leaves the Sell screen, the next batch's plan, Order stock and Receive batch. Its history and batches stay. Find it on Stock under Not for sale.",
           "To sell it again, tick For sale and tap Save changes.",
         ],
       },
       {
         title: "Add or change the photo (anyone)",
         steps: [
-          "In Inventory, open the product.",
+          "On Stock, open the product.",
           "Under Photo, tap Upload photo (Replace if it has one), then take or pick the picture. Tap Remove to take it off.",
         ],
       },
@@ -160,50 +161,50 @@ export const SOPS: Sop[] = [
           "Only for products made by mistake or for practice. For a real product, untick For sale instead.",
           "Open the product, scroll to the bottom and tap Delete product.",
           "Leave Also delete its sales unticked to keep its sales in Sales under its name. Tick it only when those were test sales too.",
-          "Tap Delete product to confirm. It can't be undone: its stock history, cost and photo go, and what was paid for it leaves Finance.",
+          "Tap Delete product to confirm. It can't be undone: its stock history, cost and photo go, and what was paid for it leaves Money and Reports.",
         ],
       },
     ],
-    check: "The product shows in Inventory under its category with the right price and pieces. A product you stopped selling is under Not for sale, not on the Sell screen.",
+    check: "The product shows on Stock under its category with the right price and pieces. A product you stopped selling is under Not for sale, not on the Sell screen.",
   },
   {
     no: 3,
     title: "Order stock, and tap Arrived when it comes",
     who: "Owner or manager.",
-    when: "The day you order from a supplier (by the Order-by day on Restock → Next batch), and the day the order comes in, before any of it is sold.",
+    when: "The day you order from a supplier (by the order-by day on Home, or on Stock → Next batch), and the day the order comes in, before any of it is sold.",
     roles: MGR,
     parts: [
       {
         title: "Order",
         steps: [
-          "Go to Restock. On Reorder, the Next batch card says what to order and by when (SOP 14). Tap Order this: each flavour starts at the card's pieces. (Order stock opens an empty order.)",
+          "Go to Stock → Next batch. The card says what to order and by when (SOP 14). Tap Order this: each flavour starts at the card's pieces. (Order stock, at the top, opens an empty order.)",
           "Enter the Supplier, Ordered on (the day you ordered, up to 60 days back) and a Note (for example the order number).",
           "For each product you ordered, enter the pieces and the cost per piece. Use the category chips or Find a product to get to it faster.",
-          "A product that isn't listed: if it's new, add it first with SOP 2 (0 pieces). If it's under Not for sale in Inventory, tick For sale on its page first (SOP 2).",
+          "A product that isn't listed: if it's new, add it first with SOP 2 (0 pieces). If it's under Not for sale on Stock, tick For sale on its page first (SOP 2).",
           "Under Restock costs, tap Add and enter the shipping, tax, MOOE and other fees you already know. You can add the rest when it arrives.",
-          "Under Payment, pick what the supplier agreed when you sent the order (SOP 14 asks to pay on pick-up in that message): Cash on pick-up if they accept it (nothing paid yet). The company fund then has the days until pick-up to collect what buyers owe: Risk → Money for the next batch shows how likely it is to be enough.",
+          "Under Payment, pick what the supplier agreed when you sent the order (SOP 14 asks to pay on pick-up in that message): Cash on pick-up if they accept it (nothing paid yet). The company fund then has the days until pick-up to collect what buyers owe. Money by pick-up on Home shows what it has by then, 4 times in 5.",
           "If they want paying when you order: Paid in full, or Downpayment (enter the amount paid now).",
           {
             text: "Then pick Whose money paid:",
             sub: [
               "Company fund (what sales brought in): under Paid from, pick where the money left: Cash (the register), GCash, Maya or Bank.",
-              "Owner's money: it is paid back to the owner before any payout (Owed to the owner on Finance). The owner sees To be paid back to the owner, ticked; untick it to keep the money in the shop. A manager leaves it as it is.",
+              "Owner's money: it is paid back to the owner before any payout (Owed to the owner on Money). The owner sees To be paid back to the owner, ticked; untick it to keep the money in the shop. A manager leaves it as it is.",
               "Investment: kept in the shop as owner capital, never paid back.",
             ],
           },
-          "Tap Save order right after you send the order to the supplier. The time you save it is the order's time (one saved on a later day counts from noon of its order day). That time decides whether an empty shelf counts as Ordered late or Supplier slower than usual (Sales → Finance → Opportunity cost).",
-          "The order shows under Restock → Batches with On the way. Its pieces are not on the shelf yet and can't be sold. Next batch counts them and plans the batch after this one, so nothing is ordered twice.",
-          "Right after you save the order, set the inventory reserve for the next batch (SOP 14): its Suggested on Restock → Next batch, and at least its Minimum. Go to Sales → Finance: the Inventory reserve card asks you. (If you paid part now from the company fund, the note after Save order also links there: “decide what to keep for the next restock”.)",
+          "Tap Save order right after you send the order to the supplier. The time you save it is the order's time (one saved on a later day counts from noon of its order day). That time decides whether an empty shelf counts as Ordered late or Supplier slower than usual (Reports → Empty shelves).",
+          "The order shows under Stock → Batches with On the way. Its pieces are not on the shelf yet and can't be sold. Next batch counts them and plans the batch after this one, so nothing is ordered twice.",
+          "Right after you save the order, set money aside for the next batch (SOP 14): its Suggested, and at least its Minimum. Go to Sales → Money: the card Money set aside for the next batch asks you. (If you paid part of it now from the company fund, the note after Save order links there too: “set money aside for the next batch”.)",
         ],
       },
       {
         title: "When it arrives",
         steps: [
           "Count the pieces against the supplier's receipt. Set aside damaged pieces.",
-          "Open the order (Restock → Batches, or On the way on Reorder) and tap Arrived.",
+          "Open the order (Stock → Batches, or On the way under the Next batch card) and tap Arrived.",
           "Arrived on starts at today; change it if it came another day. Under Pieces that came, change a number if fewer came (0 if none did).",
           "Under Paid on pick-up, pick Paid the rest, Paid part (enter the amount) or Nothing now, and whose money paid (for the Company fund, also Paid from).",
-          "Fund short on pick-up and the owner pays the rest? Pick Paid part with the Company fund for what the fund has. After Arrived, on the batch page tap Record a payment for the rest with Owner's money: it is to be paid back, and shows on Finance as Owed to the owner (SOP 18).",
+          "Fund short on pick-up and the owner pays the rest? Pick Paid part with the Company fund for what the fund has. After Arrived, on the batch page tap Record a payment for the rest with Owner's money: it is to be paid back, and shows on Money as Owed to the owner (SOP 18).",
           "Tap Put N pcs on the shelf. They sell after the older pieces of each product.",
           "Record any damaged pieces from step 1 with SOP 6, in this batch.",
           "Tapped Arrived by mistake? On the batch page, tap Not here yet? Put it back on the way (only while none of its pieces were sold, counted or reserved).",
@@ -212,7 +213,7 @@ export const SOPS: Sop[] = [
       {
         title: "Stock that is already here",
         steps: [
-          "Bought and brought in the same day, without an order in the app: on Restock → Batches, tap Receive batch.",
+          "Bought and brought in the same day, without an order in the app: on Stock → Next batch or Batches, tap Receive.",
           "Fill it in like an order, with Arrived on instead of Ordered on. Under Payment, pick Paid in full, Part paid or Not paid yet, and whose money paid (for the Company fund, also Paid from).",
           "Tap Receive batch: the pieces go on the shelf at once.",
         ],
@@ -230,9 +231,9 @@ export const SOPS: Sop[] = [
       {
         title: "Wrong pieces or cost",
         steps: [
-          "Go to Restock, tap Batches, and open the batch.",
+          "Go to Stock → Batches and open the batch.",
           "Under By product, find the product and its line, for example “Received: 3 pcs at ₱165 each”.",
-          "Tap Fix, enter the right pieces (and the cost per piece, for a Received line), then tap Save fix. Counted and Damaged / lost lines are fixed the same way. You can also tap Fix next to the change in the product's Stock history in Inventory.",
+          "Tap Fix, enter the right pieces (and the cost per piece, for a Received line), then tap Save fix. Counted and Damaged / lost lines are fixed the same way. You can also tap Fix next to the change under Stock history on the product's page.",
           "If the line should not exist at all (the product never came), tap Fix, then Remove it.",
           "A count or loss saved in the wrong batch: tap Fix, then Remove it, and record it again in the right batch (SOP 5 or SOP 6).",
         ],
@@ -254,7 +255,7 @@ export const SOPS: Sop[] = [
         title: "Payments to the supplier",
         steps: [
           "Paid the rest later (on pick-up or after)? On the batch page, under Paid to the supplier, tap Record a payment. The amount starts at what is still to pay. Enter the day it was paid, whose money paid (for the Company fund, also Paid from: Cash, GCash, Maya or Bank) and a note, then tap Save payment.",
-          "Owner's money is to be paid back to the owner unless the owner unticks To be paid back to the owner. Only the owner changes that: with Edit here, or on Finance → Balance → Owner money (Mark kept in, Mark to be paid back). A manager can't change a payment to or from Investment, or from owner money kept in, either: ask the owner.",
+          "Owner's money is to be paid back to the owner unless the owner unticks To be paid back to the owner. Only the owner changes that: with Edit here, or on Reports → Balance → Owner money (Mark kept in, Mark to be paid back). A manager can't change a payment to or from Investment, or from owner money kept in, either: ask the owner.",
           "Wrong amount, day, whose money or Paid from? Tap Edit next to the payment. Entered by mistake? Tap the bin next to it.",
           "The app refuses a payment above what is still to pay. If the pieces or costs were fixed after it was paid, check the payments again.",
           "If you paid on pick-up, check the payment's day after you change the batch's dates. After Arrived on a new day, or a new arrival date, the batch page asks “Paid on pick-up? Move it to …”: tap Move to … to give the payment the new day, or Keep the day.",
@@ -272,7 +273,7 @@ export const SOPS: Sop[] = [
         title: "Wrong supplier, date or note",
         steps: [
           "On the batch page, tap Edit supplier, dates or note (Edit supplier, order date or note while it is on the way). Change the Supplier, Ordered on, Arrived on or Note, then tap Save changes.",
-          "The arrival day can be changed any time, to any day from the day it was ordered to today. Owner: it can also be changed on the batch's report (Sales → Finance → Report): tap Change the date it arrived, pick the day, then Save changes.",
+          "The arrival day can be changed any time, to any day from the day it was ordered to today. Owner: it can also be changed on Reports → Batch report: tap Change the date it arrived, pick the day, then Save changes.",
           "Paid on pick-up? After a new arrival day, check the payment's day (Payments to the supplier, above).",
         ],
       },
@@ -289,7 +290,7 @@ export const SOPS: Sop[] = [
       {
         steps: [
           "Count the pieces on the shelf for one product, including reserved pieces set aside for customers.",
-          "In Inventory, open the product.",
+          "On Stock → On the shelf, open the product.",
           "Under Change stock, tap Count.",
           "Pick the Batch these pieces are from. It starts on the batch the product last came in with.",
           "Enter the number on the shelf now and add a note if something explains the difference.",
@@ -304,7 +305,7 @@ export const SOPS: Sop[] = [
       },
       {
         label: "If the count is lower than the app",
-        text: "Check first for a sale not rung up or a damaged piece not recorded (SOP 6). Pieces missing in a count come off the profit at what they cost: they show as Stock count differences in Sales → Finance → Profit & loss and in the batch's Profit and loss.",
+        text: "Check first for a sale not rung up or a damaged piece not recorded (SOP 6). Pieces missing in a count come off the profit at what they cost: they show as Stock count differences in Reports → Profit & loss and in the batch's Profit and loss.",
       },
       {
         label: "Entered the wrong number",
@@ -323,7 +324,7 @@ export const SOPS: Sop[] = [
       {
         steps: [
           "Set the damaged piece aside. Don't sell it and don't throw it away until it is recorded.",
-          "In Inventory, open the product.",
+          "On Stock → On the shelf, open the product.",
           "Under Change stock, tap Damaged / lost.",
           "Pick the Batch the piece came from.",
           "Enter the pieces lost and a note with the reason (leaking, broken, expired, missing).",
@@ -338,7 +339,7 @@ export const SOPS: Sop[] = [
         text: "On the product page, under Stock history, tap Fix next to the loss. Enter the right number and tap Save fix, or tap Remove it. The batch page has the same Fix (SOP 4).",
       },
     ],
-    check: "On the shelf dropped by the pieces lost, and the batch's pieces left dropped too. Cash doesn't change, because those pieces were already paid for. Their cost comes off the profit: it shows as Stock count differences in Sales → Finance → Profit & loss and in the batch's Profit and loss, and lowers its Net profit so far.",
+    check: "On the shelf dropped by the pieces lost, and the batch's pieces left dropped too. Cash doesn't change, because those pieces were already paid for. Their cost comes off the profit: it shows as Stock count differences in Reports → Profit & loss and in the batch's Profit and loss, and lowers its Net profit so far.",
   },
   {
     no: 7,
@@ -350,7 +351,7 @@ export const SOPS: Sop[] = [
       {
         title: "Reserve",
         steps: [
-          "In Inventory, open the product and check Free to sell.",
+          "On Stock, open the product and check Free to sell.",
           "Under Reserved, tap Reserve.",
           "Enter the Customer's name, the Pieces, and Hold until (the pickup date, optional). Add a note such as their number or a deposit.",
           "Tap Reserve. Put the pieces aside with a tag showing the customer's name.",
@@ -366,7 +367,7 @@ export const SOPS: Sop[] = [
       {
         title: "When they don't come",
         steps: [
-          "To see every reservation, go to Inventory and tap the Reserved filter. Open a product to see its reservations; one past its date shows Past hold date.",
+          "To see every reservation, go to Stock and tap the Reserved filter. Open a product to see its reservations; one past its date shows Past hold date.",
           "After the Hold until date, call them once.",
           "If they cancel or don't answer, tap ✕ next to their name and confirm. The pieces are free to sell again.",
         ],
@@ -384,7 +385,7 @@ export const SOPS: Sop[] = [
       {
         steps: [
           "Check the customer's age. Ask for a valid ID unless they clearly look well over the age on the Checkout age box (25 when the minimum age is 18).",
-          "On Sell, scan the barcode or tap the product to add one. Each scan adds one more. Tapping a product that's already in the cart takes it out (tap Undo to put it back).",
+          "On Sell, scan the barcode or tap the product to add one. Each scan adds one more. Tapping a product that's already in the cart takes it out (tap Undo to put it back). Products with none left are under Sold out, at the bottom.",
           "Tap Charge. Check the cart at the top of Checkout and use + / − to change how many.",
           "Add the Buyer (optional for paid sales) and any Discount in pesos off the whole sale. Staff can take off up to the limit shown under Discount; for more, an owner or manager rings up the sale on their own login.",
           {
@@ -434,7 +435,7 @@ export const SOPS: Sop[] = [
       {
         title: "Collect a payment",
         steps: [
-          "Go to Collectibles (Owed on a phone) and find the buyer. With several buyers, use Search a buyer.",
+          "Go to Owed and find the buyer. Buyers who are very late come first. With several buyers, use Search a buyer.",
           "Tap Collect next to the sale they are paying. A buyer with several sales has a Collect on each. You can also tap Collect on the sale's own page.",
           "Amount received starts at the full amount owed. For a part payment, change it; the rest stays owed.",
           "Under Paid with, pick how they paid. For GCash, Maya, Card or Bank transfer, enter the Reference no.",
@@ -442,7 +443,7 @@ export const SOPS: Sop[] = [
         ],
       },
     ],
-    check: "The buyer's balance went down, and paid-in-full sales leave the list. Owner or manager: chase from the Late day (Sales → Finance → Risk → Credit; 11 days on 30 Nov). Very late (18 days on 30 Nov): no new credit for that buyer until it is paid.",
+    check: "The buyer's balance went down, and paid-in-full sales leave the list. Late on Owed means older than most sales take to be paid: remind the buyer. Very late: collect it first, and no new credit for that buyer until it is paid.",
   },
   {
     no: 10,
@@ -480,7 +481,7 @@ export const SOPS: Sop[] = [
       {
         steps: [
           "Keep the receipt or take a photo of it.",
-          "Go to Restock → Expenses and tap Add expense. (Add expense is also on a batch page, where the expense goes to that batch, and on Sales → Finance → Batches.)",
+          "Go to Sales → Money, tap Expenses, then Add expense. (Add expense is also on Stock → Batches, on Reports → Profit by batch, and on a batch page, where the expense goes to that batch.)",
           {
             text: "Pick Charge to:",
             sub: [
@@ -505,7 +506,7 @@ export const SOPS: Sop[] = [
         text: "When you pay the percentage tax, record it under Taxes paid. It lowers the tax still owed, not the profit (the tax estimate already counts it).",
       },
     ],
-    check: "The expense shows in the list, with “from GCash”, “from Maya” or “from the bank” when it wasn't paid from the register, and Finance → Profit & loss shows it under its category (Taxes paid show under Cash flow). Wrong amount, type, date, Paid from or note? Tap Edit on the expense. Wrong batch? Edit it on Restock → Expenses, where you can change Charge to. Entered by mistake? Tap the bin next to it.",
+    check: "The expense shows in the list, with “from GCash”, “from Maya” or “from the bank” when it wasn't paid from the register, and Reports → Profit & loss shows it under its category (Taxes paid show under Cash flow). Wrong amount, type, date, Paid from or note? Tap Edit on the expense. Wrong batch? Edit it on Money → Expenses, where you can change Charge to. Entered by mistake? Tap the bin next to it.",
   },
   {
     no: 12,
@@ -518,13 +519,13 @@ export const SOPS: Sop[] = [
         steps: [
           "Go to Sales and read Money in by method for today: each way people paid, Not paid yet, and Collected on earlier unpaid sales.",
           "Count the cash drawer. Under Money in by method the app says “The cash drawer should have ₱X more than the opening float” (today's cash sales plus cash collected). The drawer should hold the opening float plus that amount, minus any cash paid out of it today.",
-          "Owner or manager: enter the count on Sales → Finance → Where the money is. Tap Count the register, enter what the drawer holds and tap Save count. It says matches, short or over, and changes nothing in the records (SOP 19).",
+          "Owner or manager: enter the count on Sales → Money, under Where the money is. Tap Count the register, enter what the drawer holds and tap Save count. It says matches, short or over, and changes nothing in the records (SOP 19).",
           "Write down every peso that left the drawer today and what it was for (an expense, a supplier, a pay-back to the owner, cash taken out to keep or deposit). Give the list to a manager; they enter the expenses with SOP 11.",
           "Check GCash, Maya, card and bank against today's amounts in the app, including what was collected by each.",
           "Money taken out of GCash, Maya or the bank as cash for the drawer? A manager records Move to cash with its fee (SOP 19). Staff: tell a manager.",
           "If something doesn't match, look through today's sales for a missing or wrong entry, for example a GCash payment rung up as Cash. Staff: tell a manager before you leave. Managers: fix it with SOP 10.",
           "Make sure every piece damaged or lost today is recorded (SOP 6). Staff: tell a manager so they record it.",
-          "In Inventory, tap the Reserved filter. Check anyone due to pick up today, and call anyone past their hold date (SOP 7).",
+          "On Stock, tap the Reserved filter. Check anyone due to pick up today, and call anyone past their hold date (SOP 7).",
         ],
       },
     ],
@@ -532,67 +533,60 @@ export const SOPS: Sop[] = [
   },
   {
     no: 13,
-    title: "Weekly review: Scorecard, Risk and Finance",
-    who: "Owner and manager together. Setting how likely a risk is: owner.",
-    when: "Every Monday (the same day each week).",
+    title: "Every day: Home. Every Monday: the weekly review",
+    who: "Owner and manager. Setting how likely a risk is: owner.",
+    when: "Home every day. The weekly review every Monday (the same day each week).",
     roles: MGR,
     parts: [
       {
-        title: "Monday: Scorecard and Risk (10 minutes)",
+        title: "Every day: Home (about a minute)",
         steps: [
-          "Open Sales → Finance → Scorecard. Pick Week, then Last. Read the Bottom line: up to three things to act on first.",
-          "Open Opportunity cost, Week, Last. If the shelf was empty, read why and fix the largest reason. Each reason says what to do.",
-          "Open Risk. Read the top three risks under Risks this week, and act on every one marked Act now.",
-          "Owner: set how likely the three assumed risks are (R3 tax, R5 supplier can't supply, R6 a payout leaves the next order short). Under each, tap Set how likely, pick How likely this week, add a note, and tap Save likelihood. Until you do, the page says “Not reviewed this week”.",
-          "First week of the month: Scorecard Month → Last. Under Cash and payouts, Cash from running the shop should be at least that month's payouts (On track). Watch means the shop's own cash didn't cover its stock, expenses and payouts (it is below ₱0, or below the payouts): the sentence under it says why (more owed by buyers: collect, SOP 9; more stock: a bigger batch was paid for; the owners paid for stock: owner money, planned). Each quarter, with the accountant: Quarter → Last (for the BIR 2551Q).",
+          "Open the app. It starts on Home.",
+          "Do the To do lines from the top. Tap a line: it opens the page where you do it. Act now means today, Watch means this week.",
+          "“Nothing to do today” there? Look at Cash on hand, Sold today and Owed by buyers, and you are done.",
         ],
       },
       {
-        title: "Shelf, Dashboard and Finance",
+        title: "Monday: Weekly review, Empty shelves, Risks (10 minutes)",
         steps: [
-          "Count the shelf for the products that sell most (SOP 5).",
-          "Open Sales → Dashboard. Note net sales against the previous period, profit per piece, and still owed. Use the category filter to check each category.",
-          "Look at Best sellers (how fast they sell, days of stock left) and Slowest movers. Plan a discount or stop reordering the slowest ones.",
-          "Open Sales → Finance → Profit & loss. Read net sales, gross margin and net profit, and compare with last month (pick the month at the top).",
-          "Open Cash flow. Check where the cash went: paid for stock, expenses, taxes, distributions and pay-backs to the owner.",
-          {
-            text: "On Overview, tap Should be in the register to go to Where the money is: the Register (what the drawer should hold), GCash, and Maya and Bank once used. Count the drawer and tap Count the register (SOP 19). If it says short or over, your count is:",
-            sub: [
-              "lower by cash taken out of the drawer and not recorded,",
-              "lower by a payment from the drawer not recorded yet (record it on its batch, as an expense or a pay-back),",
-              "higher by a starting float not recorded as owner money,",
-              "off by anything recorded as Cash that was paid from GCash, Maya or Bank, or the other way round: edit its Paid from.",
-            ],
-          },
-          "Still a difference? Look through the week's sales and expenses for a missing or wrong entry.",
-          "Owner: open the GCash app, and Maya and the bank if the shop uses them. Enter the week's payments there first, then on Where the money is tap Count GCash (Count Maya, Count the bank) with what each shows (SOP 19).",
-          "If Owed to the owner shows on Overview, read Can pay back now: the owner pays back first, before any payout (SOP 18).",
-          "Open Balance. Total assets and Owed + owners' share must match. Check the inventory value looks right for what's on the shelf, and that Stock on the way and Owed to suppliers match your open orders (listed under Orders and suppliers).",
-          "Open Batches. It always covers since opening. Read the running net profit: each batch's net profit so far, the owner's and the manager's share of it, and the running total. After general expenses it ends at Shop net profit so far, the same as Net profit on Profit & loss with Since opening picked.",
-          "Tap a batch to see every line: sales, discounts, what the pieces sold cost, each expense, how much of the batch's cost is still to earn back, and its owner / manager split. The shares are a guide, not a payout: what can be paid out is Safe to distribute.",
-          "Owner: open Report (after Batches, or Report on a batch's page). It compares the newest batch with the one before: net profit, how fast it sold, the day it earned back its cost, where each peso went, who still owes and how each flavour sold. Pick another batch at the top; under Compare with, pick another batch, All batches (every batch on the charts and in the statement) or Nothing.",
-          "Open Collectibles and follow up on everyone who owes (SOP 9).",
-          "Check that every expense for the week is entered (SOP 11).",
+          "On Home, tap Weekly review at the bottom (it says due on Mondays). Pick Week, then Last. Read the Bottom line: up to three things to act on first.",
+          "Open Reports → Empty shelves (Week, Last). If the shelf was empty, read why and fix the largest reason. Each reason says what to do.",
+          "Open Reports → Risks. Read the top three under Risks this week, and act on every one marked Act now.",
+          "Owner: set how likely the three assumed risks are (the tax, the supplier, a payout). Under each, tap Set how likely, pick How likely this week, add a note, and tap Save likelihood. Until you do, the page says “Not reviewed this week”.",
+          "Count the products that sell most (SOP 5). Then count the money: the register, and the owner counts GCash, Maya and the bank (SOP 19).",
+          "On Owed, follow up on everyone marked Late or Very late (SOP 9). Check that every expense of the week is entered (SOP 11).",
+        ],
+      },
+      {
+        title: "First week of the month: the books (10 minutes)",
+        steps: [
+          "Reports → Weekly review (Month, Last). Under Cash and payouts, Cash from running the shop should be at least that month's payouts (On track). On Watch, the sentence under it says why: more owed by buyers (collect, SOP 9), more stock paid for, or the owners paid for stock (both planned).",
+          "Reports → Profit & loss: read net sales, gross margin and net profit, and compare with the month before (pick the month at the top). Then Cash flow: where the cash went.",
+          "Reports → Balance: Total assets and Owed + owners' share must match. Check that Inventory looks right for what's on the shelf, and that Orders and suppliers lists your open orders.",
+          "Reports → Profit by batch: each batch's net profit so far, with the owner's and the manager's share. The shares are a guide, not a payout: what can be paid out is Can pay out. Owner: Batch report sets the newest batch next to the one before.",
+          "Reports → Trends: the best sellers and the slowest movers. Plan a discount, or stop reordering the slowest ones.",
+          "Each quarter, with the accountant: Weekly review (Quarter, Last), for the BIR 2551Q.",
         ],
       },
     ],
-    check: "You both agree on what to reorder (SOP 14) and whether to pay the owner back (SOP 18) or distribute profit (SOP 15), and every risk marked Act now has someone and a day to fix it.",
+    check: "Nothing on Home says Act now without someone and a day to do it. On Mondays, you both agree on what to order (SOP 14), and whether to pay the owner back (SOP 18) or pay out profit (SOP 15).",
   },
   {
     no: 14,
-    title: "Plan the next batch and set its reserve",
+    title: "Plan the next batch and set money aside for it",
     who: "Owner or manager.",
-    when: "At the weekly review, by the order-by day on Restock → Next batch, and right after each order is recorded.",
+    when: "By the order-by day on Home, and right after each order is recorded.",
     roles: MGR,
     parts: [
       {
         title: "Read the Next batch card",
         steps: [
-          "Open Restock → Next batch (on Reorder, it comes first). It shows the order-by day, a Minimum, a Maximum and the order we suggest. On 1 Dec (07:02) it would say “Batch 4 is on the way, due Tue 8 Dec. Order Batch 5 by Sat 5 Dec.”, with Minimum ₱4,997 (28 pcs), Suggested ₱6,071 (28 pods, 6 devices) and Maximum ₱12,811 (72 pcs). The picture is from the test shop, so its amounts differ.",
-          "The chip by the order-by day rates the timing: On track (more than 3 days away), Watch (within 3 days) or Act now (passed). With a batch on the way, the card plans the one after it, and the order-by day is that batch's.",
+          "Home shows it in short: by when to order, how many pieces, what they cost, and the money you will have by pick-up. For the full card, open Stock → Next batch.",
+          "The order-by day is the last moment when the pods still outlast the delivery 9 times in 10. It can come sooner: “Or sooner, when 32 pods are left (44 now).” Order on whichever comes first. On 25 Dec (08:38) the card said “Order Batch 6 by Mon 28 Dec.”",
+          "The chip by the day rates the timing: On track (more than 3 days away), Watch (within 3 days) or Act now (passed). With a batch on the way, the card plans the one after it, and the order-by day is that batch's.",
           "Minimum: order less and the shelf is expected to run out before a batch ordered a week later arrives. Even at the Minimum it runs out about 1 time in 2.",
           "Maximum: one batch plus a spare for a slow delivery or a busy week. It lasts until the next batch, ordered at the usual gap, about 19 times in 20. More is stock for the batch after. It is not the money you have.",
-          "Suggested: the most the fund pays on pick-up 4 times in 5, never more than the Maximum. The list by flavour, Order this and Copy order list use it.",
+          "Suggested: the most the fund pays on pick-up 4 times in 5, never more than the Maximum. The list by flavour, Order this and Copy order list use it. On 25 Dec (08:38): Minimum ₱1,744 (10 pcs), and Suggested ₱8,418 (33 pods, 20 devices), the same as the Maximum. The picture is from the test shop, so its amounts differ.",
         ],
       },
       {
@@ -608,7 +602,7 @@ export const SOPS: Sop[] = [
               "Or order the Minimum with owner money ready on pick-up. The card says how much covers it 4 times in 5 and 19 times in 20. Tap Order this: the line at the top says how many pods and devices to add for the Minimum. Add them by flavour, and send the supplier those numbers (not Copy order list). Owner money is paid back to the owner before any payout (the owner can mark it kept in the shop instead): record the part the owner pays as its own payment, with Owner's money (SOP 4).",
             ],
           },
-          "“Two supplier bills close together”: a batch is still on the way when this one must be ordered. Check Risk → Money before the second pick-up.",
+          "“Two supplier bills close together”: a batch is still on the way when this one must be ordered. Check Reports → Risks (Money for the batch) before the second pick-up.",
           "Below the Minimum, the next order comes sooner. Above the Maximum, money sits in stock for the batch after.",
         ],
       },
@@ -619,44 +613,43 @@ export const SOPS: Sop[] = [
           "The card counts single pieces. “About 3 of each flavour” is a guide if the supplier sells in sets.",
           "If a reseller has asked for an order, add its pieces on top, by flavour, in the message and on the order: the plan leaves reseller orders out of the pace.",
           "Tap Copy order list and paste it in your message to the supplier. Change any number in the message for what you know, ask to pay on pick-up, and send it. Then tap Order this, enter the same numbers, and save the order (SOP 3): the day you send it, at the time you send it.",
-          "If you see Update low-stock alerts (with a number), tap it. It sets each selling product's low-stock alert to its reorder point, so the badge comes on at the right time.",
-          "How it's worked out, at the bottom of the card, shows the pace, the delivery days, how the Minimum and the Maximum are worked out, and the money on pick-up (Help → Planning). The old pace-based plan is folded under Pace-based plan (used after Batch 7 has sold out): it is not used yet.",
+          "How it's worked out, at the bottom of the card, shows the pace, the delivery days and the money on pick-up (Help → Planning). Stock by product, folded below the card, lists what is left of each product and sets the low-stock alerts. The pace-based plan under it is not used yet.",
         ],
       },
       {
-        title: "Set the next batch's reserve right after the order",
+        title: "Set money aside right after the order",
         steps: [
-          "As soon as the order is recorded, set the inventory reserve to the next batch's suggestion, and at least its Minimum. Saving an order the company fund pays for (now or on pick-up) uses up the reserve, and Finance asks again. So does an order paid with owner money to be paid back. Answer it that day, before any payout or pay-back to the owner: a payout made first can leave the next order short, and a pay-back waits for the reserve.",
-          "Go to Sales → Finance. On the Overview, find the Inventory reserve card. If it isn't asking you, tap Change the amount.",
-          "Keep the next batch's Suggested, at least its Minimum. The card shows both, from Restock → Next batch (it now plans the batch after the one you ordered), and the amount starts there: the first quick amount, “Batch N Suggested” (or “Batch N Minimum” when the fund pays less than the Minimum). On 1 Dec (07:02), after Batch 4: “Batch 5: Suggested ₱6,071, at least ₱4,997.” The other quick amounts (Same as Batch N, All spare cash, Nothing) are there too.",
-          "Read the line under the amount (“Leaves ₱X of spare cash”, or how much more than the spare cash it is), add a note (for example “Batch 5”), and tap Keep this amount.",
+          "As soon as the order is saved, set money aside for the batch after it. The order used up what was set aside, if the company fund pays for it (now or on pick-up) or owner money to be paid back does. So Home and Money ask again: “Set money aside for Batch N”. Do it that day, before any payout and before paying the owner back.",
+          "Tap that line on Home, or go to Sales → Money and find Money set aside for the next batch. If it isn't asking you, tap Change the amount.",
+          "Set aside the next batch's Suggested, and at least its Minimum. The card shows both, and the amount starts there: it is the first quick amount, “Batch N Suggested” (or “Batch N Minimum” when the fund pays less than the Minimum). On 25 Dec (08:38): “Batch 6: Suggested ₱8,418, at least ₱1,744”. The other quick amounts (Same as Batch N, All spare cash, Nothing) are there too.",
+          "Read the line under the amount: “Leaves ₱X of spare cash.”, or how much more than the spare cash it is. More is fine: it only means that nothing can be paid out until sales cover it. Add a note (for example “Batch 6”), and tap Set this amount aside.",
         ],
       },
     ],
-    check: "The order is recorded by its order-by day: the suggestion, or the Minimum with owner money ready. Right after it, the Inventory reserve on Finance shows the next batch's suggestion (at least its Minimum), the question is gone, and Risk → Payout shows Reserve against the next batch On track.",
+    check: "The order is recorded by its order-by day: the suggestion, or the Minimum with owner money ready. Right after it, Money set aside for the next batch shows that batch's Suggested (at least its Minimum), and the line is gone from To do on Home.",
   },
   {
     no: 15,
-    title: "Owner distributions (owner)",
+    title: "Payouts (owner)",
     who: "Owner only.",
-    when: "After the weekly or monthly review, once the inventory reserve is set and nothing is owed to the owner.",
+    when: "After the weekly or monthly review, when Can pay out on Home is above ₱0.",
     roles: ["owner"],
     parts: [
       {
         steps: [
-          "Make sure the expenses are entered (SOP 11) and the inventory reserve is set (SOP 14).",
-          "If Owed to the owner shows on Finance → Overview, pay the owner back first (SOP 18). Nothing is safe to distribute until it is ₱0. To pay out profit while still owed, mark that owner money Kept in instead (Finance → Balance → Owner money, SOP 16).",
-          "Go to Sales → Finance and read Safe to distribute. It is the lower of profit kept in the business and spare cash (cash minus the tax reserve, what is still owed to suppliers, the inventory reserve and what is owed to the owner), and ₱0 while anything is owed to the owner.",
-          "Open Risk → Payout and read Suggested payout. Pay out no more than Suggested payout: the app allows up to Safe to distribute, but the next order may need the difference (Hold for the next batch).",
-          "Tap Record distribution (on the Overview). The amount starts at the full safe amount: change it to the suggested payout or less. The app refuses more than Safe to distribute. Under Paid from, pick where the money leaves: Cash (the register), GCash, Maya or Bank.",
-          "Check the shares shown under the amount: “Owner gets ₱X, manager ₱Y”. They follow the profit split in Finance settings (SOP 16).",
-          "Add a note (for example “Batch 1 profit, week of 10 Nov”), then tap Distribute ₱X. It is dated today (change the date with Edit, step 9).",
-          "Pay out the shares from the place you picked under Paid from, the same day.",
-          "Wrong amount, date, Paid from or note? Tap Edit next to it in the Distributed list. Entered by mistake? Tap undo.",
+          "Make sure the expenses are entered (SOP 11) and money is set aside for the next batch (SOP 14).",
+          "Read Can pay out on Home. It is the cash on hand, less the tax not paid yet, what is owed to suppliers and the next batch. It is never more than the profit kept in the shop. When it is ₱0, the line under it says why: on 25 Dec it was “Batch 6 comes first”.",
+          "“You are paid back first”? Pay yourself back (SOP 18): nothing can be paid out until Owed to the owner is ₱0. To pay out profit while still owed, mark that owner money Kept in instead (Reports → Balance → Owner money, SOP 16).",
+          "Tap Can pay out: Money → Payouts shows the sum line by line. Tap “Before a payout, read Risks” if you are not sure.",
+          "Tap Record a payout. The amount starts at Can pay out: keep it, or type less. The app itself allows more (“The app allows up to ₱X until you set money aside for Batch N.”), but above Can pay out the form warns you: “That takes money Batch N needs.” Then type a smaller amount.",
+          "Check the shares under the amount: “Owner gets ₱X, manager ₱Y”. They follow the profit split (Settings, at the bottom of Money; SOP 16).",
+          "Under Paid from, pick where the money leaves: Cash (the register), GCash, Maya or Bank. Add a note (for example “Profit for November”), then tap Pay out ₱X. It is dated today (change the date with Edit, step 9).",
+          "Hand over the shares the same day, from the place you picked.",
+          "Wrong amount, date, Paid from or note? Tap Edit next to it under Paid out. Entered by mistake? Tap undo.",
         ],
       },
     ],
-    check: "The distribution shows in the Distributed list, and Closing cash went down by it. Distributions are profit only. Owner money comes back only as a pay-back (SOP 18).",
+    check: "The payout is listed under Paid out, and Cash on hand went down by it. Payouts are profit only. Owner money comes back only as a pay-back (SOP 18).",
   },
   {
     no: 16,
@@ -668,7 +661,7 @@ export const SOPS: Sop[] = [
       {
         title: "Money put in",
         steps: [
-          "Go to Sales → Finance → Balance.",
+          "Go to Sales → Reports → Balance. Owner money is the last card.",
           "Tap Record capital put in, enter the Amount put in, the Date and a Note.",
           "Under Put into, pick where the money went: Cash (the register), GCash, Maya or Bank.",
           "To be paid back to the owner starts ticked: the shop pays it back before any profit payout (Owed to the owner). Untick it to keep the money in the shop as owner capital.",
@@ -681,14 +674,14 @@ export const SOPS: Sop[] = [
         steps: [
           "When ordering or receiving stock paid with the owner's own money or an investment, pick Owner's money or Investment under Whose money paid (SOP 3). The same for a payment recorded later (SOP 4).",
           "Owner's money is to be paid back unless you untick To be paid back to the owner. Investment is always kept in the shop.",
-          "Each one shows on Finance → Balance → Owner money, with its batch: To be paid back (counted in Owed to the owner) or Kept in (owner capital).",
+          "Each one shows on Reports → Balance → Owner money, with its batch: To be paid back (counted in Owed to the owner) or Kept in (owner capital).",
           "Picked the wrong source? Open the batch page and, under Paid to the supplier, tap Edit next to the payment and pick the right one.",
         ],
       },
       {
         title: "To be paid back or kept in: change the mark",
         steps: [
-          "On Finance → Balance → Owner money, tap Mark kept in or Mark to be paid back next to the entry. Only the owner sees these.",
+          "On Reports → Balance → Owner money, tap Mark kept in or Mark to be paid back next to the entry. Only the owner sees these.",
           "The mark applies from the day the money was put in, so Balance for earlier days changes with it.",
           "If that money was already paid back, marking it kept in is refused (“That would pay the owner back more than the owner lent …”): undo or change the pay-back first (SOP 18).",
         ],
@@ -696,18 +689,18 @@ export const SOPS: Sop[] = [
       {
         title: "Tax rate",
         steps: [
-          "Go to Sales → Finance. At the bottom of the Overview, Finance settings shows the rate in use next to Percentage tax on net sales. Tap Change tax rate. (It is also on Profit & loss.)",
+          "Go to Sales → Money. Settings, at the bottom, shows the rate in use next to Percentage tax on net sales. Tap Change tax rate. (It is also on Reports → Profit & loss.)",
           "Enter the percentage tax your accountant confirms (3% for most shops that aren't VAT-registered; 0 for no estimate), then tap Save rate.",
-          "At 0% there is no tax estimate and no tax reserve, so more shows as Safe to distribute. Set the rate your accountant confirms before you distribute.",
+          "At 0% no tax is estimated or held back, so Can pay out shows more. Set the rate your accountant confirms before a payout.",
         ],
       },
       {
         title: "Profit split",
         steps: [
-          "Go to Sales → Finance. At the bottom of the Overview, under Finance settings, tap Change split. (Change split is also on Finance → Batches and on a batch page.)",
+          "Go to Sales → Money. Under Settings, at the bottom, tap Change split. (Change split is also on Reports → Profit by batch and on a batch page.)",
           "Enter Owner parts and Manager parts in whole numbers: 2 and 1 = owner two thirds, manager one third; 1 and 1 = half each.",
           "Tap Save split. The app shows “Profit split saved.”",
-          "New distributions and every batch's owner and manager shares use the new split at once. Distributions already recorded keep their old shares; if you edit one, it is split again with the new split.",
+          "New payouts and every batch's owner and manager shares use the new split at once. Payouts already recorded keep their old shares; if you edit one, it is split again with the new split.",
         ],
       },
     ],
@@ -735,15 +728,15 @@ export const SOPS: Sop[] = [
   {
     no: 18,
     title: "Pay the owner back (owner)",
-    who: "Owner only. Managers see Owed to the owner on Finance but can't record a pay-back.",
-    when: "When Owed to the owner shows an amount and Can pay back now is above ₱0: before any payout, and before recording the next order (after that, Finance holds the next reserve too).",
+    who: "Owner only. Managers see Owed to the owner on Money but can't record a pay-back.",
+    when: "When Home says “Pay yourself back ₱X”, before any payout. Do it before you record the next order: after that, the money for the batch after it comes first.",
     roles: ["owner"],
     parts: [
       {
         title: "Pay back",
         steps: [
-          "If Finance asks for the inventory reserve, set it first (SOP 14). Can pay back now stays ₱0 until it is set.",
-          "Go to Sales → Finance. On the Overview, the Owed to the owner card shows Owed to the owner, Cash after tax, suppliers and the reserve, and Can pay back now (the lower of the two).",
+          "If Money asks how much to set aside for the next batch, answer that first (SOP 14). Can pay back now stays ₱0 until you do.",
+          "Tap the line on Home, or go to Sales → Money. The Owed to the owner card shows Owed to the owner, Cash after tax, suppliers and the money set aside, and Can pay back now (the lower of the two).",
           "Tap Pay back. Enter the Amount to pay back (it starts at Can pay back now; the app refuses more), Paid on (today, or up to 7 days back) and Paid from (Cash, GCash, Maya or Bank). Add a note, for example “Back for the Batch 4 pick-up”.",
           "Tap Pay back ₱X. The app shows “Pay-back recorded.”",
           "Hand over the money the same day, from the place you picked.",
@@ -764,28 +757,28 @@ export const SOPS: Sop[] = [
       },
       {
         label: "Can pay back now is ₱0",
-        text: "Either Finance is asking for the next inventory reserve (set it, SOP 14), or no cash is left after tax, what is owed to suppliers and the reserve (collect what's owed, SOP 9). The card says which.",
+        text: "Either Money is asking how much to set aside for the next batch (answer it, SOP 14), or no cash is left after tax, suppliers and the money set aside (collect what's owed, SOP 9). The card says which.",
       },
       {
         label: "Pay out profit while still owed",
-        text: "Payouts wait until Owed to the owner is ₱0. To pay out profit first, mark that owner money Kept in instead (Finance → Balance → Owner money, SOP 16).",
+        text: "Payouts wait until Owed to the owner is ₱0. To pay out profit first, mark that owner money Kept in instead (Reports → Balance → Owner money, SOP 16).",
       },
     ],
-    check: "Owed to the owner went down by the amount, the pay-back is listed under Paid back, and Closing cash went down by it. Safe to distribute stays ₱0 until Owed to the owner is ₱0.",
+    check: "Owed to the owner went down by the amount, the pay-back is listed under Paid back, and Cash on hand went down by it. Can pay out stays ₱0 until Owed to the owner is ₱0.",
   },
   {
     no: 19,
     title: "Money outside the drawer: move to cash and count",
     who: "Owner or manager. Counting GCash, Maya and the bank: owner only. Staff tell a manager when money is taken out as cash.",
-    when: "When money is taken out of GCash, Maya or the bank as cash for the drawer; the register at closing, or at least at the weekly review; GCash, Maya and the bank once a week.",
+    when: "Move to cash: when money is taken out of GCash, Maya or the bank as cash for the drawer. Count the register at closing, or at least every Monday; GCash, Maya and the bank every Monday.",
     roles: MGR,
     parts: [
       {
         title: "Read Where the money is",
         steps: [
-          "Go to Sales → Finance. On the Overview, Where the money is shows the Register (what the drawer should hold), GCash, and Maya and Bank once used (Bank includes card payments).",
+          "Go to Sales → Money. Where the money is shows the Register (what the drawer should hold), GCash, and Maya and Bank once used (Bank includes card payments).",
           "Each place outside the drawer = its last count, plus what came in there since, minus what was paid from it or moved to cash since. The Register is the rest of the cash.",
-          "All money is the same as Closing cash.",
+          "Cash on hand, the last line, is all of them together. Home shows the same figure.",
         ],
       },
       {
@@ -803,7 +796,16 @@ export const SOPS: Sop[] = [
         steps: [
           "Enter the day's sales and payments first. Then count the drawer.",
           "Tap Count the register, enter what the drawer holds under Counted in the drawer, and tap Save count.",
-          "It says matches, short or over. A register count changes nothing in the records: if it's off, find the reason (the notes under the card, SOP 13) and record what is missing.",
+          "It says matches, short or over. A register count changes nothing in the records.",
+          {
+            text: "Short or over? Find the reason and record what is missing. Your count is:",
+            sub: [
+              "lower by cash taken out of the drawer and not recorded,",
+              "lower by a payment from the drawer not recorded yet (record it on its batch, as an expense or a pay-back),",
+              "higher by a starting float not recorded as owner money,",
+              "off by anything recorded as Cash that was paid from GCash, Maya or Bank, or the other way round: edit its Paid from.",
+            ],
+          },
         ],
       },
       {
@@ -821,14 +823,14 @@ export const SOPS: Sop[] = [
     notes: [
       {
         label: "Paid from",
-        text: "Every money-out says where it came from: supplier payments from the company fund, expenses, distributions and pay-backs. Capital says where it was Put into. The app refuses a money-out of GCash, Maya or the bank above what that place holds in the records; if it really holds more, the owner counts it first.",
+        text: "Every money-out says where it came from: supplier payments from the company fund, expenses, payouts and pay-backs. Capital says where it was Put into. The app refuses a money-out of GCash, Maya or the bank above what that place holds in the records; if it really holds more, the owner counts it first.",
       },
       {
         label: "A sale voided after a count",
         text: "A GCash, Maya or bank sale made before that place was counted and voided after the count lowers the register's figure, not the place's, until the place is counted again.",
       },
     ],
-    check: "Where the money is shows each count with matches, or the reason is found and recorded. All money is the same as Closing cash.",
+    check: "Where the money is shows each count with matches, or the reason is found and recorded.",
   },
   {
     no: 20,
@@ -859,7 +861,7 @@ export const SOPS: Sop[] = [
     notes: [
       {
         label: "Where it shows",
-        text: "Sales: a Reseller tag on the sale and a Reseller orders tile. Finance → Profit & loss: Reseller orders, with what they paid and the gross profit on them. The plan and Restock's stock by product leave reseller orders out of the pace, so add the pieces you expect resellers to order (SOP 14).",
+        text: "Sales: a Reseller tag on the sale and a Reseller orders tile. Reports → Profit & loss: Reseller orders, with what they paid and the gross profit on them. The plan for the next batch and Stock by product leave reseller orders out of the pace, so add the pieces you expect resellers to order (SOP 14).",
       },
       {
         label: "They can't pay yet",
@@ -867,7 +869,7 @@ export const SOPS: Sop[] = [
       },
       { label: "Wrong price", text: "Void the sale (SOP 10) and ring it up again." },
     ],
-    check: "The sale is on Sales with the Reseller tag, at the prices you agreed, and paid: it isn't in Collectibles.",
+    check: "The sale is on Sales with the Reseller tag, at the prices you agreed, and paid: it isn't on Owed.",
   },
 ];
 

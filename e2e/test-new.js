@@ -39,19 +39,19 @@ const log = async () => (await (await fetch("http://127.0.0.1:54321/__log")).jso
 
   await page.goto(`${B}/inventory?f=reserved`);
   const rows = await page.locator(".list-row").allInnerTexts();
-  check("Inventory → Reserved shows it", rows.length === 1 && /3 reserved \(Juan\)/.test(rows[0]), rows.map((x) => x.replace(/\s+/g, " ")).join(" | "));
+  check("Stock → Reserved shows it", rows.length === 1 && /3 reserved \(Juan\)/.test(rows[0]), rows.map((x) => x.replace(/\s+/g, " ")).join(" | "));
 
-  await page.goto(`${B}/`);
+  await page.goto(`${B}/sell`);
   const tile = await page.locator("button.product-tile", { hasText: "Mint" }).innerText();
-  check("register: Mint shows 1 left", /1 left/.test(tile), tile.replace(/\s+/g, " "));
+  check("Sell: Mint shows 1 left", /1 left/.test(tile), tile.replace(/\s+/g, " "));
   await page.locator("button.product-tile", { hasText: "Mint" }).click();
-  check("register: adding the free piece works", /1/.test(await page.locator("button.product-tile", { hasText: "Mint" }).getAttribute("data-qty")));
+  check("Sell: adding the free piece works", /1/.test(await page.locator("button.product-tile", { hasText: "Mint" }).getAttribute("data-qty")));
 
   await page.goto(`${B}/inventory/${MINT}`);
   await page.locator("#reservations").getByRole("link", { name: "Sell" }).click();
-  await page.waitForURL(/\/\?reservation=/, { waitUntil: "commit" });
+  await page.waitForURL(/\/sell\?reservation=/, { waitUntil: "commit" });
   await page.getByText(/Selling Juan's reservation/).waitFor();
-  check("Sell opens the register with the reservation in the cart", (await page.locator("button.product-tile", { hasText: "Mint" }).getAttribute("data-qty")) === "3");
+  check("a reservation's Sell opens the Sell tab with it in the cart", (await page.locator("button.product-tile", { hasText: "Mint" }).getAttribute("data-qty")) === "3");
   await page.screenshot({ path: __dirname + "/shots/reserve-sell.png" });
   await page.getByRole("button", { name: /^Charge/ }).first().click();
   check("buyer name filled in", (await page.locator("#co-buyer").inputValue()) === "Juan");
@@ -61,20 +61,20 @@ const log = async () => (await (await fetch("http://127.0.0.1:54321/__log")).jso
   const closed = (await log()).find((l) => l.rpc === "close_reservation" && l.body.p_sale);
   check("charging closes the reservation with the sale", closed && closed.body.p_sale === "55555555-0000-4000-8000-0000000000aa");
 
-  // ── Owner distributions (Finance)
+  // ── Payouts (Money)
   await page.goto(`${B}/sales/pnl`);
   await page.locator("#distributions").waitFor();
-  await page.getByRole("button", { name: "Record distribution" }).click();
+  await page.getByRole("button", { name: "Record a payout" }).click();
   await page.fill("#rel-amount", "300");
-  check("distribution preview splits 2 : 1", /Owner gets ₱200, manager ₱100/.test(await page.locator("form[aria-label='Record distribution'] .field__hint").first().innerText()));
+  check("the payout form splits it 2 : 1", /Owner gets ₱200, manager ₱100/.test(await page.locator("form[aria-label='Record a payout'] .field__hint").first().innerText()));
   await page.fill("#rel-note", "Batch 1 profit");
-  await page.locator("form[aria-label='Record distribution'] button[type=submit]").click();
+  await page.locator("form[aria-label='Record a payout'] button[type=submit]").click();
   await page.waitForURL(/released=1/, { waitUntil: "commit" });
-  await page.getByText("Distribution recorded.").waitFor();
-  check("distribution recorded and listed", /₱300/.test(await page.locator("#distributions").innerText()) && /Batch 1 profit/.test(await page.locator("#distributions").innerText()));
-  await page.getByRole("button", { name: "Undo this distribution" }).click();
+  await page.getByText("Payout recorded.").waitFor();
+  check("payout recorded and listed", /₱300/.test(await page.locator("#distributions").innerText()) && /Batch 1 profit/.test(await page.locator("#distributions").innerText()));
+  await page.getByRole("button", { name: "Undo this payout" }).click();
   await page.waitForURL(/released=undone/, { waitUntil: "commit" });
-  check("distribution can be undone", (await page.getByText("Nothing distributed yet.").count()) === 1);
+  check("a payout can be undone", (await page.getByText("Nothing paid out yet.").count()) === 1);
 
   // ── Fixing stock changes
   await page.goto(`${B}/inventory/${MINT}`);

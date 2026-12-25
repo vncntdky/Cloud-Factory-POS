@@ -675,9 +675,13 @@ export function canPayOut(p: Payout): number {
   return Math.max(0, p.can_pay_out_cents ?? p.suggested_cents);
 }
 
-/** What the next batch takes before any payout: the money set aside, its Suggested or its Minimum, whichever is most. */
+/**
+ * What the next batch takes before any payout: the money set aside, its Suggested or its Minimum, whichever is most. The
+ * plan's own figure goes up to the whole peso, as Home, Next batch and the card for setting money aside show it.
+ */
 export function keptForBatch(p: Payout): number {
-  return p.kept_for_batch_cents ?? Math.max(p.reserve_cents, p.reserve_for?.suggested_cents ?? 0, p.reserve_for?.min_cents ?? 0);
+  const cents = p.kept_for_batch_cents ?? Math.max(p.reserve_cents, p.reserve_for?.suggested_cents ?? 0, p.reserve_for?.min_cents ?? 0);
+  return cents > p.reserve_cents ? Math.ceil(cents / 100) * 100 : cents;
 }
 
 /** The batch money is kept for before a payout: "Batch 6" (with a batch on the way, the one after it), or "the next batch". */
@@ -759,7 +763,8 @@ export function payoutLines(m: { cash: number; tax: number; suppliers: number },
   const p = r.payout;
   const kept = keptForBatch(p);
   const left = m.cash - m.tax - m.suppliers - kept;
-  const can = canPayOut(p);
+  // Never above what the lines leave (kept is rounded up to the peso), so the sum adds up as shown.
+  const can = Math.min(canPayOut(p), Math.max(0, left));
   const owed = p.owed_owner_cents ?? 0;
   const toPay = batchToPay(r);
   // What the missing money is for: the batches, and a bill that alone takes all the cash (a batch that arrived unpaid).

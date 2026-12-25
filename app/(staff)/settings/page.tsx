@@ -1,4 +1,5 @@
 // Settings & staff: your profile, theme, shop settings (owner edits) and staff accounts (owner).
+import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { Icon } from "@/components/Icon";
@@ -12,6 +13,7 @@ import { formatManila, formatManilaDate } from "@/lib/time";
 import { updateSettings, updateStaff, type SettingsError, type StaffError } from "./actions";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Settings" };
 
 type Settings = {
   business_name: string;
