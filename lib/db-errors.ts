@@ -35,7 +35,11 @@ export function friendlyError(e: DbError | null | undefined): string {
       if (c === "products_barcode_check") return "Barcodes use letters, numbers, . - and _ only.";
       return "Some details aren't valid. Check the form and try again.";
     case "22023":
-      return msg || "Some details aren't valid.";
+      // The message for a piece that isn't on the shelf names the page as it was called before 25 Dec, and staff can't count.
+      return (
+        msg.replace("Count it in Inventory if the shelf has more", "If the shelf has more, the owner or a manager counts it on Stock") ||
+        "Some details aren't valid."
+      );
     case "23502":
       return "A required field is missing.";
     case "23503":

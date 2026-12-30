@@ -1,4 +1,5 @@
--- money checks (M1: collections v3, the exact money odds, the fund on pick-up). Owner: package P1.
+-- money checks (M1: collections v3, the exact money odds, the fund on pick-up; 25 Dec: the odds over a slow, a usual and
+-- a fast week). Owner: package P1.
 -- Included from pos_test.sql after report_helpers.sql. Runs as postgres on the emptied test shop; each statement is its
 -- own transaction. Days are relative to today (Manila); buyers are made up.
 reset role;
@@ -156,10 +157,11 @@ select pg_temp.check('money: adding the balances one at a time gives each total 
 
 -- ───────── The fund on pick-up ─────────
 -- Fixed delivery that picks up on day 3 (sees buyers' money through day 2), no shelf, no expenses: the hand distribution
--- shifted by the fund (₱1,000 collected so far).
+-- shifted by the fund (₱1,000 collected so far). These two checks are of one usual week, the exact sum itself
+-- (fund_odds_week, fund_odds until 25 Dec); the three weeks the reports use come after them.
 select 3.5 - extract(epoch from now() - (public.manila_today()::timestamp at time zone 'Asia/Manila')) / 86400 as m_lead \gset
-select public.fund_on_pickup_at(now(), jsonb_build_object('cost_cents', 115000, 'lead_lo', :m_lead, 'lead', :m_lead,
-                                                          'lead_hi', :m_lead)) as m_f \gset
+select public.fund_odds_week(public.money_basis_at(now(), 1), q.p) as m_f, public.fund_on_pickup_at(now(), q.p) as m_f3
+  from (select jsonb_build_object('cost_cents', 115000, 'lead_lo', :m_lead, 'lead', :m_lead, 'lead_hi', :m_lead) as p) q \gset
 select pg_temp.check('money: the fund now is Finance''s cash (₱1,000), and the pick-up is on day 3',
   (public.finance_now() ->> 'cash')::numeric = 100000
   and (:'m_f'::jsonb ->> 'pickup_from')::date = public.manila_today() + 3
@@ -171,6 +173,58 @@ select pg_temp.check('money: on pick-up: mean ₱1,165, P5 ₱1,000, P20 ₱1,00
   and (:'m_f'::jsonb ->> 'p20_cents')::int <= (:'m_f'::jsonb ->> 'p50_cents')::int);
 select pg_temp.check('money: short of ₱1,150 in 37.5% of cases, by ₱41.25 on average',
   (:'m_f'::jsonb ->> 'p_short')::numeric = 0.375 and (:'m_f'::jsonb ->> 'e_short_cents')::int = 4125);
+-- The three weeks by hand (25 Dec). Days to pay {1,1,2,2,3,3,4,5,8,10}: × 1.5 = {2,2,3,3,5,5,6,8,12,15}, × 0.75 =
+-- {1,1,2,2,3,3,3,4,6,8}, each up to a whole day. By the end of day 2, ₱100 aged 0 and ₱200 aged 2 come in with chances
+-- 2/10 and 4/10 (slow), 4/10 and 5/8 (usual), 4/10 and 6/8 (fast). Together: ₱0 28.5%, ₱100 12.33%, ₱200 38.17%, ₱300 21%.
+select pg_temp.check('money: the three weeks: buyers take 1.5, 1 and 0.75 times their days (up to a whole day), the shelf sells at 0.6, 1 and 1.4 times its pace, prices and pieces as they are',
+  (select array_agg(array[w.pay_days, w.sales]) from public.money_weeks() w) = array[[1.5, 0.6], [1.0, 1.0], [0.75, 1.4]]
+  and (select jsonb_agg(w.basis -> 'pool') from public.fund_weeks(public.money_basis_at(now(), 1), null) w)
+      = '[[2, 2, 3, 3, 5, 5, 6, 8, 12, 15], [1, 1, 2, 2, 3, 3, 4, 5, 8, 10], [1, 1, 2, 2, 3, 3, 3, 4, 6, 8]]'::jsonb
+  and (select jsonb_agg(w.lines order by (w.lines -> 0 ->> 'pace')::numeric)
+         from public.fund_weeks(public.money_basis_at(now(), 1), '[{"pieces": 9, "pace": 2, "price_cents": 30000}]') w)
+      = '[[{"pieces": 9, "pace": 1.2, "price_cents": 30000}], [{"pieces": 9, "pace": 2.0, "price_cents": 30000}], [{"pieces": 9, "pace": 2.8, "price_cents": 30000}]]'::jsonb
+  and (select bool_and(w.lines = '[]'::jsonb and w.basis - 'pool' = public.money_basis_at(now(), 1) - 'pool')
+         from public.fund_weeks(public.money_basis_at(now(), 1), null) w));
+select pg_temp.check('money: on pick-up over the three weeks: mean ₱1,151.67, P5 and P20 ₱1,000, P50 ₱1,200; short of ₱1,150 in 40.83% of cases, by ₱48.92 on average',
+  (:'m_f3'::jsonb ->> 'mean_cents')::int = 115167 and (:'m_f3'::jsonb ->> 'p5_cents')::int = 100000
+  and (:'m_f3'::jsonb ->> 'p20_cents')::int = 100000 and (:'m_f3'::jsonb ->> 'p50_cents')::int = 120000
+  and (:'m_f3'::jsonb ->> 'p_short')::numeric = 0.4083 and (:'m_f3'::jsonb ->> 'e_short_cents')::int = 4892
+  and :'m_f3'::jsonb -> 'pickup_from' = :'m_f'::jsonb -> 'pickup_from' and :'m_f3'::jsonb -> 'pickup_to' = :'m_f'::jsonb -> 'pickup_to'
+  and (select string_agg(k, ',' order by k) from jsonb_object_keys(:'m_f3'::jsonb) k)
+      = 'e_short_cents,mean_cents,p20_cents,p50_cents,p5_cents,p_short,pickup_from,pickup_to,wait_days');
+-- With the shelf selling and a real delivery triangle: every figure of fund_odds is the plain average of the three weeks',
+-- and its P5, P20 and P50 are where the three chances together reach 5%, 20% and 50%
+with q as (select public.money_basis_at(now(), 1) as b,
+                  '{"cost_cents": 230000, "lead_lo": 4.5, "lead": 6.5, "lead_hi": 9.5, "lines": [{"pieces": 12, "pace": 2.5, "price_cents": 30000}, {"pieces": 3, "pace": 0.4, "price_cents": 35000}]}'::jsonb as p),
+     o as (select public.fund_odds(q.b, q.p || '{"mixture": true}') as r from q),
+     w as (select public.fund_odds_week(k.basis, q.p || jsonb_build_object('lines', k.lines, 'mixture', true)) as r
+             from q, lateral public.fund_weeks(q.b, q.p -> 'lines') k),
+     a as (select count(*) as n, avg((w.r ->> 'mean_cents')::numeric) as mean, avg((w.r ->> 'p_short')::numeric) as short,
+                  avg((w.r ->> 'e_short_cents')::numeric) as gap, avg((w.r ->> 'wait_exact')::numeric) as wait from w),
+     m as (select x.v::numeric as v, x.c::numeric / 3 as c
+             from w, lateral rows from (jsonb_array_elements_text(w.r -> 'mix_v'), jsonb_array_elements_text(w.r -> 'mix_w')) x(v, c)),
+     z as (select l.k, l.at_least, (o.r ->> l.k)::numeric as cents from o, (values ('p5_cents', 0.05), ('p20_cents', 0.2), ('p50_cents', 0.5)) l(k, at_least))
+select a.n = 3 and abs((o.r ->> 'mean_cents')::numeric - a.mean) <= 1 and abs((o.r ->> 'p_short')::numeric - a.short) <= 0.0001
+       and abs((o.r ->> 'e_short_cents')::numeric - a.gap) <= 1 and abs((o.r ->> 'wait_exact')::numeric - a.wait) < 1e-9
+       and (o.r ->> 'wait_days')::numeric = round(a.wait, 2) and a.wait > 0 and a.short between 0.05 and 0.95
+       and jsonb_array_length(o.r -> 'mix_v') = (select count(*) from m) and abs((select sum(m.c) from m) - 1) < 1e-9
+       and (select bool_and((select sum(m.c) from m where m.v <= z.cents + 0.5) >= z.at_least - 1e-9
+                            and (select coalesce(sum(m.c), 0) from m where m.v < z.cents - 0.5) < z.at_least) from z) as m_weeks_ok
+  from a, o \gset
+select pg_temp.check('money: the odds over the three weeks are the plain average of three fund_odds_week runs (mean, chance short, gap, wait), and P5, P20 and P50 come from the three together',
+  :'m_weeks_ok'::boolean);
+-- The first day the fund covers an amount 9 times in 10: ₱1,100 on day 4, ₱1,200 on day 8, ₱1,300 on day 10 (one usual
+-- week alone: day 3, 8 and 8), each the first day the average of buyers' chances over the three weeks reaches 90%
+select pg_temp.check('money: the first day the fund covers ₱1,100, ₱1,200 and ₱1,300 9 times in 10 over the three weeks: day 4, 8 and 10; ₱1,000 today; ₱1,400 never (nothing more is owed)',
+  (select bool_and((c.r ->> 'cover_by')::date = public.manila_today() + e.day and e.day = f.day and abs((c.r ->> 'cover_p')::numeric - f.p) < 0.0002)
+     from (values (110000, 4), (120000, 8), (130000, 10)) e(cents, day),
+          lateral (select public.fund_cover_day(public.money_basis_at(now(), 1), null, e.cents) as r) c,
+          lateral (select g.d as day, g.p from (select d, (select sum(o.p) / 3 from public.money_weeks() w,
+                                                                  lateral public.collection_odds_at(now(), d, w.pay_days) o
+                                                             where o.cents >= e.cents - 100000)::numeric as p from generate_series(0, 20) d) g
+                    where g.p >= 0.9 order by g.d limit 1) f)
+  and public.fund_cover_day(public.money_basis_at(now(), 1), null, 100000) = jsonb_build_object('cover_by', public.manila_today(), 'cover_p', 1.0000)
+  and public.fund_cover_day(public.money_basis_at(now(), 1), null, 140000) = '{"cover_by": null, "cover_p": null}'::jsonb);
 select pg_temp.check('money: no wait when the fund already covers the cost',
   (public.fund_on_pickup_at(now(), '{"cost_cents": 50000, "lead_lo": 5, "lead": 7, "lead_hi": 10}') ->> 'wait_days')::numeric = 0
   and (public.fund_on_pickup_at(now(), '{"cost_cents": 50000, "lead": 0}') ->> 'wait_days')::numeric = 0);
@@ -283,6 +337,8 @@ select pg_temp.check('money: the money functions are internal (no execute for an
                              ('public.collection_chances(int[], int[], int, int)'), ('public.collection_mix(int[], float8[])'),
                              ('public.collection_odds_at(timestamptz, int, numeric)'), ('public.money_basis_at(timestamptz, numeric)'),
                              ('public.fund_shelf_cash(int[], float8[], float8[], float8, int, float8, float8, float8[], boolean)'),
-                             ('public.fund_odds(jsonb, jsonb)'), ('public.fund_on_pickup_at(timestamptz, jsonb)')) f(sig)
+                             ('public.fund_odds(jsonb, jsonb)'), ('public.fund_on_pickup_at(timestamptz, jsonb)'),
+                             ('public.money_weeks()'), ('public.fund_weeks(jsonb, jsonb)'), ('public.fund_odds_week(jsonb, jsonb)'),
+                             ('public.fund_cover_day(jsonb, jsonb, numeric)')) f(sig)
                cross join (values ('anon'), ('authenticated')) r(role)
                where has_function_privilege(r.role, f.sig, 'execute')));

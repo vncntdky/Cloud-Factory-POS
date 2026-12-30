@@ -108,7 +108,7 @@ export function ProductPhoto({ id, path, label }: { id: string; path: string | n
         <h2 className="card__title" id="photo-t">
           Photo
         </h2>
-        <p className="t-sm muted">{src ? "Shows on the register and in Inventory." : "Add one so it's easy to spot on the register."}</p>
+        <p className="t-sm muted">{src ? "Shows on Sell and in Stock." : "Add one so it's easy to spot on Sell."}</p>
         <div className="btn-row">
           <button
             type="button"

@@ -1,4 +1,4 @@
-// Report status (green / amber / red) shared by Opportunity cost, Risk, Scorecard and the Next batch card.
+// Report status (green / amber / red) shared by Home, Empty shelves, Risks, the Weekly review and the Next batch card.
 // Owner: package P4. The thresholds are business rules and live in SQL; the app only shows them, with words.
 export type Rag = "green" | "amber" | "red" | null;
 

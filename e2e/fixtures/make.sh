@@ -15,6 +15,12 @@
 #   opportunity_report.month.json      opportunity_at(30 Nov 18:45, Month, This)     (the mock: p_period "month")
 #   opportunity_report.empty-now.json  opportunity_at(27 Nov 18:45, Month, This)   the shelf empty since 26 Nov 11:16
 #   risk_report.json                   risk_at(30 Nov 18:45)                  state A
+#   home_today.json                    risk_at(30 Nov 18:45, Home)            state A: the part of risk_report Home and
+#                                      Money read (the same keys and values, less what only Risks shows)
+#   home_report.json                   home_at(30 Nov 18:45)                  state A: November against October; Batch 3
+#                                      has only 2 batches before it, so no range and no status
+#   home_report.first-week.json        home_at(5 Nov 18:45)                   the first week of a month: October, whole
+#                                      (back 1), the shop's first month, so nothing before it
 #   period_report.json, shelf_report.json                  *_at(30 Nov 18:45, Month, This): October before it
 #   period_report.quarter.json, shelf_report.quarter.json  *_at(30 Nov 18:45, Quarter, This): no quarter before it
 #   period_report.week.json, shelf_report.week.json        *_at(30 Nov 18:45, Week, This): Mon 30 Nov against 23-29 Nov
@@ -25,6 +31,12 @@
 #   batch_plan.on-the-way.json         batch_plan_at(30 Nov 18:47)            state B: Batch 4 recorded at 18:46 as
 #                                      golden_test.sql does (23 pods + 8 devices, ₱5,639, nothing paid, on the way)
 #   risk_report.on-the-way.json        risk_at(30 Nov 18:47)                  state B (the reserve left is for Batch 5)
+#   home_today.on-the-way.json, home_report.on-the-way.json  risk_at (Home) and home_at(30 Nov 18:47)  state B
+#   batch_plan, risk_report, home_today .on-the-way-ahead.json  *_at(30 Nov 18:47)  state C (rolled back): as
+#                                      state B with a bigger Batch 4 on the way (50 pods + 10 devices, ₱10,494) and ₱8,000
+#                                      of the owner's money kept in the shop: Batch 5's order-by still ahead (Sun 6 Dec),
+#                                      its order between the Minimum and the Maximum. In state B that day has passed since
+#                                      it keeps a spare (25 Dec), and the fund pays for none of Batch 5
 #   audit_feed.json                    audit_feed(24 Nov, 1 Dec) as the owner: the Activity log after the backfill (kept
 #                                      for the expenses only: 24 Nov's) and a few actions through the app's own functions
 #                                      by the owner, the manager and the cashier, at fixed moments from 1 Dec 09:00 (a
@@ -81,6 +93,9 @@ fixture opportunity_report "public.opportunity_at($at, 'quarter', 0)"
 fixture opportunity_report.month "public.opportunity_at($at, 'month', 0)"
 fixture opportunity_report.empty-now "public.opportunity_at('2026-11-27 18:45:00+08'::timestamptz, 'month', 0)"
 fixture risk_report "public.risk_at($at)"
+fixture home_today "public.risk_at($at, true)"
+fixture home_report "public.home_at($at)"
+fixture home_report.first-week "public.home_at('2026-11-05 18:45:00+08'::timestamptz)"
 fixture period_report "public.period_report_at($at, 'month', 0)"
 fixture shelf_report "public.shelf_report_at($at, 'month', 0)"
 fixture period_report.quarter "public.period_report_at($at, 'quarter', 0)"
@@ -118,6 +133,21 @@ psql -q -d "$db" -v ON_ERROR_STOP=1 -c "update public.stock_batches set ordered_
   -c "update public.batch_order_lines set created_at = timestamptz '2026-11-30 18:46:00+08' where batch_id = '$b4'"
 fixture batch_plan.on-the-way "public.batch_plan_at('2026-11-30 18:47:00+08'::timestamptz)"
 fixture risk_report.on-the-way "public.risk_at('2026-11-30 18:47:00+08'::timestamptz)"
+fixture home_today.on-the-way "public.risk_at('2026-11-30 18:47:00+08'::timestamptz, true)"
+fixture home_report.on-the-way "public.home_at('2026-11-30 18:47:00+08'::timestamptz)"
+# State C: a bigger Batch 4 and more money, so that Batch 5 is still to be ordered.
+for r in batch_plan risk_report home_today; do
+  fn=$([ "$r" = batch_plan ] && echo batch_plan_at || echo risk_at)
+  home=$([ "$r" = home_today ] && echo ", true" || true)
+  psql -q -d "$db" -v ON_ERROR_STOP=1 -At > "$work/$r.on-the-way-ahead.json" <<SQL
+begin;
+insert into public.capital_contributions (amount_cents, put_in_on, created_at) values (800000, '2026-11-30', '2026-11-30 18:40:00+08');
+update public.batch_order_lines set qty = case left(product_id::text, 8) when '04a2b3c7' then 10 when 'da86a284' then 10 else 5 end
+ where batch_id = '$b4';
+select jsonb_pretty(public.$fn('2026-11-30 18:47:00+08'::timestamptz$home));
+rollback;
+SQL
+done
 
 # The Activity log (owner): 'before' rows for the expenses, then a delivery (manager), a cash sale and a Not paid yet sale
 # collected (cashier), a void (manager), a price and low-stock level change, an expense added, one added and removed,
@@ -160,7 +190,7 @@ select jsonb_pretty(public.audit_feed('2026-11-24', '2026-12-01'));
 SQL
 
 # The mock's product ids for the plan's flavours, and Batch 4's fixed id.
-for f in batch_plan batch_plan.no-money batch_plan.on-the-way risk_report.on-the-way; do
+for f in batch_plan batch_plan.no-money batch_plan.on-the-way batch_plan.on-the-way-ahead risk_report.on-the-way risk_report.on-the-way-ahead home_today.on-the-way home_today.on-the-way-ahead; do
   sed -i -e 's/04a2b3c7-0000-4000-8000-000000000013/00000000-0000-4000-8000-000000000010/' \
          -e 's/c77fdb3e-0000-4000-8000-000000000015/00000000-0000-4000-8000-000000000011/' \
          -e 's/038946f7-0000-4000-8000-000000000014/00000000-0000-4000-8000-000000000012/' \

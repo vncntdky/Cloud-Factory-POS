@@ -1,4 +1,4 @@
-// A batch's running profit and loss, line by line (the same statement as Sales → Finance → Batches):
+// A batch's running profit and loss, line by line (the same statement as Reports → Profit by batch):
 // sales, discounts, what the pieces sold cost, each expense, net profit so far, and what the rest
 // would add. Below it: the batch's restock costs, the owner / manager split, and the batch's
 // expenses with Add / Edit / Remove. Owners and managers; only the owner changes the split.

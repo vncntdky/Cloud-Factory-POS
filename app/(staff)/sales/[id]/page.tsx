@@ -1,4 +1,5 @@
 // One sale: the receipt (prints on 58/80 mm paper or A4) and, for owners and managers, Void.
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { Main } from "@/components/Main";
@@ -13,6 +14,7 @@ import { can } from "@/lib/permissions";
 import { formatManila, formatManilaDate } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Sale" };
 
 type Sale = {
   id: string;

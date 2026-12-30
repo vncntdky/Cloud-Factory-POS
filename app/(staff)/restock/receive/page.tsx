@@ -1,6 +1,7 @@
 // Receive a batch that is already here (owners and managers): its pieces go on the shelf at once. Stock ordered
-// ahead goes through Order stock (/restock/order) instead. ?suggested=1 starts each product at the Restock tab's
+// ahead goes through Order stock (/restock/order) instead. ?suggested=1 starts each product at the pace-based plan's
 // suggested order.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Main } from "@/components/Main";
@@ -14,6 +15,7 @@ import { addDays, manilaToday } from "@/lib/time";
 import { loadReorderPlan } from "../data";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Receive batch" };
 
 export default async function ReceiveBatchPage({ searchParams }: { searchParams: Promise<{ suggested?: string }> }) {
   const { supabase, profile } = await requireActiveStaff();
@@ -28,7 +30,7 @@ export default async function ReceiveBatchPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <Topbar title="Receive batch" backHref="/restock" backLabel="Back to Restock" />
+      <Topbar title="Receive batch" backHref="/restock" backLabel="Back to Next batch" />
       <Main hasActionbar>
         <div className="stack stack-6 narrow">
           {error ? (
@@ -43,7 +45,7 @@ export default async function ReceiveBatchPage({ searchParams }: { searchParams:
             <>
               <p className="t-sm muted">
                 Enter what arrived in this supplier order. Each product&apos;s pieces go on the shelf now, and the batch&apos;s
-                sales show under Restock → Batches. Ordering ahead? <Link href="/restock/order">Order stock</Link> instead, then
+                sales show under Stock → Batches. Ordering ahead? <Link href="/restock/order">Order stock</Link> instead, then
                 tap Arrived when it comes.
               </p>
               <ReceiveForm

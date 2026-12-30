@@ -1,4 +1,4 @@
-// Opportunity cost: one line per reason the shelf was empty (days, pesos, status with words, and what to do when
+// Empty shelves: one line per reason the shelf was empty (days, pesos, status with words, and what to do when
 // it is Watch or Act now), and the same kind of line for the other costs. Owner: package P5.
 // Figures and sentences come worked out from lib/opportunity.ts; this only lays them out.
 import { Icon } from "@/components/Icon";

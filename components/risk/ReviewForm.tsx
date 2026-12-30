@@ -41,14 +41,14 @@ export function ReviewForm({
         type="button"
         className="text-btn risk-review__open"
         onClick={() => setOpen(true)}
-        aria-label={`Set how likely: ${id}`}
+        aria-label={`Set how likely: ${title}`}
       >
         Set how likely
       </button>
     );
   }
   return (
-    <form onSubmit={onSubmit} className="stack stack-3 risk-review" aria-label={`How likely: ${id}, ${title}`}>
+    <form onSubmit={onSubmit} className="stack stack-3 risk-review" aria-label={`How likely: ${title}`}>
       <input type="hidden" name="id" value={id} />
       <div className="risk-review__fields">
         <div className="field">

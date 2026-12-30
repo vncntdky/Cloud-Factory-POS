@@ -6,7 +6,7 @@ const jwt = [b64url('{"alg":"HS256"}'), b64url(JSON.stringify({ sub: "aaaaaaaa-1
 const session = { access_token: jwt, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: exp, user: { id: "aaaaaaaa-1111-4111-8111-000000000001" } };
 const B = "http://127.0.0.1:3100";
 const OUT = process.argv[2];
-// Optional picture names after the folder (e.g. 09-next-batch): shoot only those report pictures, not 01-08.
+// Optional picture names after the folder (e.g. 09-next-batch): shoot only those report pictures (00 and 09-12), not 01-08.
 const ONLY = process.argv.slice(3);
 const MINT = "00000000-0000-4000-8000-000000000010";
 const B1 = "bbbbbbbb-0000-4000-8000-000000000001";
@@ -16,6 +16,7 @@ const B1 = "bbbbbbbb-0000-4000-8000-000000000001";
 // left out (and logged) but keeps its number, so the numbers still match the steps in lib/help.ts PICTURES.
 // open: a long section that runs on under the tab bar; its box has no bottom edge and stops at the tab bar.
 // also: a second element the same box takes in (two tiles a step names together).
+// more: other elements the same step names, each in its own box without a number.
 async function annotate(page, callouts, { lenient = false } = {}) {
   const boxes = [];
   const band = await page.evaluate(() => ({
@@ -37,6 +38,7 @@ async function annotate(page, callouts, { lenient = false } = {}) {
     if (keep && c.open && b.y + b.height > band.bottom - 8) b = { ...b, height: band.bottom - 8 - b.y, open: true };
     boxes.push(keep ? { ...b, side: c.side || "left", dx: c.dx || 0, dy: c.dy || 0 } : null);
   }
+  for (const c of callouts) for (const m of c.more ?? []) boxes.push({ ...(await m.boundingBox()), plain: true });
   await page.evaluate((boxes) => {
     const W = innerWidth, H = innerHeight, RED = "#E5341B", P = 4, R = 14, GAP = 44;
     const ns = "http://www.w3.org/2000/svg";
@@ -54,6 +56,7 @@ async function annotate(page, callouts, { lenient = false } = {}) {
         : { x, y, width: w, height: h, rx: 10 };
       Object.entries({ ...shape, fill: "none", stroke: RED, "stroke-width": 3 }).forEach(([k, v]) => rect.setAttribute(k, v));
       svg.appendChild(rect);
+      if (b.plain) return;
       // badge position and the point on the box it points to
       let bx, by, tx, ty;
       const cx = x + w / 2, cy = y + h / 2;
@@ -89,13 +92,13 @@ async function scrollTo(page, loc, offset = 90) {
   await page.waitForTimeout(300);
 }
 
-// 9-12. Planning and the owner's reports (lib/help.ts PICTURES next-batch, scorecard, opportunity, risk). The report
-// RPCs answer from e2e/fixtures/*.json (the golden shop on 30 Nov). Each page on its own, so one that fails still
+// 0 and 9-12. Home, planning and the owner's reports (lib/help.ts PICTURES home, next-batch, scorecard, opportunity, risk).
+// The report RPCs answer from e2e/fixtures/*.json (the golden shop on 30 Nov). Each page on its own, so one that fails still
 // leaves the others. Every callout must sit fully on one phone screen, between the top bar and the tab bar; a long
 // section is boxed with an open bottom.
 async function reports(page, shot) {
   const want = (name) => !ONLY.length || ONLY.includes(name);
-  // Week · Month · Quarter and This · Last (components/reports/PeriodChips.tsx), not the Finance tabs above them.
+  // Week · Month · Quarter and This · Last (components/reports/PeriodChips.tsx).
   const periodChips = () => page.getByRole("navigation", { name: "Period length" }).locator("..");
   const report = async (name, route, ready, callouts) => {
     if (!want(name)) return;
@@ -112,26 +115,39 @@ async function reports(page, shot) {
     }
   };
 
-  // 9. Restock → Next batch (components/restock/NextBatchCard.tsx): the top of the card, on one phone screen. The
-  // numbers match PICTURES next-batch: 1 by when (with its chip and the arrival), 2 Minimum · Suggested · Maximum,
-  // 3 the status line in words, 4 what the two limits mean. The flavour list, Order this and Copy order list sit under
-  // them, off this screen. Shot with the mock's PLAN=otw (Batch 4 on the way, Batch 5's Suggested between its Minimum
-  // and Maximum: the usual card). Below the Minimum (the default fixture) the two choices make the card too tall for
-  // one screen, so that run leaves this picture out.
-  const card = () => page.locator("#next-batch");
-  await report("09-next-batch", "/restock", () => page.locator("#next-batch .plan-range"), {
-    skip: async () => (await card().locator(".plan-status__choose").count()) > 0,
-    skipWhy: "the plan is below its Minimum (too tall for one screen); restart the mock with SHOTS=1 PLAN=otw and run with 09-next-batch",
-    scroll: () => scrollTo(page, card(), 82), // the chips above it just hidden under the top bar
+  // 0. Home (components/home/HomeScreen.tsx): 1 To do today, 2 Can pay out, 3 the other three tiles, 4 the next batch (it
+  // runs on below).
+  const tile = (label) => page.locator("a.kpi", { hasText: label });
+  await report("00-home", "/", () => page.locator(".home-todo").first(), {
+    scroll: () => page.evaluate(() => window.scrollTo(0, 0)),
     list: () => [
-      { loc: card().locator(".plan-when"), side: "top", dx: 130 },
-      { loc: card().locator(".plan-range"), side: "corner" },
-      { loc: card().locator(".plan-status"), side: "top", dx: 35, dy: 34 }, // on its top edge, clear of the line above
-      { loc: card().locator(".plan-hints"), side: "corner" },
+      { loc: page.locator("ul.list", { has: page.locator(".home-todo") }), side: "corner" },
+      { loc: tile("Can pay out"), side: "corner" },
+      { loc: tile("Cash on hand"), more: [tile("Sold today"), tile("Owed by buyers")], side: "corner" },
+      { loc: page.locator(".home-card", { hasText: "Next batch" }), side: "corner", open: true },
     ],
   });
 
-  // 10. Sales → Finance → Scorecard: 1 the period chips, 2 Bottom line, 3 the Profit section (it runs on below).
+  // 9. Stock → Next batch (components/restock/NextBatchCard.tsx): the top of the card, on one phone screen. The
+  // numbers match PICTURES next-batch: 1 by when (with its chip and the arrival), 2 Minimum · Suggested · Maximum,
+  // 3 the status line in words, 4 what the two limits mean (it runs on below). The flavour list, Order this and Copy order
+  // list sit under them, off this screen. Shot with the mock's PLAN=ahead (Batch 4 on the way, Batch 5 still to be
+  // ordered in time, its Suggested between its Minimum and Maximum: the usual card). Below the Minimum (the default
+  // fixture) the two choices make the card too tall for one screen, so that run leaves this picture out.
+  const card = () => page.locator("#next-batch");
+  await report("09-next-batch", "/restock", () => page.locator("#next-batch .plan-range"), {
+    skip: async () => (await card().locator(".plan-status__choose").count()) > 0,
+    skipWhy: "the plan is below its Minimum (too tall for one screen); restart the mock with SHOTS=1 PLAN=ahead and run with 09-next-batch",
+    scroll: () => scrollTo(page, card(), 82), // the chips above it just hidden under the top bar
+    list: () => [
+      { loc: card().locator(".plan-when"), side: "corner" },
+      { loc: card().locator(".plan-range"), side: "corner" },
+      { loc: card().locator(".plan-status"), side: "top", dx: 35, dy: 34 }, // on its top edge, clear of the line above
+      { loc: card().locator(".plan-hints"), side: "corner", open: true },
+    ],
+  });
+
+  // 10. Sales → Reports → Weekly review: 1 the period chips, 2 Bottom line, 3 the Profit section (it runs on below).
   await report("10-scorecard", "/sales/scorecard", () => page.getByText("Bottom line").first(), {
     scroll: () => scrollTo(page, periodChips(), 66),
     list: () => [
@@ -141,7 +157,7 @@ async function reports(page, shot) {
     ],
   });
 
-  // 11. Sales → Finance → Opportunity cost: 1 the period chips, 2 Profit lost to empty shelves and what ordering on time
+  // 11. Sales → Reports → Empty shelves: 1 the period chips, 2 Profit lost to empty shelves and what ordering on time
   // would have saved, 3 Why the shelf was empty (it runs on below).
   await report("11-opportunity", "/sales/opportunity", () => page.getByText("Profit lost to empty shelves").first(), {
     scroll: () => scrollTo(page, periodChips(), 66),
@@ -152,7 +168,7 @@ async function reports(page, shot) {
     ],
   });
 
-  // 12. Sales → Finance → Risk: 1 the top risk (its status chip comes first), 2 the four figures, 3 Risks this week
+  // 12. Sales → Reports → Risks: 1 the top risk (its status chip comes first), 2 the four figures, 3 Risks this week
   // (it runs on below).
   await report("12-risk", "/sales/risk", () => page.locator(".risk-lead").filter({ hasText: "Top risk" }), {
     scroll: () => scrollTo(page, page.locator(".risk-lead"), 80),
@@ -176,7 +192,7 @@ async function reports(page, shot) {
   }
 
   // 1. Sell
-  await page.goto(`${B}/`);
+  await page.goto(`${B}/sell`);
   await page.locator(".product-tile").first().waitFor();
   await page.locator(".product-tile").nth(0).click();
   await page.waitForTimeout(800);
@@ -223,7 +239,7 @@ async function reports(page, shot) {
   const res = page.locator("#reservations");
   await scrollTo(page, res);
   await annotate(page, [
-    { loc: res.locator(".card__head"), side: "bottom", dx: 120 },
+    { loc: res.locator(".card__head"), side: "top", dx: 130 },
     { loc: res.getByRole("button", { name: "Reserve" }), side: "right" },
   ]);
   await shot("04-reserve");
@@ -276,21 +292,21 @@ async function reports(page, shot) {
   const lychee = page.locator(".batch-move", { hasText: "Counted 2" }).first();
   await scrollTo(page, page.locator("li", { has: page.locator(".batch-move", { hasText: "Counted 2" }) }).first(), 200);
   await annotate(page, [
-    { loc: page.locator(".batch-move", { hasText: "Received" }).nth(1).locator(".batch-move__text"), side: "top", dx: 60 },
+    { loc: page.locator(".batch-move", { hasText: "Received" }).nth(1).locator(".batch-move__text"), side: "left" },
     { loc: page.locator(".batch-move", { hasText: "Received" }).nth(1).getByRole("button", { name: "Fix" }), side: "left", dy: -40 },
     { loc: page.getByRole("button", { name: "Add a product to this batch" }), side: "right", dy: -30 },
   ]);
   await shot("06-batch-fix");
 
-  // 7. Finance (finance, distribute, reserve-fund): e2e/shots-finance.js.
+  // 7. Money (finance, distribute, reserve-fund): e2e/shots-finance.js.
 
-  // 8. Collectibles
+  // 8. Owed (LATE=1: Buyer C is very late and comes first)
   await page.goto(`${B}/collectibles`);
   const collect = page.getByRole("button", { name: "Collect" }).first();
   await collect.waitFor();
   await annotate(page, [
-    // 1 the buyer (a made-up name) with what they owe, and their sale under it.
-    { loc: page.locator("li, .card", { hasText: "Buyer A" }).first(), also: page.getByText("Buyer A", { exact: true }).first(), side: "top", dx: 130 },
+    // 1 the buyer (a made-up name) with what they owe, and their sale with its Very late mark under it.
+    { loc: page.locator("section", { has: page.getByRole("heading", { name: "Buyer C" }) }).last(), side: "corner", dy: -16 },
     { loc: collect, side: "left", dy: 40 },
   ]);
   await shot("08-collect");

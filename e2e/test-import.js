@@ -1,4 +1,4 @@
-// End-to-end: Inventory → Import CSV (owners and managers): the template, a file with rows to fix, a good file
+// End-to-end: Stock → On the shelf → Import CSV (owners and managers): the template, a file with rows to fix, a good file
 // (semicolons, Excel's byte-order mark, a quoted comma), adding, files as people make them (Windows Excel's
 // encoding, P340, comma decimals in semicolon files, extra spaces, Excel barcodes, a product not for sale), a
 // change between the check and Add, no connection, and staff kept out. ROLE=owner|manager|cashier.
@@ -35,12 +35,12 @@ const HEADER = "Category,Brand,Product,Flavour / variant,Barcode,Selling price,C
     return;
   }
 
-  // The way in: Inventory's top bar, on a narrow phone too.
+  // The way in: the top bar of Stock → On the shelf, on a narrow phone too.
   await page.goto(`${B}/inventory`);
   await page.getByRole("link", { name: /Import products from a CSV file/ }).click();
   await page.waitForURL(/\/inventory\/import$/, { waitUntil: "commit" });
   await page.getByRole("heading", { name: "1. Get the template" }).waitFor();
-  check("Inventory → Import opens the import page", true);
+  check("Stock → On the shelf → Import opens the import page", true);
 
   // The template: downloadable, with the columns the importer reads and two example rows.
   const tplHref = await page.getByRole("link", { name: "Download template" }).getAttribute("href");
@@ -76,20 +76,20 @@ const HEADER = "Category,Brand,Product,Flavour / variant,Barcode,Selling price,C
   await page.getByRole("button", { name: "Add 2 products" }).click();
   await page.waitForURL(/\/inventory\?imported=2$/, { waitUntil: "commit" });
   await page.getByText("2 products added from your file.").waitFor();
-  check("adding opens Inventory with a notice", true);
+  check("adding opens Stock → On the shelf with a notice", true);
   const log = (await (await fetch("http://127.0.0.1:54321/__log")).json()).log.filter((l) => l.rpc === "import_products");
   const last = log.at(-1)?.body;
   check("the database was asked to check first, then to add", log.length >= 3 && log.some((l) => l.body.p_commit === false) && last?.p_commit === true && last.p_rows.length === 3
     && last.p_rows[1].brand === "Cloud, Co" && last.p_rows[1].price === "1,250.50" && last.p_rows[1].for_sale === "no" && last.p_rows[0].row_no === 2,
     JSON.stringify(last?.p_rows?.[1]));
   const cats = (await page.locator("details.cat summary").allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
-  check("the new category shows in Inventory", cats.some((c) => /^BLXCK Signature 88000 1 product/i.test(c)), cats.join(" / "));
+  check("the new category shows on the shelf list", cats.some((c) => /^BLXCK Signature 88000 1 product/i.test(c)), cats.join(" / "));
   await page.goto(`${B}/inventory?q=Melon`);
   const forSale = (await page.locator("main").innerText()).replace(/\s+/g, " ");
   // "For sale: no" in the file: the product is in, under Not for sale.
   await page.goto(`${B}/inventory?f=hidden&q=Mix%20Berries`);
   const hidden = (await page.locator("main").innerText()).replace(/\s+/g, " ");
-  check("the new products are in Inventory; For sale: no puts one under Not for sale",
+  check("the new products are listed; For sale: no puts one under Not for sale",
     /BLXCK Signature Signature 88000/.test(forSale) && /Melon/.test(forSale) && /Cloud, Co Signature 88000/.test(hidden) && /Mix Berries/.test(hidden),
     `${forSale.slice(0, 160)} | ${hidden.slice(0, 160)}`);
 

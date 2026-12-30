@@ -63,7 +63,7 @@ function importRows(rows: unknown): ImportRow[] | null {
   }));
 }
 
-/** Inventory → Import CSV, step 1: what each row would do. Nothing is written. */
+/** On the shelf → Import, step 1: what each row would do. Nothing is written. */
 export async function previewImport(rows: ImportRow[]): Promise<{ results?: ImportResult[]; error?: string }> {
   const staff = await manager();
   if ("error" in staff) return { error: staff.error };
@@ -110,7 +110,7 @@ export async function saveProduct(id: string | null, _prev: ProductFormState, fd
   if (barcode && !/^[A-Za-z0-9._-]{1,40}$/.test(barcode)) {
     return { error: "Barcodes use letters, numbers, . - and _ only.", field: "barcode" };
   }
-  if (reorder === "invalid") return { error: "Reorder level must be a whole number of pieces.", field: "reorder_at" };
+  if (reorder === "invalid") return { error: "Low-stock alert must be a whole number of pieces.", field: "reorder_at" };
   if (opening === "invalid") return { error: "Opening stock must be a whole number of pieces.", field: "opening_qty" };
   if (category === "__new" && !newCategory) return { error: "Name the new category.", field: "new_category" };
   if (category && category !== "__new" && !UUID_RE.test(category)) return { error: "Pick a category.", field: "category_id" };

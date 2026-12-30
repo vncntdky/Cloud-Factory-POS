@@ -1,4 +1,5 @@
-// Sales: the daily close. ?date= (default today) or ?from=&to= for owners and managers.
+// Sales → Today: the daily close. ?date= (default today) or ?from=&to= for owners and managers.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
@@ -15,6 +16,7 @@ import { can } from "@/lib/permissions";
 import { addDays, formatManilaDate, formatManilaTime, manilaMonthStart, manilaToday } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Sales" };
 
 type Summary = {
   sales: number;
@@ -132,9 +134,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       />
       <Main>
         <div className="stack stack-6">
-          {can(profile, "seeCosts") && (
-            <SalesNav current="daily" />
-          )}
+          {can(profile, "seeCosts") && <SalesNav current="today" />}
           {sp.deleted === "1" && (
             <div className="notice notice--success" role="status">
               <Icon name="check" />
@@ -318,7 +318,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                   )}
                   {unpaid && (
                     <p className="t-sm muted">
-                      {pesos(unpaid.cents, 2)} wasn&apos;t paid at the counter. <Link href="/collectibles">See Collectibles</Link>
+                      {pesos(unpaid.cents, 2)} wasn&apos;t paid at the counter. <Link href="/collectibles">See Owed by buyers</Link>
                     </p>
                   )}
                 </div>
@@ -359,7 +359,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                     compact
                     title="No sales yet."
                     action={
-                      <Link className="btn btn--primary" href="/">
+                      <Link className="btn btn--primary" href="/sell">
                         Go to Sell
                       </Link>
                     }

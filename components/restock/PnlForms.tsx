@@ -3,6 +3,7 @@
 // P&L forms: add an expense, to a batch or general (owners and managers), and change the profit
 // split (owner).
 // Each is folded away behind a button until needed. return_to says which page to come back to.
+import Link from "next/link";
 import { useState } from "react";
 import { addExpense, saveSplit, type RestockFormState as PnlFormState } from "@/app/(staff)/restock/actions";
 import { Icon } from "@/components/Icon";
@@ -21,12 +22,16 @@ function FormError({ state }: { state: PnlFormState }) {
   );
 }
 
-/** With batchId the expense goes to that batch; otherwise you pick a batch, or General. */
+/**
+ * With batchId the expense goes to that batch; otherwise you pick a batch, or General. With closeHref the form is open
+ * from the start and Cancel goes there: the page's own Add expense button opened it.
+ */
 export function ExpenseForm({
   batchId,
   batches,
   defaultBatch = "",
   returnTo,
+  closeHref,
   today,
   earliest,
 }: {
@@ -34,10 +39,11 @@ export function ExpenseForm({
   batches?: { id: string; label: string }[];
   defaultBatch?: string;
   returnTo: string;
+  closeHref?: string;
   today: string;
   earliest: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(closeHref !== undefined);
   const [state, onSubmit, pending] = useFormAction<PnlFormState>(addExpense, null);
   const [category, setCategory] = useState("salary");
   // Paid from follows the category (Payment fees come off GCash) until someone picks.
@@ -156,9 +162,15 @@ export function ExpenseForm({
         <button type="submit" className="btn btn--primary btn--sm" aria-busy={pending || undefined} disabled={pending}>
           Save expense
         </button>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(false)} disabled={pending}>
-          Cancel
-        </button>
+        {closeHref !== undefined ? (
+          <Link className="btn btn--ghost btn--sm" href={closeHref} replace>
+            Cancel
+          </Link>
+        ) : (
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(false)} disabled={pending}>
+            Cancel
+          </button>
+        )}
       </div>
     </form>
   );

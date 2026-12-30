@@ -6,6 +6,7 @@ import "./css/opportunity.css";
 import "./css/risk.css";
 import "./css/scorecard.css";
 import "./css/plan.css";
+import "./css/home.css";
 
 // Space Grotesk only reaches the wordmark, product names and titles (see globals.css); every
 // number and body line is Inter. latin-ext carries the ₱ glyph (U+20B1).

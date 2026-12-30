@@ -1,5 +1,5 @@
 // One line that points to another page instead of repeating it: "Profit lost to empty shelves: about ₱2,565 →
-// Opportunity cost", "Top risk: … → Risk". Status in words first. Owner: package P7.
+// Empty shelves", "Top risk: … → Risks". Status in words first.
 import Link from "next/link";
 import { LinkPending } from "@/components/LinkPending";
 import { Status } from "@/components/reports/Status";

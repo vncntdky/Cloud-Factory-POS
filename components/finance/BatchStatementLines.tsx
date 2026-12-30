@@ -2,8 +2,8 @@
 // pieces sold cost (goods + their share of the restocking fees), each expense charged to the batch,
 // count differences and the tax estimate, down to net profit so far, and what the pieces left would
 // add. Then everything the batch cost in full (goods, shipping, tax, MOOE, other, expenses) against
-// its sales so far. Counted as Finance counts it, so all batches, less general expenses, give the
-// net profit in Profit & loss. Used on Sales → Finance → Batches and on the batch's own page.
+// its sales so far. Counted as Profit & loss counts it, so all batches, less general expenses, give the
+// net profit in Profit & loss. Used on Reports → Profit by batch and on the batch's own page.
 import type { Batch, BatchStatement } from "@/app/(staff)/restock/data";
 import { Line } from "@/components/finance/Line";
 import { Money } from "@/components/Money";

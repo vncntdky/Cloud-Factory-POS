@@ -1,6 +1,7 @@
 // Order stock (owners and managers): the batch waits as an order on the way, off the shelf, until someone taps
 // Arrived on its page. Money paid now leaves the books on the order day. ?plan=1 starts each product at the Next
-// batch plan (batch_plan(): the card on Restock → Reorder); ?suggested=1 at the pace-based plan's suggestion.
+// batch plan (batch_plan(): the card on Stock → Next batch); ?suggested=1 at the pace-based plan's suggestion.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Main } from "@/components/Main";
@@ -15,6 +16,7 @@ import { addDays, manilaToday } from "@/lib/time";
 import { loadBatchPlan, loadReorderPlan } from "../data";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Order stock" };
 
 export default async function OrderStockPage({
   searchParams,
@@ -38,7 +40,7 @@ export default async function OrderStockPage({
 
   return (
     <>
-      <Topbar title="Order stock" backHref="/restock" backLabel="Back to Restock" />
+      <Topbar title="Order stock" backHref="/restock" backLabel="Back to Next batch" />
       <Main hasActionbar>
         <div className="stack stack-6 narrow">
           {error ? (

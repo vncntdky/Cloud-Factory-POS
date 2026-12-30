@@ -1,7 +1,8 @@
 // A batch's owner / manager split: each share of its net profit so far, and of its net profit when
 // the pieces left sell at today's prices. These are the batch's own shares, before the shop's
-// general expenses; what can be paid out is "Safe to distribute" on Finance → Overview.
-// Used under each batch's statement on Sales → Finance → Batches and on the batch's own page.
+// general expenses; what can be paid out is Can pay out, on Sales → Money.
+// Used under each batch's statement on Reports → Profit by batch and on the batch's own page.
+import Link from "next/link";
 import type { BatchStatement } from "@/app/(staff)/restock/data";
 import { Kpi, KpiGrid } from "@/components/Kpi";
 import { Money } from "@/components/Money";
@@ -26,7 +27,7 @@ export function BatchSplit({ st, split }: { st: BatchStatement; split: { owner: 
       </KpiGrid>
       <p className="t-sm muted">
         This batch&apos;s share before general expenses{st.netProfit < 0 ? "; negative while the batch is at a loss" : ""}. What can be
-        paid out is on Finance → Overview → Safe to distribute.
+        paid out is on <Link href="/sales/pnl#distributions">Money</Link>.
       </p>
     </>
   );

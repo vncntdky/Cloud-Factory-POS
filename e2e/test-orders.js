@@ -1,8 +1,9 @@
 // End-to-end: an order from ordering to Arrived. Mock: mock-restock.js with ORDER=1 (Batch 2 ordered 3 days ago from
 // Vape Hub: 10 Mint + 6 Strawberry at ₱210, ₱200 shipping = ₱3,560; ₱1,000 down with the owner's money, to be paid back).
-// Owner or manager (ROLE): Restock, the order's page (payments, Arrived, back on the way, remove), Reorder (pieces on
-// the way, days to arrive), Finance (stock on the way, owed to suppliers, the owner's downpayment to be paid back: the
-// owner marks it kept in), the order form's Paid from and pay-back tick, and a delivery received with nothing paid.
+// Owner or manager (ROLE): Stock → Batches, the order's page (payments, Arrived, back on the way, remove), Stock → Next
+// batch (pieces on the way, days to arrive), Reports → Balance and Money (stock on the way, owed to suppliers, the owner's
+// downpayment to be paid back: the owner marks it kept in), the order form's Paid from and pay-back tick, and a delivery
+// received with nothing paid.
 // Moving pick-up payments when the day it arrived changes: back on the way keeps their days and says so; Arrived on a
 // later day, or the day edited on the batch page or (owner) on its report, offers Move or Keep the day.
 const { chromium } = require("playwright");
@@ -29,7 +30,7 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
   page.on("pageerror", (e) => errors.push(e.message));
   const noScroll = async () => !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1));
 
-  // Restock → Batches: the order on the way and what is still to pay.
+  // Stock → Batches: the order on the way and what is still to pay.
   await page.goto(`${B}/restock?view=batches`);
   const row = txt(await page.locator(`a[href="/restock/batches/${ORDER}"]`).innerText());
   check("batches: the order is on the way, with its pieces, cost and what is still to pay",
@@ -37,7 +38,7 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
   const kpis = txt((await page.locator(".kpi").allInnerTexts()).join(" | "));
   check("batches: what is owed to suppliers", /To pay suppliers ₱2,560/i.test(kpis), kpis);
 
-  // Finance: stock on the way and owed to suppliers on Balance; held back on Overview.
+  // Reports → Balance: stock on the way and owed to suppliers; Money holds the second back.
   await page.goto(`${B}/sales/pnl?view=balance`);
   await page.locator("#bs-t").waitFor();
   const bs = txt(await page.locator("#bs-t").locator("xpath=../..").innerText());
@@ -72,16 +73,20 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
   }
   await page.goto(`${B}/sales/pnl`);
   const dist = txt(await page.locator("#distributions").innerText());
-  check("overview: what is owed to suppliers is held back from spare cash", /Owed to suppliers orders and deliveries not paid yet \(₱2,560\)/.test(dist), dist.slice(0, 300));
+  check("money: what is owed to suppliers is held back from Can pay out", /Owed to suppliers orders and deliveries not paid yet \(₱2,560\)/.test(dist)
+    && /Cash on hand .* ₱2,186 .*Can pay out .* ₱0/.test(dist), dist.slice(0, 400));
 
-  // Reorder: the pieces on the way count as in stock.
+  // Next batch: the pieces on the way under the plan's card; in the products' fold they count as in stock.
   await page.goto(`${B}/restock`);
-  const k2 = txt((await page.locator(".kpi").allInnerTexts()).join(" | "));
-  check("reorder: pieces on the way", /On the way 16 pcs 1 order · counted as in stock/i.test(k2), k2);
+  const coming = txt(await page.locator('section[aria-labelledby="coming-t"]').innerText());
+  check("next batch: the pieces on the way, 1 order, and what to do when it comes",
+    /^On the way 1 Batch 2 · Vape Hub On the way .* 16 pcs Open it and tap Arrived when it comes in: its pieces go on the shelf\.$/i.test(coming), coming);
+  await page.locator("#stock-by-product > summary").click();
+  check("next batch: Stock by product says the pieces on the way count as in stock", /Pieces on the way count as in stock\./.test(txt(await page.locator("#stock-by-product").innerText())));
   const mint = txt(await page.locator('a[href$="0000000010"]').innerText());
-  check("reorder: Mint has 10 on the way", /10 on the way/.test(mint), mint);
-  check("reorder: the order is listed, with when it was ordered", /Batch 2 · Vape Hub On the way Ordered .* · 3 days ago/.test(txt(await page.locator('section[aria-labelledby="coming-t"]').innerText())));
-  check("reorder: no order has arrived yet, so it says how the days to arrive get measured", (await page.getByText(/the days in between show here/).count()) === 1);
+  check("next batch: Mint has 10 on the way", /10 on the way/.test(mint), mint);
+  check("next batch: the order is listed, with when it was ordered", /Batch 2 · Vape Hub On the way Ordered .* · 3 days ago/.test(coming), coming);
+  check("next batch: no order has arrived yet, so it says how the days to arrive get measured", (await page.getByText(/the days in between show here/).count()) === 1);
 
   // The order's page: payments.
   await page.goto(`${B}/restock/batches/${ORDER}`);
@@ -152,9 +157,9 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
   const st = await state();
   check("the pieces that came are on the shelf", st.products[0].on_hand === 4 + 8 && st.products[6].on_hand === 0 + 6, `${st.products[0].on_hand} / ${st.products[6].on_hand}`);
 
-  // Reorder now knows how long that order took.
+  // Next batch now knows how long that order took.
   await page.goto(`${B}/restock`);
-  check("reorder: the days the order took to arrive", (await page.getByText(/Batch 2 took 3 days/).count()) === 1);
+  check("next batch: the days the order took to arrive", (await page.getByText(/Batch 2 took 3 days/).count()) === 1);
   // The pace rule may sit in a folded section: open it first.
   await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
   await page.getByRole("button", { name: "Use 3 days for delivery" }).click();
@@ -336,7 +341,7 @@ const txt = (s) => s.replace(/\s+/g, " ").trim();
                          : "order form (manager): Owner's money says it is to be paid back and the owner can change it; no tick, no Paid from",
     (ROLE === "owner"
       ? await paySec.getByRole("checkbox", { name: /To be paid back to the owner/ }).isChecked() && /Owed to the owner: paid back before any profit payout\./.test(payText)
-      : (await paySec.getByRole("checkbox").count()) === 0 && /To be paid back to the owner \(the owner can change this on Finance → Balance\)\./.test(payText))
+      : (await paySec.getByRole("checkbox").count()) === 0 && /To be paid back to the owner \(the owner can change this on Reports → Balance\)\./.test(payText))
       && (await paySec.getByRole("radiogroup", { name: "Paid from" }).count()) === 0, payText.slice(0, 400));
   await paySec.getByRole("radio", { name: "Investment" }).click();
   check("order form: an investment is kept in the shop", /Counts as owner capital: kept in the shop, not paid back\./.test(txt(await paySec.innerText())));

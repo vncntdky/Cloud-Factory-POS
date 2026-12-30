@@ -1,6 +1,7 @@
 // Help: the app handbook (screens in pictures, words, what to do when something looks wrong), the shop's SOPs,
 // and Planning (owner and manager: how the app plans the next batch and reads what empty shelves and risks
 // cost). Everyone; staff only see what applies to them. Content lives in lib/help.ts.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { LinkPending } from "@/components/LinkPending";
@@ -24,6 +25,7 @@ import {
 import { ragChipClass, ragLabel, type Rag } from "@/lib/report-status";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Help & SOPs" };
 
 function Steps({ steps }: { steps: Step[] }) {
   return (

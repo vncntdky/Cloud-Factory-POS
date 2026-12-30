@@ -87,7 +87,7 @@ export function ReceiveForm({
   const bad = (f: string) => (state?.field === f ? true : undefined);
 
   return (
-    <form onSubmit={onSubmit} className="stack stack-6" aria-label={ordering ? "Order stock" : "Receive batch"}>
+    <form onSubmit={onSubmit} className="stack stack-6 names-wrap" aria-label={ordering ? "Order stock" : "Receive batch"}>
       <section className="card stack" aria-labelledby="batch-t">
         <div className="card__head">
           <h2 className="card__title" id="batch-t">
@@ -236,7 +236,7 @@ export function ReceiveForm({
           <h2 className="card__title" id="extras-t">
             Restock costs <span className="optional">(optional)</span>
           </h2>
-          <button type="button" className="text-btn" aria-expanded={showExtras} onClick={() => setShowExtras((v) => !v)}>
+          <button type="button" className="text-btn edit-open" aria-expanded={showExtras} onClick={() => setShowExtras((v) => !v)}>
             {showExtras ? "Hide" : extras > 0 ? "Edit" : "Add"}
           </button>
         </div>

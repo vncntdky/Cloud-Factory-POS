@@ -1,5 +1,7 @@
-// End-to-end: toasts on Sell, reservations, then owner distributions and stock fixes. ROLE=owner|manager|cashier, with
-// mock-restock.js on the same ROLE. Manager and cashier stop after the reservations; a cashier has no Sell anyway.
+// End-to-end: toasts on Sell, reservations sold from it, then a payout recorded and undone on Money, and stock fixes.
+// ROLE=owner|manager|cashier, with mock-restock.js on the same ROLE. Manager and cashier stop after the reservations; a
+// cashier has no Sell anyway. Sell is at /sell for everyone; staff also open the app on it, at "/" ("/" is Home for the owner
+// and the manager).
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
@@ -8,6 +10,8 @@ const session = { access_token: jwt, refresh_token: "r", token_type: "bearer", e
 const B = "http://127.0.0.1:3100";
 const ROLE = process.env.ROLE || "owner";
 const boss = ROLE !== "cashier";
+/** Sell where each role has it when the app opens: a refused sale brings fresh counts to both addresses. */
+const SELL = boss ? `${B}/sell` : `${B}/`;
 const [MINT, MANGO, GRAPE] = [10, 11, 12].map((n) => `00000000-0000-4000-8000-0000000000${n}`);
 const log = async () => (await (await fetch("http://127.0.0.1:54321/__log")).json()).log;
 // Straight to the mock: reserve pieces, and what the reservations say now ("Juan 3 active").
@@ -35,7 +39,11 @@ const held = async (id) => {
 
   // ── Toasts on Sell, on phones: above the bar with the total and Charge, so Charge can be tapped straight away. The bar
   // can be there first, come with the toast (the first scan of a sale) or come after it.
-  const tapTile = (p, flavour) => p.locator("button.product-tile", { hasText: flavour }).click({ force: true }); // forced: a sold-out tile is aria-disabled
+  const tapTile = async (p, flavour) => {
+    const tile = p.locator("button.product-tile", { hasText: flavour });
+    await tile.evaluate((el) => el.scrollIntoView({ block: "center" })); // clear of the menu at the bottom
+    await tile.click({ force: true }); // forced: a sold-out tile is aria-disabled
+  };
   const toasts = {
     "Mint tapped in and out, Mango in the cart": async (p) => { for (const f of ["Mango", "Mint", "Mint"]) await tapTile(p, f); },
     "Mint scanned into an empty cart": async (p) => {
@@ -43,11 +51,15 @@ const held = async (id) => {
       await p.locator("button.product-tile").nth(1).waitFor({ state: "detached" }); // Enter adds the only match
       await p.locator(".search input").press("Enter");
     },
-    "Strawberry sold out, then Mint tapped in": async (p) => { for (const f of ["Strawberry", "Mint"]) await tapTile(p, f); },
+    // Sold-out products are folded at the end of Sell: open them first.
+    "Strawberry sold out, then Mint tapped in": async (p) => {
+      await p.locator("summary", { hasText: "Sold out (1)" }).click();
+      for (const f of ["Strawberry", "Mint"]) await tapTile(p, f);
+    },
   };
   for (const [width, height] of [[360, 780], [390, 844]]) for (const [what, act] of Object.entries(toasts)) {
     const p = await open(width, height);
-    await p.goto(`${B}/`);
+    await p.goto(`${B}/sell`);
     await p.waitForFunction(() => localStorage.getItem("vp-cart")); // the register is ready
     await act(p);
     await p.locator(".toast").waitFor();
@@ -85,13 +97,13 @@ const held = async (id) => {
 
   await page.goto(`${B}/inventory?f=reserved`);
   const rows = await page.locator(".list-row").allInnerTexts();
-  check("Inventory → Reserved shows it", rows.length === 1 && /3 reserved \(Juan\)/.test(rows[0]), rows.map((x) => x.replace(/\s+/g, " ")).join(" | "));
+  check("Stock → Reserved shows it", rows.length === 1 && /3 reserved \(Juan\)/.test(rows[0]), rows.map((x) => x.replace(/\s+/g, " ")).join(" | "));
 
-  await page.goto(`${B}/`);
+  await page.goto(`${B}/sell`);
   const tile = await page.locator("button.product-tile", { hasText: "Mint" }).innerText();
-  check("register: Mint shows 1 left", /1 left/.test(tile), tile.replace(/\s+/g, " "));
+  check("Sell: Mint shows 1 left", /1 left/.test(tile), tile.replace(/\s+/g, " "));
   await page.locator("button.product-tile", { hasText: "Mint" }).click();
-  check("register: adding the free piece works", /1/.test(await page.locator("button.product-tile", { hasText: "Mint" }).getAttribute("data-qty")));
+  check("Sell: adding the free piece works", /1/.test(await page.locator("button.product-tile", { hasText: "Mint" }).getAttribute("data-qty")));
 
   // Selling reservations. Tiles, the cart and the name as they are on Sell now.
   const tileOf = (flavour) => page.locator("button.product-tile", { hasText: flavour });
@@ -129,7 +141,7 @@ const held = async (id) => {
   check("it names both", /Selling Juan's reservations .*Mint × 3 .*Mango × 2 They close when you charge/.test(await said()), await said());
   const labels = await Promise.all(["Mint", "Mango"].map((f) => tileOf(f).getAttribute("aria-label")));
   check("both products' pieces count as free in this sale (Ana's Mango doesn't)", /4 free to sell, 3 in cart/.test(labels[0]) && /8 free to sell, 1 reserved, 2 in cart/.test(labels[1]), labels.join(" | "));
-  await page.waitForURL(`${B}/`);
+  await page.waitForURL(`${B}/sell`);
   await page.reload();
   await banner.waitFor();
   await openCheckout();
@@ -206,7 +218,8 @@ const held = async (id) => {
 
   // Another phone reserves pieces that are in the cart here: the database refuses the sale, and Sell shows what is left.
   // 4 Mint on the shelf (the mock never takes any off), 1 held for Juan.
-  await page.goto(`${B}/`);
+  await page.goto(SELL);
+  await page.evaluate(() => { window.stillHere = true; }); // gone after a reload
   await tileOf("Mint").click();
   await openCheckout();
   const sheet = page.locator("dialog[open]");
@@ -236,7 +249,8 @@ const held = async (id) => {
     const b = el.getBoundingClientRect(), pay = el.closest("dialog").querySelector("button.btn--money.btn--block").getBoundingClientRect();
     return b.top >= 0 && b.bottom <= pay.top && pay.bottom <= innerHeight && [b.top + 2, b.bottom - 2].every((y) => el.contains(document.elementFromPoint(b.x + b.width / 2, y)));
   }));
-  check("Sell has fresh counts without a reload: the tile and the cart say what is left", /Only 1 free to sell \(3 reserved\)/.test(await line()), await line());
+  check(`Sell (at ${new URL(SELL).pathname}) has fresh counts without a reload: the tile and the cart say what is left`, /Only 1 free to sell \(3 reserved\)/.test(await line())
+    && page.url() === SELL && (await page.evaluate(() => window.stillHere === true)), `${page.url()} ${await line()}`);
   await page.screenshot({ path: __dirname + `/shots/reserve-refused-${ROLE}.png` });
   check("what was typed is still there", (await page.locator("#co-buyer").inputValue()) === "Pedro" && (await page.locator(".age-check input").isChecked()) && (await inCart("Mint")) === 3);
   await oneMore();
@@ -266,6 +280,13 @@ const held = async (id) => {
   await sheet.getByRole("button", { name: "Remove" }).click();
   check("taking it out empties the cart", await sheet.getByText("The cart is empty.").isVisible());
   await page.getByRole("button", { name: "Back to products" }).click();
+  const grids = await page.locator(".register__shop .product-grid").evaluateAll((els) => els.map((g) => ({
+    in: g.closest("details")?.querySelector("summary").textContent.trim() ?? "products",
+    tiles: Object.fromEntries([...g.querySelectorAll(".product-tile")].map((t) => [t.querySelector(".product-tile__variant").textContent, t.querySelector(".product-tile__stock").textContent])),
+  })));
+  check("all of it reserved is not sold out: Mint stays among the products and its tile says Reserved; only Strawberry is under Sold out",
+    grids.length === 2 && grids[0].in === "products" && grids[0].tiles.Mint === "Reserved" && !("Strawberry" in grids[0].tiles)
+      && grids[1].in === "Sold out (1)" && JSON.stringify(grids[1].tiles) === '{"Strawberry":"Out"}' && (await tileOf("Mint").isVisible()), JSON.stringify(grids));
 
   // Sell anyway (owner and manager): a tap on the product says why and offers to add it, and Checkout says whose
   // reservation gives up how many before anything is sold.
@@ -311,7 +332,7 @@ const held = async (id) => {
     // One past its Hold until day gives way before newer ones. 4 on the shelf: Juan's 1, Maria's 1, Lito's 1, Nena's 1.
     const lito = await reserve(MINT, "Lito", 1, { hold_until: inDays(-2) });
     const nena = await reserve(MINT, "Nena", 1);
-    await page.goto(`${B}/`);
+    await page.goto(SELL);
     await tileOf("Mint").filter({ hasText: "Reserved" }).click({ force: true });
     await page.getByRole("button", { name: "Add anyway" }).click();
     await openCheckout();
@@ -343,20 +364,20 @@ const held = async (id) => {
     return;
   }
 
-  // ── Owner distributions (Finance)
+  // ── Payouts (Money)
   await page.goto(`${B}/sales/pnl`);
   await page.locator("#distributions").waitFor();
-  await page.getByRole("button", { name: "Record distribution" }).click();
+  await page.getByRole("button", { name: "Record a payout" }).click();
   await page.fill("#rel-amount", "300");
-  check("distribution preview splits 2 : 1", /Owner gets ₱200, manager ₱100/.test(await page.locator("form[aria-label='Record distribution'] .field__hint").first().innerText()));
+  check("the payout form splits it 2 : 1", /Owner gets ₱200, manager ₱100/.test(await page.locator("form[aria-label='Record a payout'] .field__hint").first().innerText()));
   await page.fill("#rel-note", "Batch 1 profit");
-  await page.locator("form[aria-label='Record distribution'] button[type=submit]").click();
+  await page.locator("form[aria-label='Record a payout'] button[type=submit]").click();
   await page.waitForURL(/released=1/, { waitUntil: "commit" });
-  await page.getByText("Distribution recorded.").waitFor();
-  check("distribution recorded and listed", /₱300/.test(await page.locator("#distributions").innerText()) && /Batch 1 profit/.test(await page.locator("#distributions").innerText()));
-  await page.getByRole("button", { name: "Undo this distribution" }).click();
+  await page.getByText("Payout recorded.").waitFor();
+  check("payout recorded and listed", /₱300/.test(await page.locator("#distributions").innerText()) && /Batch 1 profit/.test(await page.locator("#distributions").innerText()));
+  await page.getByRole("button", { name: "Undo this payout" }).click();
   await page.waitForURL(/released=undone/, { waitUntil: "commit" });
-  check("distribution can be undone", (await page.getByText("Nothing distributed yet.").count()) === 1);
+  check("a payout can be undone", (await page.getByText("Nothing paid out yet.").count()) === 1);
 
   // ── Fixing stock changes
   await page.goto(`${B}/inventory/${MINT}`);

@@ -25,7 +25,7 @@ const KINDS: Record<string, [string, string]> = {
   batch_payments: ["Supplier payments", "Supplier payment"],
   expenses: ["Expenses", "Expense"],
   fund_releases: ["Payouts", "Payout"],
-  fund_set_asides: ["Reserve", "Reserve"],
+  fund_set_asides: ["Money set aside", "Money set aside"],
   capital_contributions: ["Capital", "Capital"],
   products: ["Products", "Product"],
   product_costs: ["Costs", "Cost"],

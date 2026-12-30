@@ -1,6 +1,6 @@
 "use client";
 
-// The period the Finance statements cover: since opening, or one month.
+// The period a statement covers (Reports → Profit & loss, Cash flow, Balance): since opening, or one month.
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 export function PeriodSelect({ value, options }: { value: string; options: { value: string; label: string }[] }) {

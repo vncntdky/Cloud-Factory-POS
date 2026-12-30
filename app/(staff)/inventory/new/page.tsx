@@ -41,7 +41,7 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <Topbar title="Add product" backHref="/inventory" backLabel="Back to inventory" />
+      <Topbar title="Add product" backHref="/inventory" backLabel="Back to Stock" />
       <Main>
         <div className="stack stack-6 narrow">
           {prev && (
@@ -58,7 +58,7 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
               <Icon name="alert" />
               <div>
                 <p className="notice__title">Its photo didn&apos;t upload.</p>
-                <p>Open {productLabel(prev)} in Inventory and tap Upload photo to try again.</p>
+                <p>Open {productLabel(prev)} in Stock and tap Upload photo to try again.</p>
               </div>
             </div>
           )}

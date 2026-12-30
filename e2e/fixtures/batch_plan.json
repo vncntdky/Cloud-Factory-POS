@@ -6,14 +6,16 @@
         "cost_cents": 1519525
     },
     "next": {
-        "order_by": "2026-12-05T14:19:53.558957+00:00",
-        "both_paid_p": 0.9618,
-        "both_paid_by": "2026-12-11"
+        "order_by": "2026-11-30T21:17:29.553931+00:00",
+        "both_paid_p": 0.9702,
+        "both_paid_by": "2026-12-13"
     },
     "pace": {
         "pods": 3.045,
         "guess": false,
+        "swing": 4.25,
         "devices": 1.088,
+        "days_seen": 28,
         "pods_history": 2.220,
         "waiting_buyers": 5.13,
         "new_buyers_a_day": 0.661
@@ -36,7 +38,7 @@
     },
     "items": [
         {
-            "qty": 5,
+            "qty": 4,
             "kind": "pod",
             "line": "BLXCK Signature 88000",
             "on_hand": 0,
@@ -45,7 +47,7 @@
             "unit_cost_cents": 16500
         },
         {
-            "qty": 3,
+            "qty": 2,
             "kind": "pod",
             "line": "BLXCK Signature 88000",
             "on_hand": 1,
@@ -54,7 +56,7 @@
             "unit_cost_cents": 16500
         },
         {
-            "qty": 3,
+            "qty": 2,
             "kind": "pod",
             "line": "BLXCK Signature 88000",
             "on_hand": 1,
@@ -63,7 +65,7 @@
             "unit_cost_cents": 16500
         },
         {
-            "qty": 3,
+            "qty": 2,
             "kind": "pod",
             "line": "BLXCK Signature 88000",
             "on_hand": 1,
@@ -72,7 +74,7 @@
             "unit_cost_cents": 16500
         },
         {
-            "qty": 3,
+            "qty": 2,
             "kind": "pod",
             "line": "BLXCK Signature 88000",
             "on_hand": 1,
@@ -81,7 +83,7 @@
             "unit_cost_cents": 16500
         },
         {
-            "qty": 3,
+            "qty": 2,
             "kind": "pod",
             "line": "BLXCK Signature 88000",
             "on_hand": 1,
@@ -103,17 +105,17 @@
             "kind": "pod",
             "line": "BLXCK Signature 88000",
             "on_hand": 2,
-            "product": "Melon",
-            "product_id": "00000000-0000-4000-8000-0000000000f0",
+            "product": "Mix Berries",
+            "product_id": "00000000-0000-4000-8000-000000000017",
             "unit_cost_cents": 16500
         },
         {
-            "qty": 1,
+            "qty": 0,
             "kind": "pod",
             "line": "BLXCK Signature 88000",
             "on_hand": 2,
-            "product": "Mix Berries",
-            "product_id": "00000000-0000-4000-8000-000000000017",
+            "product": "Melon",
+            "product_id": "00000000-0000-4000-8000-0000000000f0",
             "unit_cost_cents": 16500
         },
         {
@@ -126,7 +128,7 @@
             "unit_cost_cents": 16500
         },
         {
-            "qty": 6,
+            "qty": 5,
             "kind": "device",
             "line": "Device",
             "on_hand": 0,
@@ -136,23 +138,23 @@
         }
     ],
     "money": {
-        "p_short": 0.1836,
-        "p5_cents": 447412,
-        "cap_cents": 557433,
-        "p20_cents": 557433,
+        "p_short": 0.1784,
+        "p5_cents": 315740,
+        "cap_cents": 405478,
+        "p20_cents": 405478,
         "pickup_to": "2026-12-10",
-        "mean_cents": 725665,
+        "mean_cents": 720292,
         "pickup_from": "2026-12-06",
         "due_first_cents": 0
     },
     "order": {
-        "pods": 24,
+        "pods": 17,
         "capped": true,
-        "pieces": 30,
-        "devices": 6,
-        "cost_cents": 540150,
-        "fees_cents": 24150,
-        "goods_cents": 516000,
+        "pieces": 22,
+        "devices": 5,
+        "cost_cents": 402850,
+        "fees_cents": 22350,
+        "goods_cents": 380500,
         "fee_fixed_cents": 17400,
         "fee_per_piece_cents": 225
     },
@@ -164,7 +166,7 @@
             "cost_cents": 1519525,
             "fees_cents": 36525,
             "goods_cents": 1483000,
-            "next_order_by": "2026-12-18T01:47:37.214103+00:00",
+            "next_order_by": "2026-12-11T06:52:53.683882+00:00",
             "pods_last_days": 17.6
         },
         "min": {
@@ -174,7 +176,7 @@
             "cost_cents": 680950,
             "fees_cents": 25950,
             "goods_cents": 655000,
-            "next_order_by": "2026-12-07T13:36:54.136086+00:00",
+            "next_order_by": "2026-12-03T16:26:35.343217+00:00",
             "pods_last_days": 7.1
         },
         "rag": "red",
@@ -189,10 +191,10 @@
         },
         "status": "short",
         "top_up": {
-            "p_needed": 0.4768,
-            "cover_80_cents": 123517,
-            "cover_95_cents": 233538,
-            "mean_if_needed_cents": 121244
+            "p_needed": 0.5130,
+            "cover_80_cents": 275472,
+            "cover_95_cents": 365210,
+            "mean_if_needed_cents": 218641
         },
         "reasons": [
             "fund_below_min",
@@ -202,14 +204,14 @@
         "gap_days": 7.00,
         "order_at": "2026-11-30T10:45:00+00:00",
         "suggested": {
-            "pods": 24,
-            "pieces": 30,
-            "devices": 6,
-            "cost_cents": 540150,
-            "fees_cents": 24150,
-            "goods_cents": 516000,
-            "next_order_by": "2026-12-05T14:19:53.558957+00:00",
-            "pods_last_days": 5.1
+            "pods": 17,
+            "pieces": 22,
+            "devices": 5,
+            "cost_cents": 402850,
+            "fees_cents": 22350,
+            "goods_cents": 380500,
+            "next_order_by": "2026-11-30T21:17:29.553931+00:00",
+            "pods_last_days": 2.9
         },
         "arrives_about": "2026-12-07T10:45:00+00:00",
         "fee_floor_pieces": 12,
@@ -219,8 +221,11 @@
     "run_at": "2026-11-30T10:45:00+00:00",
     "target": {
         "batch_no": 4,
-        "order_by": "2026-11-27T17:11:51.250444+00:00",
+        "order_by": "2026-11-24T17:03:01.988176+00:00",
+        "average_by": "2026-11-27T17:11:51.250444+00:00",
         "arrives_about": "2026-12-07T10:45:00+00:00",
+        "order_at_pods": 39,
+        "out_first_now": 0.8031,
         "order_by_status": "red"
     },
     "on_hand": {

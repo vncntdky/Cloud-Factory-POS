@@ -50,8 +50,8 @@ end $$;
 -- The checks every per-batch range must pass (RANGE.md section 4), '' when it does, else what failed: the suggestion is
 -- never above the Maximum (per kind) nor the cap; below the Minimum ⇔ "short" ⇔ the Minimum costs more than the cap;
 -- one piece more along the path (cost(T + 1) = goods at p_up / p_ud + the fee line p_fa + p_fb × T) would not fit, unless
--- it is the Maximum; cost = goods + fees in each box; the batch after the Minimum isn't due before this one arrives; the
--- keys are BatchRange's (lib/batch-plan.ts).
+-- it is the Maximum; cost = goods + fees in each box; the Minimum's pods last a whole delivery on average, and the batch
+-- after each box is ordered no later than on average; the keys are BatchRange's (lib/batch-plan.ts).
 create function pg_temp.range_problems(r jsonb, p_cap numeric, p_up numeric, p_ud numeric, p_fa numeric, p_fb numeric)
 returns text language plpgsql as $$
 declare
@@ -97,9 +97,18 @@ begin
       v_bad := v_bad || ' box keys;';
     end if;
   end loop;
-  if (v_mn ->> 'next_order_by')::timestamptz < (r ->> 'arrives_about')::timestamptz then
-    v_bad := v_bad || ' the batch after the Minimum is due before it arrives;';
+  -- was: the batch after the Minimum isn't due before it arrives. Without a spare that is the same thing (next_order_by =
+  -- order_at + pods_last_days); since 25 Dec the batch after keeps a spare, so its day can come before the arrival.
+  if (v_mn ->> 'pods_last_days')::numeric
+     < round((extract(epoch from (r ->> 'arrives_about')::timestamptz - (r ->> 'order_at')::timestamptz) / 86400)::numeric, 1) then
+    v_bad := v_bad || ' the Minimum''s pods don''t last a delivery;';
   end if;
+  foreach v_box in array array[v_mn, v_mx, v_s] loop
+    if (v_box ->> 'next_order_by')::timestamptz
+       > (r ->> 'order_at')::timestamptz + ((v_box ->> 'pods_last_days')::float8 + 0.06) * interval '1 day' then
+      v_bad := v_bad || ' the batch after is ordered later than on average;';
+    end if;
+  end loop;
   if (select string_agg(k, ',' order by k) from jsonb_object_keys(r) k)
        <> 'arrives_about,devices_out_since,exact,fee_floor_pieces,gap_days,max,min,order_at,rag,reasons,status,suggested,top_up'
      or (select string_agg(k, ',' order by k) from jsonb_object_keys(r -> 'top_up') k)
@@ -173,9 +182,9 @@ insert into rh_out values
   ('opp_q', public.opportunity_at(now(), 'quarter', 0)), ('opp_m', public.opportunity_at(now(), 'month', 0)),
   ('opp_w1', public.opportunity_at(now(), 'week', 1)), ('period_q', public.period_report_at(now(), 'quarter', 0)),
   ('period_m', public.period_report_at(now(), 'month', 0)), ('shelf_q', public.shelf_report_at(now(), 'quarter', 0)),
-  ('shelf_m', public.shelf_report_at(now(), 'month', 0));
+  ('shelf_m', public.shelf_report_at(now(), 'month', 0)), ('home', public.home_at(now()));
 select pg_temp.check('reports on the full test shop: every report runs, and none has a buyer''s name (5 ways of typing 4 buyers, as typed or as the buyer key, any case) or a customer_name key',
-  (select count(*) = 10 and bool_and(r is not null and jsonb_typeof(r) = 'object') from rh_out)
+  (select count(*) = 11 and bool_and(r is not null and jsonb_typeof(r) = 'object') from rh_out)
   and (select count(distinct btrim(customer_name)) >= 4 from public.sales where nullif(btrim(customer_name), '') is not null)
   -- the helper itself: it finds the buyer key 'juan cruz' and 'JUAN' in any case, and not 'ana' inside 'Banana'
   and pg_temp.has_buyer('{"k": "juan cruz"}') and pg_temp.has_buyer('{"k": "JUAN"}') and not pg_temp.has_buyer('{"k": "Banana"}')

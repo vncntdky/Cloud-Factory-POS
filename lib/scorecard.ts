@@ -1,11 +1,11 @@
 // Owner: package P7 (types from the build design, section 2; period_report() and shelf_report() return these)
 // Keep the types exactly as the contract; the page's figures and sentences go below them as pure functions.
-// Opportunity cost's and Risk's report types are read with `import type` only (P5 and P6 own those files).
+// The page is the Weekly review since 25 Dec (its address and this file keep the old name, scorecard).
 import type { Period, PeriodKind } from "./report-period";
 import type { Rag } from "./report-status";
 import { periodHref, periodLabel } from "./report-period";
 import type { OpportunityReport } from "./opportunity";
-import type { RiskId, RiskReport } from "./risk";
+import { canPayOut, payOutSum, payoutBatch, shelfRisk, type RiskId, type RiskReport } from "./risk";
 import type { BridgeStep } from "@/components/finance/CashBridge";
 import type { RankRow } from "@/components/charts/RankBars";
 import type { ColumnSeries } from "@/components/charts/ColumnChart";
@@ -31,7 +31,7 @@ export type PeriodReport = { run_at: string; period: Period;
     repaid_cents?: number; owner_stock_cents: number; made_cents: number; made_status: Rag;
     why: { profit_cents: number; buyers_cents: number; stock_cents: number; supplier_cents: number; tax_cents: number } };
   // Owed in days of sales at the end of the period's last day (and of the period before), by payment date; null days
-  // without sales. Status by Risk's rule.
+  // without sales. Status by Risks' rule.
   owed_days: { at_end: number | null; at_prev_end: number | null; sales_a_day_cents: number | null; usual_days: number; status: Rag };
   // owed_owner_cents / can_pay_back_cents: today's, like safe_cents (absent in older reports). owner_capital_cents: kept in
   // the shop, at the period's last day.
@@ -46,22 +46,27 @@ export type ShelfReport = { run_at: string; period: Period; min_rank_days: 3;
     net_per_flavour_day_cents: number | null; pcs_per_flavour_day: number | null; rank: number | null }[] };
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-// The Scorecard page's figures, sentences and statuses (Sales → Finance → Scorecard). Pure: everything comes from
+// The Weekly review's figures, sentences and statuses (Sales → Reports → Weekly review). Pure: everything comes from
 // the four reports (period_report, shelf_report, opportunity_report for the same period, risk_report now), so the
 // page only lays them out. Statuses come from SQL; the page shows them as chips with words.
 //
-// Causes, stretches, odds, concentration and the payout hold live on Opportunity cost and Risk: nothing here repeats
-// them. The scorecard shows only the headline peso figure for empty shelves and the top risk, each with a link.
+// Causes, stretches, odds and concentration live on Empty shelves and Risks: nothing here repeats them. The review
+// shows only the headline peso figure for empty shelves and the top risk, each with a link.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The four reports the page reads, and the period asked for (the URL's). Opportunity cost and Risk may fail on
+/** The four reports the page reads, and the period asked for (the URL's). Empty shelves and Risks may fail on
  *  their own; the page then leaves out their lines (null) and says so once. */
 export type Scorecard = {
   p: PeriodReport; s: ShelfReport; o: OpportunityReport | null; r: RiskReport | null;
   asked: { period: PeriodKind; back: number };
 };
 
-/** Opportunity cost for the period on screen. */
+/** Monday (Manila): the day the Weekly review is due, marked on Reports. */
+export function isReviewDay(today: string): boolean {
+  return manilaParts(today).weekday === 1;
+}
+
+/** Empty shelves for the period on screen. */
 export function opportunityHref(sc: Pick<Scorecard, "asked">): string {
   return periodHref("/sales/opportunity", sc.asked.period, sc.asked.back);
 }
@@ -205,20 +210,33 @@ function noSales(p: PeriodReport): boolean {
 export type BottomItem = { key: string; rag: Rag; text: string; link?: { href: string; label: string } };
 
 const RISK_HREF = "/sales/risk";
+/** Stock → Next batch: by when to order, how much, and the batches on the way. */
+const NEXT_BATCH = { href: "/restock", label: "Next batch" };
 
 /** The batch the money and order lines are about: "Batch 4", or "the next batch". */
 function nextBatchName(r: RiskReport): string {
   return r.next_batch ? `Batch ${r.next_batch.batch_no}` : "the next batch";
 }
 
-/** The profit bridge in the whole pesos it shows: start, Pieces, Price, Cost, Expenses, end, adding up exactly. */
+/**
+ * The profit bridge in the whole pesos it shows: start, Pieces, Price, Cost, Expenses, end, adding up exactly. What those
+ * four leave of the change is Stock counts: pieces a count or a loss took off the shelf (counts null when there are none;
+ * under a peso is only the parts' own rounding).
+ */
 function bridgeWhole(b: NonNullable<PeriodReport["bridge"]>) {
-  const w = wholeWalk(b.start_cents, [b.volume_cents, b.price_cents, b.cost_cents, b.expenses_cents], b.end_cents);
-  const [volume, price, cost, expenses] = w.moves;
-  return { start: w.start, volume, price, cost, expenses, end: w.end, change: w.end - w.start };
+  const parts = [b.volume_cents, b.price_cents, b.cost_cents, b.expenses_cents];
+  const rest = b.end_cents - b.start_cents - parts.reduce((x, y) => x + y, 0);
+  const counted = Math.abs(rest) >= 100;
+  const w = wholeWalk(b.start_cents, counted ? [...parts, rest] : parts, b.end_cents);
+  const [volume, price, cost, expenses, stock] = w.moves;
+  const counts = counted ? { cents: stock, size: rest } : null;
+  return { start: w.start, volume, price, cost, expenses, counts, end: w.end, change: w.end - w.start };
 }
 
-/** The largest part of the profit bridge, in words: "selling more pieces a day", and its pesos as the bridge shows them. */
+/**
+ * The largest part of the profit bridge that went the way profit went, in words ("selling more pieces a day"), and its
+ * pesos as the bridge shows them. A fall is never "mostly from selling more".
+ */
 function bridgeLead(b: NonNullable<PeriodReport["bridge"]>): { why: string; cents: number } {
   const w = bridgeWhole(b);
   const parts: { cents: number; size: number; up: string; down: string }[] = [
@@ -226,8 +244,10 @@ function bridgeLead(b: NonNullable<PeriodReport["bridge"]>): { why: string; cent
     { cents: w.price, size: b.price_cents, up: "a higher price a piece", down: "a lower price a piece" },
     { cents: w.cost, size: b.cost_cents, up: "stock costing less a piece", down: "stock costing more a piece" },
     { cents: w.expenses, size: b.expenses_cents, up: "lower expenses", down: "higher expenses" },
+    ...(w.counts ? [{ ...w.counts, up: "stock count differences", down: "stock count differences" }] : []),
   ];
-  const top = [...parts].sort((x, y) => Math.abs(y.size) - Math.abs(x.size))[0];
+  const same = parts.filter((x) => x.cents * w.change > 0);
+  const top = [...(same.length > 0 ? same : parts)].sort((x, y) => Math.abs(y.size) - Math.abs(x.size))[0];
   return { why: top.size < 0 ? top.down : top.up, cents: top.cents };
 }
 
@@ -241,23 +261,26 @@ export function bottomLine(sc: Scorecard): BottomItem[] {
   const nb = r?.next_batch ?? null;
 
   // Short for the next order (the supplier's terms are not known, so paying at order is the test). A batch already on
-  // the way is short if what it still owes were paid today.
+  // the way is short if what it still owes were paid today. The payout advice follows the one figure, Can pay out.
   if (r && nb && nb.short_at_order_cents > 0) {
+    const can = canPayOut(r.payout);
+    const hold = can > 0 ? `Pay out no more than ${peso0(can)}` : "Hold payouts";
+    const owed = r.credit.owed_cents > 0;   // nothing to collect when nobody owes
     out.push({
       key: "short",
       rag: nb.status.at_order,
       text:
         nb.source === "on_the_way"
           ? `Batch ${nb.batch_no} still owes ${peso0(nb.cost_cents)} and the fund holds ${peso0(nb.fund_now_cents)}: ` +
-            `${peso0(nb.short_at_order_cents)} short if it were paid today. Hold payouts and collect what is owed before pick-up.`
+            `${peso0(nb.short_at_order_cents)} short if it were paid today. ${hold} ${owed ? "and collect what is owed before pick-up" : "until pick-up"}.`
           : `${capFirst(nextBatchName(r))} will cost about ${peso0(nb.cost_cents)} and the fund holds ${peso0(nb.fund_now_cents)}: ` +
             `${peso0(nb.short_at_order_cents)} short if the supplier asks to be paid when you order. ` +
-            "Hold payouts, collect what is owed, or ask to pay on pick-up.",
-      link: { href: `${RISK_HREF}#money`, label: "Risk" },
+            `${hold}${owed ? ", collect what is owed," : ""} or ask to pay on pick-up.`,
+      link: { href: `${RISK_HREF}#money`, label: "Risks" },
     });
   }
 
-  // Order due within 7 days, or its order-by day passed. The day by the deadline rule, as on Restock → Next batch (a
+  // Order due within 7 days, or its order-by day passed. The day by the deadline rule, as on Stock → Next batch (a
   // deadline before 06:00 is the evening before).
   if (r && r.stock.order_by) {
     const left = daysBetween(r.run_at, r.stock.order_by);
@@ -269,25 +292,25 @@ export function bottomLine(sc: Scorecard): BottomItem[] {
         key: "order",
         rag: r.stock.order_by_status,
         text: `Order ${name} today: its order-by day was ${deadlineText(r.stock.order_by)}.`,
-        link: { href: "/restock", label: "Restock" },
+        link: NEXT_BATCH,
       });
     else if (left <= 7)
       out.push({
         key: "order",
         rag: r.stock.order_by_status,
         text: `Order ${name} by ${deadlineText(r.stock.order_by)}.`,
-        link: { href: "/restock", label: "Restock" },
+        link: NEXT_BATCH,
       });
   }
 
-  // A batch on the way past its due day.
-  const late = r?.stock.late_batches.find((b) => b.days_past_due > 0);
+  // A batch on the way at least a day past its due day, in whole days as on Home.
+  const late = r?.stock.late_batches.find((b) => b.days_past_due >= 1);
   if (late)
     out.push({
       key: "late-batch",
       rag: late.status,
-      text: `Batch ${late.batch_no} is ${daysText(late.days_past_due)} past its due day (${dayName(late.due_at)}): message the supplier.`,
-      link: { href: "/restock", label: "Restock" },
+      text: `Batch ${late.batch_no} is ${plural(Math.floor(late.days_past_due), "day")} late (it was due ${dayName(late.due_at)}): message the supplier.`,
+      link: NEXT_BATCH,
     });
 
   // Profit moved, against the period before at this period's length.
@@ -306,7 +329,7 @@ export function bottomLine(sc: Scorecard): BottomItem[] {
     }
   }
 
-  // The shop empty: the headline figure only (the reasons are on Opportunity cost).
+  // The shop empty: the headline figure only (the reasons are on Empty shelves).
   if (o && (o.empty_now || (o.shelf.empty_days >= 0.05 && (o.lost.low_cents ?? 0) > 0))) {
     const href = opportunityHref(sc);
     const cost = (o.lost.low_cents ?? 0) > 0 ? ` Empty shelves cost about ${peso0(o.lost.low_cents)} of profit ${periodWords(p.period)}.` : "";
@@ -316,11 +339,11 @@ export function bottomLine(sc: Scorecard): BottomItem[] {
       text: o.empty_now
         ? `The shelf is empty now, since ${moment(o.empty_now.since)}.${cost}`
         : `The shelf had nothing to sell for ${daysText(o.shelf.empty_days)}: about ${peso0(o.lost.low_cents)} of profit lost.`,
-      link: { href, label: "Opportunity cost" },
+      link: { href, label: "Empty shelves" },
     });
   }
 
-  // Late payers.
+  // Late payers: Owed marks them and lists them first.
   if (r && r.credit.late_cents + r.credit.very_late_cents > 0) {
     const c = r.credit;
     const n = c.late_sales + c.very_late_sales;
@@ -328,17 +351,17 @@ export function bottomLine(sc: Scorecard): BottomItem[] {
       key: "late-payers",
       rag: c.status.buckets,
       text: `${peso0(c.late_cents + c.very_late_cents)} owed is late (${plural(n, "sale")} older than ${plural(c.late_after, "day")}). Collect it first.`,
-      link: { href: `${RISK_HREF}#credit`, label: "Risk" },
+      link: { href: "/collectibles", label: "Owed" },
     });
   }
 
-  // A payout the next order can spare.
-  if (r && r.payout.suggested_cents > 0)
+  // A payout, once the next batch is covered.
+  if (r && canPayOut(r.payout) > 0)
     out.push({
       key: "payout",
-      rag: r.payout.status.suggested,
-      text: `You can pay out about ${peso0(r.payout.suggested_cents)}, keeping the next order and a month of running costs.`,
-      link: { href: `${RISK_HREF}#payout`, label: "Risk" },
+      rag: null,
+      text: `You can pay out ${peso0(canPayOut(r.payout))}: ${payoutBatch(r.payout)} is covered.`,
+      link: { href: "/sales/pnl#distributions", label: "Money" },
     });
 
   if (out.length === 0)
@@ -458,8 +481,8 @@ export function profitTiles(p: PeriodReport): Tile[] {
 
 export type TreeLine = { key: string; label: string; hint: string | null; cents: number; out?: boolean; total?: boolean };
 
-/** Net sales less cost of goods, expenses and tax: four parts that add up to net profit (whole pesos, each rounded
- *  on its own, as the tiles show them). */
+/** Net sales less cost of goods, expenses and tax, and the stock count differences when there are any: parts that add up
+ *  to net profit (whole pesos, each rounded on its own, as the tiles show them). */
 export function profitTree(p: PeriodReport): TreeLine[] {
   const c = p.cur, r = p.ratios;
   const before = (cents: number | null) => (cents !== null && p.prev ? `; ${peso0(cents)} before` : "");
@@ -472,11 +495,16 @@ export function profitTree(p: PeriodReport): TreeLine[] {
     c.pcs > 0 && r.cost_per_pc_cents !== null
       ? `${plural(c.pcs, "piece")} × ${peso0(r.cost_per_pc_cents)} landed cost a piece${before(r.prev_cost_per_pc_cents)}`
       : null;
+  // Pieces a count or a loss took off (or put back), as Profit & loss shows them: what the other lines leave.
+  const counts = c.net_profit_cents - (c.gross_profit_cents - c.expenses_cents - c.tax_cents);
   return [
     { key: "net", label: "Net sales", hint: priceHint, cents: whole(c.net_cents) },
     { key: "cogs", label: "Cost of goods sold", hint: costHint, cents: whole(c.cogs_cents), out: true },
     { key: "gp", label: "Gross profit", hint: null, cents: whole(c.gross_profit_cents), total: true },
     { key: "opex", label: "Expenses", hint: "rent, pay, utilities and the rest", cents: whole(c.expenses_cents), out: true },
+    ...(Math.abs(counts) >= 50
+      ? [{ key: "counts", label: "Stock count differences", hint: "counts and losses at landed cost", cents: whole(Math.abs(counts)), out: counts < 0 }]
+      : []),
     { key: "tax", label: "Percentage tax estimate", hint: "your rate × net sales", cents: whole(c.tax_cents), out: true },
     { key: "np", label: "Net profit", hint: "before income tax", cents: whole(c.net_profit_cents), total: true },
   ];
@@ -504,6 +532,7 @@ export function profitBridge(p: PeriodReport): { steps: BridgeStep[]; label: str
     move("Price", w.price),
     move("Cost", w.cost),
     move("Expenses", w.expenses),
+    ...(w.counts ? [move("Stock counts", w.counts.cents)] : []),
     { label: periodLabel(p.period.kind, p.period.back), cents: w.end, kind: "total" },
   ];
   return {
@@ -596,7 +625,7 @@ export function shelfChart(s: ShelfReport): {
   };
 }
 
-/** The one line that points to Opportunity cost: the headline figure only. */
+/** The one line that points to Empty shelves: the headline figure only. */
 export function lostLine(o: OpportunityReport): { rag: Rag; text: string } {
   const s = o.shelf;
   const low = o.lost.low_cents ?? 0;
@@ -667,7 +696,7 @@ function openDays(p: PeriodReport): number {
 
 /**
  * Owed in days of sales at the end of the period: what buyers owed at the end of its last day ÷ sales a day over the 30
- * days to it, with Risk's label, one decimal and status rule (Risk shows the same figure as of now; for This period the
+ * days to it, with Risks' label, one decimal and status rule (Risks shows the same figure as of now; for This period the
  * two agree). The line under it: the same at the end of the period before. null without sales to divide by.
  */
 export function owedDaysRow(p: PeriodReport): (StatusLine & { prev: string | null }) | null {
@@ -690,7 +719,7 @@ export function owedDaysRow(p: PeriodReport): (StatusLine & { prev: string | nul
   };
 }
 
-/** The period's credit share (Opportunity cost's shelf figures carry it). */
+/** The period's credit share (Empty shelves' shelf figures carry it). */
 export function creditShareLine(p: PeriodReport, o: OpportunityReport | null): string | null {
   if (!o) return null;
   if (noSales(p) || o.shelf.credit_share === null) return `No sales ${periodWords(p.period)}${p.period.back === 0 ? " yet" : ""}.`;
@@ -834,22 +863,19 @@ export function madeWhy(p: PeriodReport): string | null {
     : first;
 }
 
-/** Safe to distribute, the inventory reserve, what is owed to the owner (when anything is) and owner capital (now). The
- *  owner is paid back before any payout, so Safe to distribute is ₱0 while anything is owed. */
-export function cashNowLines(p: PeriodReport): TreeLine[] {
+/**
+ * Can pay out, what is set aside for the next batch, what is owed to the owner (when anything is) and owner capital, now.
+ * Can pay out is the one payout figure (risk_report's, as on Home and Money); without that report only the app's own limit
+ * is known, so the line says so.
+ */
+export function cashNowLines(p: PeriodReport, r: RiskReport | null): TreeLine[] {
   const n = p.now;
   const owed = n.owed_owner_cents ?? 0;
   const lines: TreeLine[] = [
-    {
-      key: "safe",
-      label: "Safe to distribute now",
-      hint:
-        owed > 0
-          ? "₱0 until the owner is paid back, as on Finance"
-          : nobreak(`the lower of profit kept and spare cash (${peso0(n.spare_cents)} now), as on Finance`),
-      cents: whole(n.safe_cents),
-    },
-    { key: "reserve", label: "Inventory reserve", hint: "kept back for the next order", cents: whole(n.reserve_cents) },
+    r
+      ? { key: "can", label: "Can pay out now", hint: payOutSum(r.payout), cents: whole(canPayOut(r.payout)) }
+      : { key: "safe", label: "The app allows a payout up to", hint: "Can pay out couldn't be worked out just now", cents: whole(n.safe_cents) },
+    { key: "reserve", label: "Set aside for the next batch", hint: "kept back for the next order", cents: whole(n.reserve_cents) },
   ];
   if (owed > 0)
     lines.push({
@@ -862,8 +888,7 @@ export function cashNowLines(p: PeriodReport): TreeLine[] {
   return lines;
 }
 
-const RISK_TITLES: Record<RiskId, (batch: string) => string> = {
-  R1: (b) => `the shelf may empty before ${b} arrives`,
+const RISK_TITLES: Record<Exclude<RiskId, "R1">, (batch: string) => string> = {
   R2: (b) => `the fund may be short on ${b}'s pick-up`,
   R3: () => "percentage tax may be due at 3%",
   R4: () => "the supplier may be slower than the usual delivery",
@@ -872,12 +897,13 @@ const RISK_TITLES: Record<RiskId, (batch: string) => string> = {
   R7: () => "bad debt on what buyers owe",
 };
 
-/** One line that points to Risk: the top risk and its expected pesos. */
+/** One line that points to Risks: the top risk and its expected pesos. */
 export function topRiskLine(r: RiskReport): { rag: Rag; text: string } {
   const top = r.register[0];
   if (!top) return { rag: null, text: "No risks to weigh up yet" };
   if (top.status === "green" || top.status === null || top.expected_cents <= 0) return { rag: "green", text: "No risk needs action now" };
-  return { rag: top.status, text: `Top risk: ${RISK_TITLES[top.id](nextBatchName(r))}, about ${peso0(top.expected_cents)} expected` };
+  const what = top.id === "R1" ? shelfRisk(r) : RISK_TITLES[top.id](nextBatchName(r));
+  return { rag: top.status, text: `Top risk: ${what}, about ${peso0(top.expected_cents)} expected` };
 }
 
 // ───────── 6. Products ─────────
@@ -972,13 +998,13 @@ export function howLines(s: ShelfReport): string[] {
     "Weeks run Monday to Sunday, months and quarters by the calendar, in Manila time. A period still running counts its days so far.",
     "Changes compare amounts a day, over the days the shop was trading, so a partial week or the shop's first days compare fairly.",
     "Landed cost: what a piece cost plus its batch's restocking fees (shipping, tax, MOOE, other) shared over the pieces received.",
-    "Profit bridge: the period before, scaled to this period's days. Pieces: more or fewer pieces at the earlier profit a piece. Price: the change in price a piece. Cost: the change in landed cost a piece. Expenses: the change in expenses and tax. Both bridges show whole pesos, rounded so the steps add up to the totals shown.",
+    "Profit bridge: the period before, scaled to this period's days. Pieces: more or fewer pieces at the earlier profit a piece. Price: the change in price a piece. Cost: the change in landed cost a piece. Expenses: the change in expenses and tax. Stock counts, when there are any: the change in what counts and losses cost. Both bridges show whole pesos, rounded so the steps add up to the totals shown.",
     "Shelf filled: the average number of flavours on the shelf, by the clock, against a full shelf (the most the shop has had out at once in 90 days). Full means at least 7 in 10 of them, thin 3 in 10 or fewer.",
-    "Usual pace: pieces sold a day while there is stock, over the last 90 days. What each empty day costs, and why the shelf was empty, are on Opportunity cost.",
+    "Usual pace: pieces sold a day while there is stock, over the last 90 days. What each empty day costs, and why the shelf was empty, are on Empty shelves.",
     "Still owed counts every sale not paid in full yet. Usual, Late and Very late come from how long the shop's own buyers took to pay in full (sales paid in full in the last 180 days): half within the usual days, Late once 4 in 5 had been paid, Very late once 19 in 20 had been paid and at least a week after Late (7 and 30 days until 10 are paid).",
-    "Owed in days of sales: what buyers owed at the end of the period, counting each payment on the day it was made, divided by the sales a day over the 30 days to that day (since opening, in the shop's first 30 days). On track up to the usual days to collect, Watch up to 14 days, Act now above: the same rule as Risk, which shows it as of now.",
+    "Owed in days of sales: what buyers owed at the end of the period, counting each payment on the day it was made, divided by the sales a day over the 30 days to that day (since opening, in the shop's first 30 days). On track up to the usual days to collect, Watch up to 14 days, Act now above: the same rule as Risks, which shows it as of now.",
     "Cash from running the shop: money collected, less stock paid to the supplier (from the fund or by the owners), expenses and tax paid; it is Collected − Stock − Expenses in the cash chart above. Owner money put in, pay-backs to the owner and payouts are left out. A month or quarter is On track when it is ₱0 or more and at least the payouts made in it, otherwise Watch. Weeks have no colour: a week the supplier is paid is usually below ₱0.",
-    "Safe to distribute: the same figure as Finance, the lower of profit kept and spare cash (cash less tax, what is owed to suppliers and the inventory reserve), and ₱0 until the owner is paid back. What to hold back before a payout is on Risk.",
+    "Can pay out: the same figure as on Home and Money. Cash less tax, what is owed to suppliers and the next batch (the most of its Suggested cost, its Minimum and what is set aside), never above the profit kept, and ₱0 until the owner is paid back.",
     `Products: each flavour by pieces sold a day while it was on the shelf, each line by net sales a day for each flavour on the shelf. Under ${s.min_rank_days} days on the shelf is too few to rank.`,
     "Bottom line: up to three things to act on, in this order: money for the next order, ordering, a late batch, profit, empty shelves, late payers, a payout.",
   ];

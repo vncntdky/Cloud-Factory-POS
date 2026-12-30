@@ -243,7 +243,7 @@ export function ProductForm({
             <input id="p-active" type="checkbox" className="check" name="active" value="true" defaultChecked={initial.active} />
             <span className="grow">
               <span className="check-row__title">For sale</span>
-              <span className="t-sm muted">Untick to hide it from the register. Its history stays.</span>
+              <span className="t-sm muted">Untick to hide it from Sell. Its history stays.</span>
             </span>
           </label>
         )}

@@ -27,7 +27,7 @@ export function TaxRateForm({ bp, returnTo }: { bp: number; returnTo?: string })
           <input id="tax-rate" name="rate" className="input input--num" inputMode="decimal" defaultValue={String(bp / 100)} required aria-invalid={state?.field === "rate" || undefined} />
           <span className="input-affix__suffix">%</span>
         </div>
-        <p className="field__hint">3% is the usual percentage tax for shops that aren&apos;t VAT-registered. Ask your accountant. 0 = no estimate.</p>
+        <p className="field__hint">3% is the usual percentage tax for shops that aren&apos;t VAT-registered. Ask your accountant. Save 0% only if none is due.</p>
       </div>
       {state?.error && (
         <p className="field__error" role="alert">

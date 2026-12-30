@@ -34,7 +34,7 @@ export default async function ImportProductsPage() {
 
   return (
     <>
-      <Topbar title="Import products" backHref="/inventory" backLabel="Back to inventory" />
+      <Topbar title="Import products" backHref="/inventory" backLabel="Back to Stock" />
       <Main>
         <div className="stack stack-6 narrow">
           <section className="card stack" aria-labelledby="imp-tpl-t">
@@ -62,7 +62,7 @@ export default async function ImportProductsPage() {
             </dl>
             <p className="t-sm muted">
               Products already in the app (same brand, product and flavour) are skipped, never changed. Pieces aren&apos;t
-              imported: receive them with Restock → Receive batch.
+              imported: receive them with Stock → Next batch → Receive batch.
             </p>
           </section>
           <ImportProducts />

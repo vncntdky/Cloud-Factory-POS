@@ -168,5 +168,7 @@ P20,635 holding Batch 5's Suggested (P21,067 if nothing held). Sell-out about 24
   landed cost (₱151.07 a V2 pod to ₱196.07 a device), order resellers' pieces on top of the next batch, reseller
   orders left out of the plan's pace, and the guardrails (owner or manager only, ₱1 up to the regular price, no
   discount, name required, paid at checkout since 25 Dec).
+- `key-dashboard.md`, `.py`, `.json`: Home (the key dashboard) and the new layout (25 Dec 08:38, 48 checks): five buttons,
+  an order-by day that keeps a spare (9 times in 10), one payout figure, honest money odds. Proposed, owner to confirm.
 - `reserved-pieces.md`, `.py`: who may sell reserved pieces to someone else, and what the negative-stock setting means
   for them (25 Dec 16:55, live, read-only).

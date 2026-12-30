@@ -1,4 +1,4 @@
-// Week · Month · Quarter, then This · Last: the period picker of Opportunity cost and Scorecard. Owner: package P4.
+// Week · Month · Quarter, then This · Last: the period picker of Empty shelves and the Weekly review.
 // Plain links (?period=&back=), so the page stays a server component and the URL says what is on screen.
 import Link from "next/link";
 import { LinkPending } from "@/components/LinkPending";

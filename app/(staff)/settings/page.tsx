@@ -1,4 +1,5 @@
 // Settings & staff: your profile, theme, shop settings (owner edits) and staff accounts (owner).
+import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { Icon } from "@/components/Icon";
@@ -12,6 +13,7 @@ import { formatManila, formatManilaDate } from "@/lib/time";
 import { updateSettings, updateStaff, type SettingsError, type StaffError } from "./actions";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Settings" };
 
 type Settings = {
   business_name: string;
@@ -216,7 +218,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                       defaultChecked={s.allow_negative_stock}
                     />
                     <span className="grow">
-                      <span className="check-row__title">Let the register sell more than the stock count</span>
+                      <span className="check-row__title">Allow selling more than the stock count</span>
                       <span className="t-sm muted">
                         Leave this off so mistakes in the count show up. Turn it on only while you&apos;re still entering
                         stock. Pieces reserved for a customer stay protected either way.

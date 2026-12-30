@@ -203,9 +203,9 @@ select pg_temp.check('owner money N5: no reserve decided yet: reserve due, nothi
   and (:'om_n'::jsonb ->> 'after_reserves')::numeric = 488400 and (:'om_n'::jsonb ->> 'spare_cash')::numeric = 352000);
 :as_owner
 select pg_temp.om_refused('owner money N5: no pay-back while the reserve is due',
-  'select public.pay_back_owner(100)', '22023', 'Set the inventory reserve for the next order first');
+  'select public.pay_back_owner(100)', '22023', 'Set money aside for the next batch first (Money → Money set aside for the next batch)');
 select pg_temp.om_refused('owner money N5: no payout while the owner is owed and the reserve is due',
-  'select public.release_profits(1)', '22023', 'Nothing is safe to distribute: set the next reserve, then pay the owner back');
+  'select public.release_profits(1)', '22023', 'Nothing can be paid out yet: set money aside for the next batch, then pay the owner back');
 reset role;
 select pg_temp.check('owner money N11: with a reserve due, reserve_decision_due_at and inventory_reserve_at match funds_summary',
   pg_temp.om_reserve_agree() and public.reserve_decision_due_at(now()));
@@ -234,7 +234,7 @@ select pg_temp.check('owner money N12: with the reserve set, Finance, the scorec
   pg_temp.om_agree());
 :as_owner
 select pg_temp.om_refused('owner money: a payout while the owner can be paid back says how much can be paid back',
-  'select public.release_profits(1)', '22023', 'Nothing is safe to distribute until the owner is paid back (₱884.00 can be paid back now)');
+  'select public.release_profits(1)', '22023', 'Nothing can be paid out until the owner is paid back (₱884.00 can be paid back now)');
 reset role;
 
 -- ───────── The reserve: owner money to be paid back is the company's cost ─────────
@@ -381,10 +381,12 @@ select pg_temp.check('owner money N10: the loan is unchanged',
 
 -- ───────── N13: Risk while the owner is owed ─────────
 select public.risk_at(now()) -> 'payout' as om_rp \gset
-select pg_temp.check('owner money N13: while the owner is owed, Risk''s Safe to distribute and Suggested are ₱0 (Suggested green)',
+-- was "(Suggested green)": since 25 Dec Suggested is Can pay out, and it has no status
+select pg_temp.check('owner money N13: while the owner is owed, Risk''s Safe to distribute and Can pay out are ₱0, because the owner is owed',
   (:'om_rp'::jsonb ->> 'safe_cents')::numeric = 0 and (:'om_rp'::jsonb ->> 'suggested_cents')::numeric = 0
+  and (:'om_rp'::jsonb ->> 'can_pay_out_cents')::numeric = 0 and :'om_rp'::jsonb ->> 'why' = 'owner_owed'
   and (:'om_rp'::jsonb ->> 'owed_owner_cents')::numeric = 86400 and (:'om_rp'::jsonb ->> 'can_pay_back_cents')::numeric = 38400
-  and not (:'om_rp'::jsonb ->> 'reserve_due')::boolean and :'om_rp'::jsonb -> 'status' ->> 'suggested' = 'green');
+  and not (:'om_rp'::jsonb ->> 'reserve_due')::boolean and :'om_rp'::jsonb -> 'status' -> 'suggested' = 'null'::jsonb);
 
 -- ───────── N14: changing and removing a pay-back ─────────
 :as_owner
@@ -400,7 +402,7 @@ select pg_temp.om_refused('owner money N14: moving a pay-back to GCash above wha
   format($$select public.update_owner_repayment(%L, 88400, %L, 'gcash')$$, :'om_r1', public.manila_today() - 1),
   '22023', 'GCash holds only ₱490.00');
 select pg_temp.om_refused('owner money: a payout while the owner is owed and no cash is left after the reserves',
-  'select public.release_profits(1)', '22023', 'no cash is left after tax, suppliers and the reserve yet');
+  'select public.release_profits(1)', '22023', 'no cash is left after tax, suppliers and the money set aside yet');
 reset role;
 select pg_temp.check('owner money N14: raised to ₱884, the pay-back leaves ₱480 owed and nothing to pay back now',
   (select amount_cents = 88400 and wallet = 'cash' from public.owner_repayments where id = :'om_r1')
@@ -736,8 +738,8 @@ select pg_temp.check('owner money N24: signed-in people can''t run the internal 
   and not has_function_privilege('authenticated', 'public.finance_totals(date)', 'execute')
   and not has_function_privilege('authenticated', 'public.period_report_at(timestamptz, text, int)', 'execute')
   and not has_function_privilege('authenticated', 'public.opportunity_at(timestamptz, text, int)', 'execute')
-  and not has_function_privilege('authenticated', 'public.risk_at(timestamptz)', 'execute')
-  and not has_function_privilege('authenticated', 'public.risk_at_base(timestamptz)', 'execute'));
+  and not has_function_privilege('authenticated', 'public.risk_at(timestamptz, boolean)', 'execute')
+  and to_regprocedure('public.risk_at_base(timestamptz)') is null);   -- its body is in risk_at since 25 Dec
 select pg_temp.check('owner money N24: signed-in people read the three new tables but never write them directly; the public sign-in can''t read them',
   (select bool_and(has_table_privilege('authenticated', t, 'select')
                    and not has_table_privilege('authenticated', t, 'insert')
@@ -766,15 +768,21 @@ select pg_temp.check('owner money: paid back in full, Safe to distribute is the 
   and (:'om_n'::jsonb ->> 'safe_to_distribute')::numeric
       = greatest(0, least((:'om_n'::jsonb ->> 'retained')::numeric, (:'om_n'::jsonb ->> 'after_reserves')::numeric))
   and (:'om_n'::jsonb ->> 'safe_to_distribute')::numeric > pg_temp.om_place('gcash') and pg_temp.om_balanced());
-select pg_temp.check('owner money N13: Risk''s Suggested is never above Safe to distribute, and is amber exactly when below it',
+-- was "and is amber exactly when below it": Can pay out has no status (25 Dec)
+select pg_temp.check('owner money N13: Risk''s Can pay out is never above Safe to distribute: the lower of profit kept and the cash after tax, suppliers and the next batch',
   (:'om_rp'::jsonb ->> 'safe_cents')::numeric = (:'om_n'::jsonb ->> 'safe_to_distribute')::numeric
   and (:'om_rp'::jsonb ->> 'suggested_cents')::numeric <= (:'om_rp'::jsonb ->> 'safe_cents')::numeric
-  and ((:'om_rp'::jsonb -> 'status' ->> 'suggested' = 'amber')
-       = ((:'om_rp'::jsonb ->> 'safe_cents')::numeric > (:'om_rp'::jsonb ->> 'suggested_cents')::numeric))
+  and (:'om_rp'::jsonb ->> 'suggested_cents')::numeric
+      = greatest(0, least((:'om_n'::jsonb ->> 'retained')::numeric,
+                          (:'om_n'::jsonb ->> 'cash')::numeric - (:'om_n'::jsonb ->> 'tax_reserve')::numeric
+                          - (:'om_n'::jsonb ->> 'supplier_reserve')::numeric
+                          - greatest((:'om_n'::jsonb ->> 'inventory_reserve')::numeric,
+                                     (:'om_rp'::jsonb -> 'reserve_for' ->> 'suggested_cents')::numeric,
+                                     (:'om_rp'::jsonb -> 'reserve_for' ->> 'min_cents')::numeric)))
   and (:'om_rp'::jsonb ->> 'owed_owner_cents')::numeric = 0 and pg_temp.om_agree());
 :as_owner
 select pg_temp.om_refused('owner money: a payout above Safe to distribute says how much is safe',
-  format('select public.release_profits(%s)', (:'om_n'::jsonb ->> 'safe_to_distribute')::numeric + 1), '22023', 'is safe to distribute (the lower of profit kept and spare cash)');
+  format('select public.release_profits(%s)', (:'om_n'::jsonb ->> 'safe_to_distribute')::numeric + 1), '22023', '(the lower of the profit kept and spare cash)');
 select pg_temp.om_refused('owner money N17: a payout from GCash above what GCash holds is refused',
   format($$select public.release_profits(%s, null, 'gcash')$$, 62345 + 1), '22023', 'GCash holds only ₱623.45');
 select public.release_profits(10000, 'From GCash', 'gcash') as om_fr \gset

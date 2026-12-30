@@ -1,4 +1,4 @@
-// The Scorecard's tiles: a figure, a line under it, and the change a day against the period before (▲ / ▼ in words,
+// The Weekly review's tiles: a figure, a line under it, and the change a day against the period before (▲ / ▼ in words,
 // good news green, bad news red, never colour alone). Owner: package P7. Figures from lib/scorecard.ts.
 import { Kpi, KpiGrid } from "@/components/Kpi";
 import { Money } from "@/components/Money";

@@ -1,4 +1,5 @@
-// Stand-in for the dashboard RPC: a pod shop with 10 flavours, ~30 days of sales.
+// Stand-in for the dashboard RPC (Reports → Trends): a pod shop with 10 flavours, ~30 days of sales. ALLOUT=1: every
+// flavour sold out. HOURS=24: sales in all 24 hours.
 const http = require("http");
 const USER_ID = "aaaaaaaa-1111-4111-8111-000000000001";
 const role = process.env.ROLE || "owner";
@@ -50,9 +51,11 @@ function dashboard(from, to, grain) {
     }
     return { product_id: `00000000-0000-4000-8000-0000000000${10 + i}`, name: `XBLACK MAX Pods · ${f}`, active: true, on_hand: [4, 0, 12, 2, 20, 6, 0, 25, 18, 3][i], pieces: pcs, sales_cents: pcs * 34500, cost_cents: pcs * 21000, uncosted: 0, first_in: new Date(Date.now() - (i === 1 ? 10 : 40) * DAY).toISOString(), last_sold_at: i === 1 ? new Date(Date.now() - 4 * DAY).toISOString() : pcs ? new Date(Date.now() - DAY).toISOString() : new Date(Date.now() - 20 * DAY).toISOString() };
   });
+  // Open 10:00 to 22:59. HOURS=24: sales in every hour of every day, the widest the Busiest times chart gets.
+  const allDay = process.env.HOURS === "24";
   const hours = [];
-  for (let dow = 0; dow < 7; dow++) for (let h = 10; h <= 22; h++) {
-    const s = Math.max(0, Math.round((h >= 17 && h <= 21 ? 6 : 2) * (dow >= 5 ? 1.6 : 1) * rnd() - 0.5));
+  for (let dow = 0; dow < 7; dow++) for (let h = allDay ? 0 : 10; h <= (allDay ? 23 : 22); h++) {
+    const s = Math.max(allDay ? 1 : 0, Math.round((h >= 17 && h <= 21 ? 6 : 2) * (dow >= 5 ? 1.6 : 1) * rnd() - 0.5));
     if (s) hours.push({ dow, hour: h, sales: s, pieces: Math.round(s * 1.4) });
   }
   return {
