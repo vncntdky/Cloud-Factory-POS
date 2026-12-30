@@ -480,8 +480,8 @@ lists the new ones.
       updated the same evening and read back: the same words as the app.
 
 40. **Home, five buttons and plain names** (25 Dec, owner's ask: "Check on the layout of the app and restructure it to show
-    some key dashboard", with three public finance repositories as references). **Not live: it waits for the owner's
-    approval.**
+    some key dashboard", with three public finance repositories as references). **Live since 30 Dec 2026, 11:52** (the
+    owner: "Put new layout live").
     - **Why.** The most opened pages after Sell and Sales were Finance → Overview (11 times a day) and the Dashboard (7).
       They overlapped and didn't say what to do. That was on Risk, opened 7 times in 24 days. "Can we take money out?" had
       three answers: ₱5,767 (Safe to distribute), ₱3,800 (Suggested payout) and "Hold payouts". The consultant's decision is
@@ -553,6 +553,12 @@ lists the new ones.
       order. The 119 moments stay the same. The plan reads the sales once now, not once per earlier batch: with a year of
       sales, 0.2 s instead of 0.55 on the test machine. On the narrowest phones, page titles and tile names are whole again.
     - **Tests.** 965 database checks, 0 failures; the browser tests moved to the new pages, names and figures.
+    - **Going live** (30 Dec). The two migrations went in first, each ending with a check that every function is the tested
+      one, or nothing is saved. Then pull request 1 was merged and Vercel had it up at 11:52. The live answers of 11:50 were
+      those of the tested copy: Can pay out ₱4,451 of ₱13,167 cash; order Batch 6 that day, 35 pods and 20 devices for
+      ₱8,716, with 31 pods left. Staff can't open Home's figures. The live database gives Home its figures in 0.6 s and
+      0.3 s. Not tried on a real phone before it went live. Both Claude Docs copies were replaced the same day and checked
+      word for word against Help and the finance guide.
     - **Left for step 2.** Merge Profit by batch into Stock → Batches. Gross profit after delivery fees on Sales and Trends.
       Left out until there is a reason: a red dot on Stock, holidays in the delivery days, a cash chart, any forecast model.
 
@@ -593,7 +599,7 @@ lists the new ones.
 - (25 Dec) Pieces reserved for a customer can't be sold to someone else, except by the owner or manager with Sell anyway,
   which takes them off that reservation. They stay protected while the register may sell more than the stock count (see
   item 39).
-- (25 Dec, **to be approved**) Home with five buttons, and one payout figure that puts the next batch first (see item 40).
+- (25 Dec, approved 30 Dec) Home with five buttons, and one payout figure that puts the next batch first (see item 40).
 
 ## Live state at hand-off (11 Nov 2026)
 
@@ -616,10 +622,9 @@ lists the new ones.
 
 ## Open items
 
-- **Home and the new layout wait for the owner's approval** (item 40). After it: apply the two migrations live, push, check
-  the live figures, then bring the two Claude Docs copies (SOPs and App handbook, Finance guide) up to date. Two weeks
-  later, check that it worked: Trends and Money opened 6 times a day or fewer (the Dashboard and the Overview were 18), no
-  empty shelf days, nothing Very late on a Monday, and Money by pick-up reached 7 to 9.5 times in 10. Then step 2.
+- **Did the new Home work?** (item 40; check on 13 Jan 2027) Trends and Money opened 6 times a day or fewer (the Dashboard
+  and the Overview were 18), no empty shelf days, nothing Very late on a Monday, and Money by pick-up reached 7 to 9.5 times
+  in 10. Then step 2 (merge Profit by batch into Stock → Batches).
 - **Is the spare the right size?** If more than 30 pods are still there when the next batch comes, twice in a row, go to 8
   times in 10. If the shelf still empties, the pace or the delivery days are wrong, not the spare. New Year is in Batch 6's
   delivery days: ask the supplier whether parcels move on 30 Dec to 1 Jan.
@@ -654,7 +659,7 @@ lists the new ones.
 - The system map exists only in the original account and its money section uses the old Company funds labels;
   the Finance guide replaces it. Recreate it in the owner's account if it is still wanted.
 - The SOP doc and Finance guide doc are copies: when lib/help.ts or docs/finance-guide.md changes, update the
-  doc too (`node docs/sop-doc.js`). Both still have the old page names, until Home goes live.
+  doc too (`node docs/sop-doc.js`).
 - **Switch to the pace-based plan**: check the switch rule at the 4 Jan 2027 review (the first monthly review) on
   Stock → Next batch (7 batches sold out, 5 deliveries measured, 4 order gaps, paces within 25%). On 25 Dec it stood at 4,
   3, 2 and 47% apart; at the usual rhythm it is met about 2 Feb 2027. Then build the pace-based order (decision F).
