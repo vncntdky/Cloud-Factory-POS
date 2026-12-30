@@ -90,7 +90,7 @@ const last = async (rpc) => (await log()).filter((l) => l.rpc === rpc).at(-1)?.b
 
   // Expense: add then edit (owner and manager)
   await page.goto(`${B}/restock/expenses`);
-  await page.getByRole("button", { name: "Add expense" }).click();
+  await page.getByRole("link", { name: "Add expense" }).click();
   await page.selectOption("#exp-category", "rent");
   await page.fill("#exp-amount", "8000");
   await page.fill("#exp-note", "Nov rent");

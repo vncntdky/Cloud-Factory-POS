@@ -39,11 +39,11 @@ Settings, Help and the Activity log.
 | Menu | Address |
 |---|---|
 | Sell | `/sell` (`/?reservation=` goes on to it) |
-| Sales → Today · Money · Reports | `/sales` · `/sales/pnl` · `/sales/reports` |
-| Money → Expenses | `/restock/expenses` |
+| Sales → Today · Money · Expenses · Reports | `/sales` · `/sales/pnl` · `/restock/expenses` · `/sales/reports` |
 | Reports → Weekly review · Empty shelves · Risks | `/sales/scorecard` · `/sales/opportunity` · `/sales/risk` |
-| Reports → Profit & loss · Cash flow · Balance · Profit by batch | `/sales/pnl?view=pl` · `cash` · `balance` · `batches` |
-| Reports → Batch report (owner) · Trends | `/sales/report` · `/sales/dashboard` |
+| Reports → Compare batches (owner) · Profit by batch | `/sales/report` · `/sales/pnl?view=batches` |
+| Reports → Profit & loss · Cash flow · Balance | `/sales/pnl?view=pl` · `cash` · `balance` |
+| Reports → Best sellers · Trends | `/sales/dashboard#best-sellers` · `/sales/dashboard` |
 | Stock → On the shelf · Next batch · Batches | `/inventory` · `/restock` · `/restock?view=batches` |
 | Owed | `/collectibles` |
 
@@ -134,8 +134,10 @@ Files, functions and columns keep the old words: scorecard, opportunity, risk, c
   **Order by keeps a spare** (25 Dec): the last moment when the pods on the shelf and on the way outlast the delivery 9 times
   in 10 (`pods_order_by`; how much a day's pods swing comes from the shop's own days, `pod_days_at`), or sooner at
   `target.order_at_pods` pods left. The average day stays in `target.average_by`. Risks' empty shelf (R1) takes the same odds
-  (`pods_out_first`, `pods_empty_days`). **The money odds** (`fund_odds`) are the
-  plain average of a slow, a usual and a fast week (`money_weeks`), each summed exactly (`fund_odds_week`).
+  (`pods_out_first`, `pods_empty_days`); a batch past its usual delivery keeps up to 3 more days to wait, never none. "This
+  batch" is the newest one that brought pods; the devices follow the last one that brought devices (`plan_batches`).
+  **The money odds** (`fund_odds`) are the plain average of a slow, a usual and a fast week (`money_weeks`), each summed
+  exactly (`fund_odds_week`).
 - **Home** (`20261225040000_home.sql`, `lib/home.ts`, `components/home/`; owner and manager; `analysis/key-dashboard.md`):
   - `home_today()` = `risk_at(now(), true)`, the part of Risks that Home opens on: `to_do` (already in order, Act now first;
     the app words them and shows three; “1 more” opens the rest), the payout and the next batch. Same function, same answers, half the time.
@@ -185,7 +187,7 @@ Files, functions and columns keep the old words: scorecard, opportunity, risk, c
    30 Nov shop in `supabase/tests/fixtures/`; they wipe the test shop, so nothing runs after them).
 2. **Database tests** on a throwaway local Postgres 16 (needs the `postgresql` package; any data dir):
    `PGHOST=<socket dir> PGPORT=<port> PGUSER=postgres bash supabase/tests/run.sh` → prints `failures | checks`
-   (953 checks, 0 failures at hand-off).
+   (961 checks, 0 failures at hand-off).
 3. **Apply live** with the Supabase connector's `apply_migration` (same SQL). Changes that delete or update
    data may ask the owner to confirm.
 4. **Live data checks** as the owner, read-only, in a transaction:
@@ -201,7 +203,8 @@ Files, functions and columns keep the old words: scorecard, opportunity, risk, c
    `test-help.js` (all three Help tabs, and that no old page name is left); for Home and the menu see `e2e/README.md`. Their RPCs answer from
    `e2e/fixtures/<fn>.json` (Home's: `home_today`, `home_report`) in the exact JSON shape the database returns: change a
    fixture when its function's shape changes (`e2e/fixtures/make.sh` rebuilds them all). `PLAN=otw` = a batch on the way,
-   `PLAN=ahead` = the same with the batch after it still to be ordered in time.
+   `PLAN=ahead` = the same with the batch after it still to be ordered in time. `WORDS=1` with `test-home.js`, `test-risk.js`
+   reads their sentences in states no page reaches, without a server (`e2e/compiled.js`).
 6. Commit as the repo owner (`vncntdky`), push to `main`; Vercel deploys. Run `rm -rf .next` before committing.
 
 ## Writing for the owner

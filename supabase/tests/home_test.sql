@@ -217,7 +217,91 @@ select pg_temp.hm_count(8);
 select public.risk_at(:'hm_at') as hm_wait8 \gset
 select pg_temp.hm_count(0);
 select public.risk_at(:'hm_at') as hm_wait0, pg_temp.hm_same(:'hm_at') as hm_same3 \gset
+-- and 13 and 16 days after its order: the slowest delivery so far is 10
+select public.risk_at(pg_temp.p1_at(-4, '09:00')) as hm_late13, public.risk_at(pg_temp.p1_at(-7, '09:00')) as hm_late16 \gset
 rollback;
+create function pg_temp.hm_r1(p jsonb) returns jsonb language sql immutable as $$
+  select x from jsonb_array_elements(p -> 'register') x where x ->> 'id' = 'R1'
+$$;
+select pg_temp.check('home risks: the empty shelf waits for Batch 6 while it is on the way, also once it is paid in full and the next to pay for is Batch 7; with nothing on the way, for the plan''s Batch 6',
+  pg_temp.hm_r1(:'hm_paid'::jsonb) -> 'facts' @> '{"on_the_way": true, "batch_no": 6}' and (:'hm_paid'::jsonb -> 'next_batch' ->> 'batch_no')::int = 7
+  and pg_temp.hm_r1(:'hm_rk'::jsonb) -> 'facts' @> '{"on_the_way": false, "batch_no": 6}');
+select pg_temp.check('home risks: no pods left and Batch 6 later than its usual delivery (7 days): one empty day on average, Act now, as long as it is on the way (9, 13 and 16 days after its order; the slowest so far is 10)',
+  (select bool_and((x.r ->> 'likelihood')::numeric = 1 and (x.r -> 'facts' ->> 'days')::numeric = 1 and x.r ->> 'status' = 'red'
+                   and x.r ->> 'expected_cents' = x.r -> 'facts' ->> 'empty_day_cents' and (x.r ->> 'expected_cents')::numeric > 0)
+     from (values (pg_temp.hm_r1(:'hm_wait0'::jsonb)), (pg_temp.hm_r1(:'hm_late13'::jsonb)), (pg_temp.hm_r1(:'hm_late16'::jsonb))) x(r)));
+
+-- A delivery of devices only: Batch 6, 4 Puff, today at 09:00. The 35 pods on the shelf go on selling
+begin;
+select pg_temp.p1_batch(6, null, pg_temp.p1_at(0, '09:00'), pg_temp.p1_at(0, '09:00'), 10000, format('[%s, "qty": 4, "cost": 20000}]', :'hm_puff')::jsonb) as hm_x \gset
+select public.batch_plan_at(:'hm_at') as hm_dplan, public.risk_at(:'hm_at') as hm_drk, public.batch_so_far_at(:'hm_at') as hm_db, pg_temp.hm_same(:'hm_at') as hm_same4 \gset
+rollback;
+select pg_temp.check('home: a delivery of devices only changes neither the pods'' pace nor the order-by day; the plan goes on from Batch 5 to Batch 7, the money for it is still kept, and this batch is still Batch 5',
+  :'hm_dplan'::jsonb -> 'pace' -> 'pods' = :'hm_plan'::jsonb -> 'pace' -> 'pods' and (:'hm_dplan'::jsonb -> 'pace' ->> 'pods')::numeric > 0
+  and (:'hm_dplan'::jsonb -> 'current_batch' ->> 'batch_no')::int = 5 and (:'hm_dplan'::jsonb -> 'target' ->> 'batch_no')::int = 7
+  and :'hm_dplan'::jsonb -> 'target' -> 'order_by' = :'hm_plan'::jsonb -> 'target' -> 'order_by'
+  and (:'hm_dplan'::jsonb -> 'on_hand' ->> 'devices')::int = 10 and jsonb_typeof(:'hm_dplan'::jsonb -> 'range') = 'object'
+  and (:'hm_drk'::jsonb -> 'payout' ->> 'kept_for_batch_cents')::bigint = (:'hm_drk'::jsonb -> 'payout' -> 'reserve_for' ->> 'suggested_cents')::bigint
+  and (:'hm_drk'::jsonb -> 'payout' ->> 'kept_for_batch_cents')::bigint >= 115000
+  and pg_temp.hm_line(:'hm_drk'::jsonb -> 'to_do', 'set_aside') ->> 'batch_no' = '7'
+  and :'hm_db'::jsonb = :'hm_u'::jsonb and :'hm_same4'::boolean);
+-- Devices in a batch of their own. The 6 Puff of Batch 5 all sold yesterday at 15:00, 3 hours after the batch's first sales;
+-- then a, 4 Puff today at 09:00 as Batch 6; b, 10 Apple at 08:00 as Batch 6 and 4 Puff at 09:00 as Batch 7; c, the other way
+-- round; d, 4 of another device, Gem (₱180), as Batch 6
+create function pg_temp.hm_devs(p_order text) returns jsonb language plpgsql as $$
+declare
+  v_apple jsonb := '{"p": "f2000000-0000-4000-8000-000000000001", "qty": 10, "cost": 15000}';
+  v_puff jsonb := '{"p": "f2000000-0000-4000-8000-000000000002", "qty": 4, "cost": 20000}';
+  v_out jsonb;
+begin
+  perform pg_temp.p1_sell(pg_temp.p1_at(1, '15:00'), 'Buyer 50', '[{"p": "f2000000-0000-4000-8000-000000000002", "qty": 6}]');
+  if p_order = 'd' then
+    insert into public.products (id, category_id, brand, name, price_cents)
+    values ('f2000000-0000-4000-8000-000000000003', 'f1000000-0000-4000-8000-000000000002', 'Home Device', 'Gem', 35000);
+    v_puff := '{"p": "f2000000-0000-4000-8000-000000000003", "qty": 4, "cost": 18000}';
+  end if;
+  if p_order in ('a', 'd') then
+    perform pg_temp.p1_batch(6, null, pg_temp.p1_at(0, '09:00'), pg_temp.p1_at(0, '09:00'), 10000, jsonb_build_array(v_puff));
+  elsif p_order in ('b', 'c') then
+    perform pg_temp.p1_batch(6, null, pg_temp.p1_at(0, '08:00'), pg_temp.p1_at(0, '08:00'), 10000, jsonb_build_array(case p_order when 'b' then v_apple else v_puff end));
+    perform pg_temp.p1_batch(7, null, pg_temp.p1_at(0, '09:00'), pg_temp.p1_at(0, '09:00'), 10000, jsonb_build_array(case p_order when 'b' then v_puff else v_apple end));
+  end if;
+  v_out := public.batch_plan_at(pg_temp.p1_at(0, '10:00'));
+  raise exception using errcode = 'P0002', message = v_out::text;     -- undone, the plan kept
+exception when no_data_found then
+  return sqlerrm::jsonb;
+end $$;
+-- the devices in the order: "Gem:180 Puff:200" (their cost)
+create function pg_temp.hm_dev_lines(p jsonb) returns text language sql immutable as $$
+  select string_agg((i ->> 'product') || ':' || ((i ->> 'unit_cost_cents')::int / 100), ' ' order by i ->> 'product')
+    from jsonb_array_elements(p -> 'items') i where i ->> 'kind' = 'device'
+$$;
+select pg_temp.hm_devs('none') as hm_dn, pg_temp.hm_devs('a') as hm_da, pg_temp.hm_devs('b') as hm_dbb, pg_temp.hm_devs('c') as hm_dc, pg_temp.hm_devs('d') as hm_dd \gset
+select pg_temp.check('plan: the days with no device on the shelf don''t slow the devices'' pace: 6 sold in 3 hours, gone for 18, 4 more an hour ago: (6 + 7ν) ÷ (7 + 4/24)',
+  (:'hm_dn'::jsonb -> 'on_hand' ->> 'devices')::int = 0 and (:'hm_da'::jsonb -> 'on_hand' ->> 'devices')::int = 4
+  and abs((:'hm_dn'::jsonb -> 'pace' ->> 'devices')::numeric - (6 + 7 * (:'hm_dn'::jsonb -> 'pace' ->> 'new_buyers_a_day')::numeric) / (7 + 3 / 24.0)) < 0.002
+  and abs((:'hm_da'::jsonb -> 'pace' ->> 'devices')::numeric - (6 + 7 * (:'hm_da'::jsonb -> 'pace' ->> 'new_buyers_a_day')::numeric) / (7 + 4 / 24.0)) < 0.002);
+select pg_temp.check('plan: pods in one batch and devices in another: devices are still in the order, whichever came first (the pods'' batch is the current one)',
+  (:'hm_dbb'::jsonb -> 'current_batch' ->> 'batch_no')::int = 6 and (:'hm_dc'::jsonb -> 'current_batch' ->> 'batch_no')::int = 7
+  and (:'hm_dbb'::jsonb -> 'range' -> 'max' ->> 'devices')::int > 0 and (:'hm_dc'::jsonb -> 'range' -> 'max' ->> 'devices')::int > 0
+  and pg_temp.hm_dev_lines(:'hm_dbb'::jsonb) = 'Puff:200' and pg_temp.hm_dev_lines(:'hm_dc'::jsonb) = 'Puff:200');
+select pg_temp.check('plan: another device in a batch of its own: the order lists both, each at its own cost',
+  pg_temp.hm_dev_lines(:'hm_dd'::jsonb) = 'Gem:180 Puff:200' and (:'hm_dd'::jsonb -> 'current_batch' ->> 'batch_no')::int = 5);
+-- 8 pods left, and Batch 6, 4 Puff paid in full, on the way since 2 days ago
+begin;
+select pg_temp.hm_count(8);
+select pg_temp.p1_batch(6, public.manila_today() - 2, null, pg_temp.p1_at(2, '11:00'), 0, format('[%s, "qty": 4, "cost": 20000}]', :'hm_puff')::jsonb) as hm_x \gset
+insert into public.batch_payments (batch_id, amount_cents, paid_on, source, created_at)
+values (:'hm_x', 80000, public.manila_today() - 2, 'company', pg_temp.p1_at(2, '11:00'));
+select public.risk_at(:'hm_at') as hm_dw, public.batch_plan_at(:'hm_at') as hm_dwp, pg_temp.hm_same(:'hm_at') as hm_same5 \gset
+rollback;
+select pg_temp.check('home risks: only devices on the way: the empty shelf waits for the next batch of pods, Batch 7, ordered now: the same odds as Next batch, and its order line doesn''t lean on Batch 6',
+  pg_temp.hm_r1(:'hm_dw'::jsonb) -> 'facts' @> '{"on_the_way": false, "batch_no": 7}' and jsonb_array_length(:'hm_dwp'::jsonb -> 'on_the_way') = 1
+  and pg_temp.hm_r1(:'hm_dw'::jsonb) -> 'likelihood' = :'hm_dwp'::jsonb -> 'target' -> 'out_first_now' and (pg_temp.hm_r1(:'hm_dw'::jsonb) ->> 'likelihood')::numeric > 0.1
+  and pg_temp.hm_line(:'hm_dw'::jsonb -> 'to_do', 'order_now') @> '{"batch_no": 7, "on_the_way": null}' and :'hm_same5'::boolean);
+select pg_temp.check('home risks: a late batch still to pay for is paid over the next 3 days, as the shelf waits for it, not all today',
+  (:'hm_nb'::jsonb ->> 'days_late')::int = 2 and (:'hm_nb'::jsonb -> 'pickup' ->> 'from')::date = public.manila_today()
+  and (:'hm_nb'::jsonb -> 'pickup' ->> 'to')::date = public.manila_today() + 2);
 select pg_temp.check('home to do: a batch on the way is late from 1 day past its due day (Watch, also at 2 days), Act now after that; no line 23.5 hours past it. Whole days, and the batch''s own page',
   pg_temp.hm_line(:'hm_l0'::jsonb, 'batch_late') is null
   and pg_temp.hm_line(:'hm_l1'::jsonb, 'batch_late') = jsonb_build_object('id', 'batch_late', 'status', 'amber', 'batch_no', 6, 'batch_id', :'hm_b6', 'days', 1)

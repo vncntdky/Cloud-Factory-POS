@@ -282,7 +282,7 @@ function orderHint(nb: NextBatch, orderBy: string, today: string): string {
 
 /** range: the bar's marks in % of its width, and the words that say the same. */
 export type BatchView = {
-  title: string; lead: string; chip: { rag: Rag; word: string } | null;
+  id: string; title: string; lead: string; chip: { rag: Rag; word: string } | null;
   range: { text: string; from: number; to: number; at: number } | null;
 };
 
@@ -311,6 +311,7 @@ export function thisBatch(h: HomeReport): BatchView | null {
   const end = Math.max(1, high, b.sold) / 0.85;
   const at = (n: number) => Math.round((n / end) * 1000) / 10;
   return {
+    id: b.batch_id,
     title: `Batch ${b.batch_no} so far`,
     lead: `${pods} sold in ${ageText(b.days)}`,
     chip: b.status ? PACE[b.status] : null,

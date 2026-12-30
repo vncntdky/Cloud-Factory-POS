@@ -32,6 +32,7 @@
 .home-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 24px; }
 .home-card p { text-wrap: pretty; }
 .home-card .home-lead { font-size: 20px; line-height: 26px; font-weight: 600; overflow-wrap: anywhere; text-wrap: balance; }
+.home-card__go { display: flex; align-items: center; gap: 4px; color: var(--brand); font-weight: 600; font-size: 15px; line-height: 20px; }
 .home-lines { display: grid; gap: var(--space-2); font-size: 14px; line-height: 20px; }
 .home-lines > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .home-lines dd { font-weight: 600; }

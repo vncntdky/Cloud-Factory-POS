@@ -325,7 +325,7 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
           <ul className="risk-late" role="list">
             {s.late_batches.map((x) => (
               <li key={x.batch_no}>
-                <span>{lateBatchLine(x)}</span>
+                <span>{lateBatchLine(x, r.today)}</span>
                 <Status rag={x.status} />
               </li>
             ))}
@@ -349,7 +349,7 @@ function Report({ r, isOwner, reviewed }: { r: RiskReport; isOwner: boolean; rev
           <StatusRow label="Set aside so far" hint={reserveHint(r)} value={<Money cents={p.reserve_cents} decimals={0} />} rag={p.status.reserve} />
           <StatusRow
             label="The app allows up to"
-            hint="cash after tax, suppliers and the money set aside, once the owner is paid back"
+            hint="cash after tax, suppliers and the money set aside, never above the profit kept, once the owner is paid back"
             value={<Money cents={p.safe_cents} decimals={0} />}
           />
         </dl>

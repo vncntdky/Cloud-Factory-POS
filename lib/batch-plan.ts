@@ -457,15 +457,14 @@ export function rangeReasonLines(p: BatchPlan, r: BatchRange): RangeLine[] {
   const has = (k: RangeReason) => r.reasons.includes(k);
   const lines: RangeLine[] = [];
   if (has("two_on_the_way")) {
-    // The batches on the way that are still due after this order is placed (n − 1 when the list can't tell).
+    // The batches still to pay that are due after this order is placed. One paid in full brings no second bill.
     const at = Date.parse(r.order_at);
     const now = Date.parse(p.run_at);
-    const due = p.on_the_way.filter((b) => !b.due_at || Math.max(now, Date.parse(b.due_at)) > at).map((b) => b.batch_no);
-    const nos = due.length > 0 ? due : [n - 1];
+    const nos = p.on_the_way.filter((b) => b.owed_cents > 0 && (!b.due_at || Math.max(now, Date.parse(b.due_at)) > at)).map((b) => b.batch_no);
     const link = "Risks";
     // "due" on this card is a batch's arrival day, so this says "must be ordered" for the order-by day.
     const by = orderByAhead(p) && p.target.order_by ? ` (by ${deadlineText(p.target.order_by)})` : " (today)";
-    lines.push({
+    if (nos.length > 0) lines.push({
       key: "two_on_the_way",
       text: `${batchList(nos)} ${nos.length === 1 ? "is" : "are"} still on the way when Batch ${n} must be ordered${by}: ${nos.length === 1 ? "two" : nos.length + 1} supplier bills close together (see ${link}).`,
       link: { text: link, href: RISK_MONEY_HREF },
@@ -550,13 +549,21 @@ export function itemsToOrder(p: BatchPlan): PlanItem[] {
   return sortedItems(p).filter((i) => i.qty > 0);
 }
 
-/** "Enough on the shelf for now: BLXCK Signature Strawberry (3 left)." for the plan's rows with nothing to order. */
+/** The plan's rows with nothing to order: "Nothing to order for Strawberry (3 left): it has enough on the shelf for now."
+ *  One that is sold out hasn't: "Left out of this order: Watermelon (0 left)." */
 export function enoughText(p: BatchPlan): string | null {
   const rest = sortedItems(p).filter((i) => i.qty <= 0);
-  if (rest.length === 0) return null;
-  const names = rest.map((i) => `${i.product} (${i.on_hand} left)`);
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `Nothing to order for ${list}: ${rest.length === 1 ? "it has" : "they have"} enough on the shelf for now.`;
+  const list = (rows: PlanItem[]) => {
+    const names = rows.map((i) => `${i.product} (${i.on_hand} left)`);
+    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  };
+  const has = rest.filter((i) => i.on_hand > 0);
+  const out = rest.filter((i) => i.on_hand <= 0);
+  const lines = [
+    ...(out.length ? [`Left out of this order: ${list(out)}.`] : []),
+    ...(has.length ? [`Nothing to order for ${list(has)}: ${has.length === 1 ? "it has" : "they have"} enough on the shelf for now.`] : []),
+  ];
+  return lines.length ? lines.join(" ") : null;
 }
 
 /** One row's meta line: "1 on the shelf" (devices say so). */

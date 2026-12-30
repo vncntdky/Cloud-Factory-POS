@@ -1145,6 +1145,10 @@ th.num {
   box-shadow: inset 0 0 0 1.5px var(--selected-border), var(--shadow-card);
 }
 .segmented--sm .segmented__option { min-height: 36px; font-size: 14px; }
+/* Four parts: the longest word takes the room it needs, so it stays clear of its frame on a narrow phone. */
+.segmented--4 { grid-auto-columns: minmax(max-content, 1fr); }
+.segmented--4 .segmented__option { padding: 0 var(--space-2); }
+@media (max-width: 359.98px) { .segmented--4 .segmented__option { padding: 0 4px; font-size: 14px; } }
 .segmented--scroll { overflow-x: auto; scrollbar-width: none; grid-auto-columns: max-content; }
 .segmented--scroll::-webkit-scrollbar { display: none; }
 
@@ -2656,8 +2660,15 @@ a.segmented__option { text-decoration: none; }
 .help-check { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); background: var(--brand-soft); }
 .help-check > svg { flex-shrink: 0; margin-top: 1px; color: var(--brand); }
 .help-who .table td:first-child { min-width: 0; }
-.help-who__mark { text-align: center; width: 72px; color: var(--brand); }
+.help-who .help-who__mark { position: relative; text-align: center; width: 72px; color: var(--brand); }
+.help-who__mark > svg { margin-inline: auto; }
 .help-who th:not(:first-child) { text-align: center; }
+/* All three marks fit on the narrowest phones: the Staff column was cut off under 380px. */
+@media (max-width: 480px) {
+  .help-who .table :is(th, td):not(:first-child) { width: auto; padding-inline: 6px; letter-spacing: 0; }
+  .help-who .table tr > :first-child { padding-right: 6px; }
+  .help-who .table tr > :last-child { padding-right: var(--space-3); }
+}
 .help .cat { scroll-margin-top: 72px; }
 .help .cat__name { text-transform: none; letter-spacing: 0; white-space: normal; overflow: visible; text-overflow: clip; font-size: 16px; }
 
@@ -2792,7 +2803,7 @@ a.segmented__option { text-decoration: none; }
 .edit-open { flex-shrink: 0; min-width: var(--tap-dense); justify-content: center; }
 .list-row--wrap > .edit-form { flex-basis: 100%; padding: var(--space-3) 0 var(--space-2); }
 
-/* ---------- Batch report (Sales → Reports → Batch report, owner) ----------
+/* ---------- Compare batches (Sales → Reports → Compare batches, owner) ----------
    Two batches side by side: the one reported in --chart-accent, the one compared in --chart-muted.
    Bar parts: costs in greys (≥ 3:1 on the card), net profit in the money green, still owed in the danger red. */
 :root {

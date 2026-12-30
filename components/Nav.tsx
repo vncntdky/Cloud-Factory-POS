@@ -13,7 +13,7 @@ import { roleLabel } from "@/lib/permissions";
 
 /**
  * The menu button lit on a page: its own, or the one the page is under. Restock's pages are under Stock, except Expenses
- * (Sales → Money); "/" is Home for owners and managers and Sell for staff.
+ * (Sales → Expenses); "/" is Home for owners and managers and Sell for staff.
  */
 function litHref(pathname: string, manager: boolean): string | null {
   const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);

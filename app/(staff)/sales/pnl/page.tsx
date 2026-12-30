@@ -21,6 +21,7 @@ import { Main } from "@/components/Main";
 import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
 import { Topbar } from "@/components/Topbar";
+import { AddExpenseLink } from "@/components/finance/AddExpenseLink";
 import { BatchSplit } from "@/components/finance/BatchSplit";
 import { BatchStatementLines } from "@/components/finance/BatchStatementLines";
 import { CapitalForm } from "@/components/finance/CapitalForm";
@@ -243,7 +244,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      {view === "money" ? <Topbar title={title} /> : <ReportTop title={title} />}
+      {view === "money" ? <Topbar title={title} actions={<AddExpenseLink />} /> : <ReportTop title={title} />}
       <Main>
         <div className="stack stack-6 fin">
           <SalesNav current={view === "money" ? "money" : "reports"} />
@@ -425,15 +426,6 @@ async function MoneyView({ supabase, sp, today, isOwner }: { supabase: ServerSup
           )}
         </div>
       </div>
-
-      <Link className="card pnl-link" href="/restock/expenses">
-        <span className="stack stack-2 grow">
-          <span className="card__title">Expenses</span>
-          <span className="t-sm muted">Salaries, rent, utilities, fees and the rest: see them, add one or change one.</span>
-        </span>
-        <Icon name="chevron-right" />
-        <LinkPending />
-      </Link>
 
       <section className="card stack" id="settings" aria-labelledby="set-t">
         <div className="card__head">

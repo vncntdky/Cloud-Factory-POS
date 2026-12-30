@@ -24,6 +24,7 @@
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
+const compiled = require("./compiled.js");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
 const jwt = [b64url('{"alg":"HS256"}'), b64url(JSON.stringify({ sub: "aaaaaaaa-1111-4111-8111-000000000001", exp })), b64url("signature")].join(".");
@@ -50,25 +51,6 @@ const check = (n, ok, x = "") => { const line = `${ok ? "ok  " : "FAIL"} ${PART 
 const same = (n, got, want) => { const [g, w] = [got, want].map((x) => (typeof x === "string" ? x : JSON.stringify(x))); check(n, g === w, g === w ? "" : `got ${g} want ${w}`); };
 
 // ───────── Words: lib/home.ts, every branch ─────────
-
-/** lib/<name>.ts and the modules it needs, compiled on the fly with TypeScript's own transpiler. */
-function compiled(name) {
-  const ts = require("typescript");
-  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "home-words-"));
-  const compile = (f) => {
-    if (fs.existsSync(path.join(dir, `${f}.js`))) return;
-    const src = fs.readFileSync(path.join(__dirname, "..", "lib", `${f}.ts`), "utf8");
-    const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-    fs.writeFileSync(path.join(dir, `${f}.js`), js);
-    for (const [, m] of js.matchAll(/require\("\.\/([\w-]+)"\)/g)) compile(m);
-  };
-  try {
-    compile(name);
-    return require(path.join(dir, `${name}.js`));
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
 
 function words() {
   const H = compiled("home");
@@ -160,7 +142,7 @@ function words() {
 
   // This batch.
   const batch = (b = {}) => H.thisBatch(home({ batch: { batch_no: 5, batch_id: "x", days: 1.72, sold: 6, low: 2, high: 17, earlier: 4, status: "usual", ...b } }));
-  eq("this batch, usual", batch(), { title: "Batch 5 so far", lead: "6 pods sold in 1.7 days", chip: { rag: "green", word: "Usual" }, range: { text: "Earlier batches had sold 2 to 17 by this time.", from: 10, to: 85, at: 30 } });
+  eq("this batch, usual", batch(), { id: "x", title: "Batch 5 so far", lead: "6 pods sold in 1.7 days", chip: { rag: "green", word: "Usual" }, range: { text: "Earlier batches had sold 2 to 17 by this time.", from: 10, to: 85, at: 30 } });
   eq("slower is a Watch, faster On track", [batch({ status: "slower" }).chip, batch({ status: "faster" }).chip], [{ rag: "amber", word: "Slower" }, { rag: "green", word: "Faster" }]);
   eq("too few batches to compare: no chip, no range", (({ chip, range }) => [chip, range])(batch({ status: null, low: null, high: null })), [null, null]);
   eq("pods and days", [{ sold: 0 }, { sold: 1, days: 1 }, { days: 0.21 }, { days: 0.01 }, { days: 0.97 }, { days: 0.93 }, { days: 12.04 }].map((b) => batch(b).lead),
@@ -232,10 +214,11 @@ const STATE = {
 };
 /** Where each of Home's links lands: the page's title, and the card its #name puts on the screen. */
 const LANDS = {
-  "/restock": ["Next batch"], "/restock?view=batches": ["Batches"], "/collectibles": ["Owed by buyers"], "/sales": ["Sales"], "/sales/scorecard": ["Weekly review"],
+  "/restock": ["Next batch"], "/restock?view=batches": ["Batches"], "/sales/report": ["Compare batches"], "/collectibles": ["Owed by buyers"], "/sales": ["Sales"], "/sales/scorecard": ["Weekly review"],
   "/sales/pnl#distributions": ["Money", "Payouts"], "/sales/pnl#register": ["Money", "Where the money is"], "/sales/pnl#next-restock": ["Money", "Money set aside for the next batch"],
   "/sales/pnl#owed": ["Money", "Owed to the owner"], "/sales/pnl#settings": ["Money", "Settings"],
 };
+const landing = (href) => LANDS[href] ?? LANDS[href.split("?")[0]] ?? [];
 const TILE_LINKS = ["/sales/pnl#distributions", "/sales/pnl#register", "/sales", "/collectibles"];
 const NOT_LOADED = "Couldn't load this. Pull to refresh or tap Try again.";
 const NO_PLAN = "No plan yet: the app needs a few days of sales.";
@@ -262,7 +245,7 @@ const read = (page) => page.evaluate(() => {
     tiles: all(".home__tiles .kpi", (a) => [T(q(".kpi__label", a)), T(q(".kpi__value", a)), all(".home-part", (p) => T(p), a).join(" · "), a.getAttribute("href")]),
     next: next && { ...card(next), href: next.getAttribute("href"), text: T(next), hint: T(q(".home-lead + p", next)),
       lines: all(".home-lines > div", (d) => [T(q("dt", d), ", .chip"), T(q("dt .chip", d)), T(q("dd", d))], next) },
-    batch: batch && { ...card(batch), href: batch.getAttribute("href"), range: T(q(".home-range + p", batch)) },
+    batch: batch && { ...card(batch), href: batch.getAttribute("href"), range: T(q(".home-range + p", batch)), go: T(q(".home-card__go", batch)) },
     month: month && { title: T(q("h2", month)), before: T(q(".home-card__head span", month)), taps: month.querySelectorAll("a, button").length,
       rows: all(".home-month > div", (d) => [T(q("dt", d), ", .home-month__hint"), T(q(".home-month__figs .num:not(.home-month__prev)", d)), T(q(".home-month__prev", d)), T(q(".chip", d))], month),
       hints: all(".home-month__hint", (h) => T(h), month) },
@@ -313,14 +296,14 @@ const fit = (page) => page.evaluate(() => {
   const tap = async (link, href) => {
     await link.click();
     await page.waitForURL((u) => u.pathname + u.search + u.hash === href, { timeout: 15000 }).catch(() => {});
-    const [title, card] = LANDS[href] ?? [];
+    const [title, card] = landing(href);
     if (title) await page.locator("h1", { hasText: title }).waitFor({ timeout: 15000 }).catch(() => {});
     if (!card) return { at: at(), title: await h1() };
     const id = href.split("#")[1];
     const onScreen = await page.waitForFunction((x) => { const b = document.getElementById(x)?.querySelector("h2").getBoundingClientRect(); return b && b.top >= 0 && b.bottom < innerHeight - 80; }, id, { timeout: 5000 }).then(() => true, () => false);
     return { at: at(), title: await h1(), card: flat(await page.locator(`#${id} h2`).innerText()), onScreen };
   };
-  const lands = (href, x) => x.at === href && x.title === LANDS[href][0] && (LANDS[href][1] === undefined || (x.card === LANDS[href][1] && x.onScreen));
+  const lands = (href, x) => x.at === href && x.title === landing(href)[0] && (landing(href)[1] === undefined || (x.card === landing(href)[1] && x.onScreen));
   /** Page errors so far, put in `broken`. React's error 418 (the first drawing isn't the server's) comes once in some hundred
    *  loads with nothing wrong on the page, when its data reaches a starting React in two parts. A real difference is there
    *  every time: the page is opened again, with the same answers, and the error counts when it comes back. */
@@ -368,7 +351,10 @@ const fit = (page) => page.evaluate(() => {
     same("when the numbers are from", h.asOf, want.asOf);
     reads("Home", h, want);
     same("the four figures and the pages they open", h.tiles.map((t) => `${t[0]} ${t[3]}`), ["Can pay out", "Cash on hand", "Sold today", "Owed by buyers"].map((x, i) => `${x} ${TILE_LINKS[i]}`));
-    same("Next batch and this batch open Stock", [h.next.href, h.batch.href], ["/restock", "/restock?view=batches"]);
+    // This batch's card: the owner's opens Compare batches on it; a manager can't open that page, so theirs opens the list.
+    const { batch_id } = (await (await fetch(`${MOCK}/rest/v1/rpc/home_report`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()).batch;
+    const batchCard = OWNER ? `/sales/report?batch=${batch_id}` : "/restock?view=batches";
+    same(`Next batch opens Stock; this batch opens ${OWNER ? "Compare batches, and says so" : "Stock → Batches"}`, [h.next.href, h.batch.href, h.batch.go], ["/restock", batchCard, OWNER ? "Compare batches" : ""]);
     check("the month says what its last two figures are, and nothing in it is a button", h.month.taps === 0 && h.month.hints.join(" | ") === "Money in from sales, minus stock and running costs paid | What buyers owe, counted in days of sales", h.month.hints.join(" | "));
     same(want.due ? "the Weekly review is due on a Monday" : "the Weekly review isn't due on a Thursday", h.weekly, want.due ? "Weekly reviewdue" : "Weekly review");
     const said = flat(await page.locator("main").innerText());
@@ -388,14 +374,14 @@ const fit = (page) => page.evaluate(() => {
 
     // Every link on the page, and where it lands (once for each page or card).
     const links = await page.locator("main a").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-    same("Home's links", links, [...[...want.todo, ...want.rest].map((t) => t[2]), ...TILE_LINKS, "/restock", "/restock?view=batches", "/sales/scorecard"]);
+    same("Home's links", links, [...[...want.todo, ...want.rest].map((t) => t[2]), ...TILE_LINKS, "/restock", batchCard, "/sales/scorecard"]);
     const [can, why] = want.pay;
     for (const href of [...new Set(links)]) {
       await page.goto(`${B}/`);
       const link = page.locator(`main a[href="${href}"]`).first();
       if (!(await link.isVisible())) await more.click();
       const x = await tap(link, href);
-      check(`tapping ${href} lands on ${LANDS[href].join(", ")}`, lands(href, x), JSON.stringify(x));
+      check(`tapping ${href} lands on ${landing(href).join(", ")}`, lands(href, x), JSON.stringify(x));
       if (href === "/sales/pnl#distributions") {
         const money = flat(await page.locator("main").innerText());
         check(`Money says the same: Can pay out ${can}`, new RegExp(`Can pay out ${can.replace(/[₱,]/g, "\\$&")} ${why}`, "i").test(money), money.slice(0, 260));
@@ -496,7 +482,7 @@ const fit = (page) => page.evaluate(() => {
       [MINT, "XBLACK MAX Pods · Mint", "Stock", "", "Back to Stock /inventory"], ["/collectibles", "Owed by buyers", "Owed", "", ""], ["/settings", "Settings", "Settings", "", ""], ["/help", "Help", "", "Help: Handbook", ""],
     ] : [
       ["/", "Home", "Home", "", ""], ["/sell", "Sell", "Sell", "", ""],
-      ["/sales", "Sales", "Sales", "Sales: Today", ""], ["/sales/pnl", "Money", "Sales", "Sales: Money", ""], ["/restock/expenses", "Expenses", "Sales", "Sales: Money", "Back to Money /sales/pnl"], ["/sales/reports", "Reports", "Sales", "Sales: Reports", ""],
+      ["/sales", "Sales", "Sales", "Sales: Today", ""], ["/sales/pnl", "Money", "Sales", "Sales: Money", ""], ["/restock/expenses", "Expenses", "Sales", "Sales: Expenses", ""], ["/sales/reports", "Reports", "Sales", "Sales: Reports", ""],
       ["/inventory", "On the shelf", "Stock", "Stock: On the shelf", ""], ["/restock", "Next batch", "Stock", "Stock: Next batch", ""], ["/restock?view=batches", "Batches", "Stock", "Stock: Batches", ""],
       ["/restock/order", "Order stock", "Stock", "", "Back to Next batch /restock"], ["/restock/receive", "Receive batch", "Stock", "", "Back to Next batch /restock"], [BATCH_1, "Batch 1", "Stock", "", "Back to batches /restock?view=batches"],
       [MINT, "XBLACK MAX Pods · Mint", "Stock", "", "Back to Stock /inventory"], ["/inventory/new", "Add product", "Stock", "", "Back to Stock /inventory"], ["/inventory/import", "Import products", "Stock", "", "Back to Stock /inventory"],
@@ -522,7 +508,7 @@ const fit = (page) => page.evaluate(() => {
 
     // Pages this role can't open: who they are for, and the way back to Sell. The other roles' figures are never asked for.
     const BOSSES = "owners and managers";
-    const CLOSED = [["/activity", "Activity log", "The activity log", "the owner", ""], ["/sales/report", "Batch report", "The batch report", "the owner", "Sales"], ...(STAFF ? [
+    const CLOSED = [["/activity", "Activity log", "The activity log", "the owner", ""], ["/sales/report", "Compare batches", "Comparing batches", "the owner", "Sales"], ...(STAFF ? [
       ["/sales/pnl", "Money", "This page", BOSSES, "Sales"], ["/sales/pnl?view=pl", "Profit & loss", "This page", BOSSES, "Sales"], ["/sales/reports", "Reports", "This page", BOSSES, "Sales"], ["/restock/expenses", "Expenses", "This page", BOSSES, "Sales"],
       ["/sales/scorecard", "Weekly review", "The weekly review", BOSSES, "Sales"], ["/sales/opportunity", "Empty shelves", "This report", BOSSES, "Sales"], ["/sales/risk", "Risks", "This report", BOSSES, "Sales"], ["/sales/dashboard", "Trends", "This report", BOSSES, "Sales"],
       ["/restock", "Next batch", "This page", BOSSES, "Stock"], ["/restock?view=batches", "Batches", "This page", BOSSES, "Stock"], ["/restock/order", "Order stock", "Ordering stock", BOSSES, "Stock"], ["/restock/receive", "Receive batch", "Receiving stock", BOSSES, "Stock"],
@@ -551,11 +537,11 @@ const fit = (page) => page.evaluate(() => {
     }
 
     // The sub-menus, tapped.
-    for (const [first, names] of [["/sales", [["Money", "/sales/pnl", "Money"], ["Reports", "/sales/reports", "Reports"], ["Today", "/sales", "Sales"]]], ["/inventory", [["Next batch", "/restock", "Next batch"], ["Batches", "/restock?view=batches", "Batches"], ["On the shelf", "/inventory", "On the shelf"]]]]) {
+    for (const [first, names] of [["/sales", [["Money", "/sales/pnl", "Money"], ["Expenses", "/restock/expenses", "Expenses"], ["Reports", "/sales/reports", "Reports"], ["Today", "/sales", "Sales"]]], ["/inventory", [["Next batch", "/restock", "Next batch"], ["Batches", "/restock?view=batches", "Batches"], ["On the shelf", "/inventory", "On the shelf"]]]]) {
       await page.goto(B + first);
       const menu = page.locator("main nav.segmented");
       const label = first === "/sales" ? "Sales" : "Stock";
-      same(`${label}'s sub-menu`, [await menu.getAttribute("aria-label"), ...(await menu.locator("a").allTextContents()).map(flat)], [label, ...(first === "/sales" ? ["Today", "Money", "Reports"] : ["On the shelf", "Next batch", "Batches"])]);
+      same(`${label}'s sub-menu`, [await menu.getAttribute("aria-label"), ...(await menu.locator("a").allTextContents()).map(flat)], [label, ...(first === "/sales" ? ["Today", "Money", "Expenses", "Reports"] : ["On the shelf", "Next batch", "Batches"])]);
       for (const [name, href, title] of names) {
         await menu.getByRole("link", { name, exact: true }).click();
         await page.waitForURL(B + href);
@@ -563,41 +549,65 @@ const fit = (page) => page.evaluate(() => {
         same(`${label} → ${name}`, [await h1(), await subLit(), await lit(), await tab(title)], [title, name, label, title]);
       }
     }
-    // Money → Expenses and back.
-    await page.goto(`${B}/sales/pnl`);
-    await page.locator('main a[href="/restock/expenses"]').click();
-    await page.waitForURL(`${B}/restock/expenses`);
-    await page.locator("h1", { hasText: "Expenses" }).waitFor();
-    await page.getByRole("link", { name: "Back to Money" }).click();
-    await page.waitForURL(`${B}/sales/pnl`);
-    await page.locator("h1", { hasText: "Money" }).waitFor();
-    check("Money → Expenses, and Back to Money", (await subLit()) === "Money");
+    // Add expense at the top of Money and of Expenses: the form, open, on Expenses.
+    for (const p of ["/sales/pnl", "/restock/expenses"]) {
+      await page.goto(B + p);
+      await page.locator(".topbar").getByRole("link", { name: "Add expense" }).click();
+      await page.waitForURL(`${B}/restock/expenses?add=1`);
+      await page.getByRole("form", { name: "Add expense" }).waitFor();
+      same(`${p}: Add expense at the top opens the form on Expenses`, [await h1(), await subLit(), await lit()], ["Expenses", "Expenses", "Sales"]);
+    }
+    // Stock → Batches: Compare batches beside the list, for the owner (managers can't open it).
+    await page.goto(`${B}/restock?view=batches`);
+    const compare = page.locator("main section a", { hasText: "Compare batches" });
+    if (OWNER) {
+      await compare.click();
+      await page.waitForURL(`${B}/sales/report`);
+      await page.locator("h1", { hasText: "Compare batches" }).waitFor();
+      same("Stock → Batches: Compare batches opens it", await place(), ["Compare batches", "Sales", "Sales: Reports", "Back to Reports /sales/reports"]);
+    } else check("Stock → Batches: no Compare batches for a manager", (await page.locator('main a[href^="/restock/batches/"]').count()) > 0 && (await compare.count()) === 0);
 
     // Reports: the list with the question each answers, each row's page, and its way back.
     const monday = new Date(Date.now() + 8 * 3600e3).getUTCDay() === 1;
     const LIST = [["Every week", [["Weekly review", "How did the week or month go, and what to do", "/sales/scorecard"], ["Empty shelves", "What sold-out days cost, and why", "/sales/opportunity"], ["Risks", "What could go wrong next, in pesos", "/sales/risk"]]],
-      ["The books", [["Profit & loss", "Did we make a profit?", "/sales/pnl?view=pl"], ["Cash flow", "Where the cash went", "/sales/pnl?view=cash"], ["Balance", "What we have and what we owe", "/sales/pnl?view=balance"], ["Profit by batch", "What each batch earned, and the split", "/sales/pnl?view=batches"],
-        ...(OWNER ? [["Batch report", "One batch against the last", "/sales/report"]] : [])]],
-      ["Sales", [["Trends", "Charts, best and slowest sellers, busy times", "/sales/dashboard"]]]];
+      ["Batches", [...(OWNER ? [["Compare batches", "Is this batch doing better than the last?", "/sales/report"]] : []), ["Profit by batch", "What each batch earned, and the split", "/sales/pnl?view=batches"]]],
+      ["The books", [["Profit & loss", "Did we make a profit?", "/sales/pnl?view=pl"], ["Cash flow", "Where the cash went", "/sales/pnl?view=cash"], ["Balance", "What we have and what we owe", "/sales/pnl?view=balance"]]],
+      ["Sales", [["Best sellers", "What sells most, and what sells slowest", "/sales/dashboard#best-sellers"], ["Trends", "Sales charts and busy times", "/sales/dashboard"]]]];
     await page.goto(`${B}/sales/reports`);
     const list = await page.locator("main section").evaluateAll((els) => els.map((s) => [s.querySelector("h2").textContent, [...s.querySelectorAll("a")].map((a) => [a.querySelector(".list-row__title > span").textContent, a.querySelector(".list-row__meta").textContent, a.getAttribute("href")])]));
-    same(`Reports: ${LIST.flatMap(([, rows]) => rows).length} rows in three groups${OWNER ? "" : ", without the owner's Batch report"}, each with the question it answers`, list, LIST);
+    same(`Reports: ${LIST.flatMap(([, rows]) => rows).length} rows in four groups${OWNER ? "" : ", without the owner's Compare batches"}, each with the question it answers`, list, LIST);
     same(`the Weekly review is ${monday ? "due: it is Monday" : "not marked due: it isn't Monday"}`, (await page.locator("main .chip").allTextContents()).join(), monday ? "due" : "");
     for (const [name, , href] of LIST.flatMap(([, rows]) => rows)) {
       await page.goto(`${B}/sales/reports`);
       await page.locator(`main section a[href="${href}"]`).click();
       await page.waitForURL(B + href);
-      await page.locator("h1", { hasText: name }).waitFor({ timeout: 20000 });
-      const got = [...(await place()), await tab(name), await page.locator("main .notice--danger").count()];
+      // Best sellers is a list on Trends: it opens with that list right under the top bar.
+      const title = name === "Best sellers" ? "Trends" : name;
+      await page.locator("h1", { hasText: title }).waitFor({ timeout: 20000 });
+      const got = [...(await place()), await tab(title), await page.locator("main .notice--danger").count()];
+      if (title !== name) {
+        const top = () => page.locator("#best-sellers").evaluate((e) => Math.round(e.getBoundingClientRect().top - document.querySelector(".topbar").getBoundingClientRect().bottom));
+        for (let i = 0; i < 30 && Math.abs(await top()) > 40; i++) await page.waitForTimeout(100);
+        const space = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - Math.round(scrollY));
+        check("Reports → Best sellers opens Trends at that list", Math.abs(await top()) <= 40 || (space <= 1 && (await top()) < 500), `${await top()} px under the top bar, ${space} px left to scroll`);
+      }
       await page.getByRole("link", { name: "Back to Reports" }).click();
       await page.waitForURL(`${B}/sales/reports`);
       await page.locator("h1", { hasText: "Reports" }).waitFor();
-      same(`Reports → ${name} opens it, and ‹ Reports goes back`, got, [name, "Sales", "Sales: Reports", "Back to Reports /sales/reports", name, 0]);
+      same(`Reports → ${name} opens it, and ‹ Reports goes back`, got, [title, "Sales", "Sales: Reports", "Back to Reports /sales/reports", title, 0]);
     }
 
     // A small phone, then the side menu on a computer.
+    for (const width of [320, 360, 390]) {
+      const p = await open(width);
+      await p.goto(`${B}/restock/expenses`);
+      const x = await p.locator("main nav.segmented").evaluate((nav) => ({ over: nav.scrollWidth - nav.clientWidth, room: [...nav.querySelectorAll("a")].map((a) => {
+        const r = document.createRange(); r.selectNodeContents(a.firstChild); const t = r.getBoundingClientRect(), b = a.getBoundingClientRect(); return Math.round(Math.min(t.left - b.left, b.right - t.right)); }) }));
+      check(`${width} px: the four words of the Sales switch stay clear of their frames`, x.over <= 0 && x.room.length === 4 && Math.min(...x.room) >= 4, JSON.stringify(x));
+      await p.context().close();
+    }
     const small = await open(360);
-    for (const p of ["/sales", "/sales/reports", "/inventory", "/restock?view=batches"]) {
+    for (const p of ["/sales", "/restock/expenses", "/sales/reports", "/inventory", "/restock?view=batches"]) {
       await small.goto(B + p);
       const f = await fit(small);
       const low = await small.locator(".tabbar a, main nav.segmented a, main .report-row, .topbar--back > a").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).map((e) => `${e.textContent.trim()} ${Math.round(e.getBoundingClientRect().height)}`));

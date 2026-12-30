@@ -122,7 +122,7 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
           {view === "next" ? (
             <NextBatchView supabase={supabase} />
           ) : (
-            <BatchesView supabase={supabase} expense={sp.expense} removed={sp.order === "removed"} />
+            <BatchesView supabase={supabase} compare={can(profile, "seeReports")} expense={sp.expense} removed={sp.order === "removed"} />
           )}
         </div>
       </Main>
@@ -403,7 +403,13 @@ function Profit({ cents }: { cents: number }) {
   return <span className={cents < 0 ? "text-alert" : undefined}>{<Money cents={cents} />}</span>;
 }
 
-async function BatchesView({ supabase, expense, removed }: { supabase: ServerSupabase; expense?: string; removed?: boolean }) {
+async function BatchesView({ supabase, compare, expense, removed }: {
+  supabase: ServerSupabase;
+  /** Compare batches is the owner's. */
+  compare: boolean;
+  expense?: string;
+  removed?: boolean;
+}) {
   const [{ list, expenses, error }, { statements, error: statementsError }, settingsRes] = await Promise.all([
     loadBatches(supabase),
     loadBatchStatements(supabase),
@@ -495,7 +501,11 @@ async function BatchesView({ supabase, expense, removed }: { supabase: ServerSup
             <h2 className="eyebrow" id="batches-t">
               Batches
             </h2>
-            <span className="section-head__count num">{list.filter((b) => b.batch.id !== null).length}</span>
+            {compare ? (
+              <Link href="/sales/report">Compare batches</Link>
+            ) : (
+              <span className="section-head__count num">{list.filter((b) => b.batch.id !== null).length}</span>
+            )}
           </div>
           <p className="t-sm muted">
             Sales are matched to batches first in, first out: the oldest pieces on the shelf sell first.

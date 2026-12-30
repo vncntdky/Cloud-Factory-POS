@@ -1,4 +1,5 @@
-// End-to-end: expenses, added from Stock → Batches, from Money → Expenses and from Reports → Profit by batch; the filter,
+// End-to-end: expenses, added from Stock → Batches, from the top of Sales → Money and of Sales → Expenses, and from Reports →
+// Profit by batch; the filter,
 // removing one, and Paid from (money out of GCash can't be more than it holds).
 const { chromium } = require("playwright");
 const b64url = (s) => Buffer.from(s).toString("base64url");
@@ -16,7 +17,8 @@ const B = "http://127.0.0.1:3100";
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const add = async (charge, category, amount, note) => {
-    await page.getByRole("button", { name: "Add expense" }).click();
+    // A button that opens the form where it is; on Sales → Expenses the one at the top of the page.
+    await page.getByRole("button", { name: "Add expense" }).or(page.locator(".topbar").getByRole("link", { name: "Add expense" })).click();
     await page.selectOption("#exp-batch", charge === "General" ? "" : { label: charge });
     await page.selectOption("#exp-category", category);
     await page.fill("#exp-amount", amount);
@@ -24,7 +26,7 @@ const B = "http://127.0.0.1:3100";
     await page.getByRole("button", { name: "Save expense" }).click();
   };
 
-  // 1. From Stock → Batches. Its sub-menu has no Expenses any more: that is on Money (below).
+  // 1. From Stock → Batches. Its sub-menu has no Expenses any more: that is under Sales (below).
   await page.goto(`${B}/restock?view=batches`);
   const subMenu = async (label) => (await page.locator(`nav.segmented[aria-label="${label}"] a`).evaluateAll((els) =>
     els.map((a) => `${a.innerText.trim()} ${a.getAttribute("href")}${a.getAttribute("aria-current") === "page" ? " (lit)" : ""}`))).join(" | ");
@@ -37,17 +39,58 @@ const B = "http://127.0.0.1:3100";
   check("it's charged to Batch 1", log.some((l) => l.rpc === "add_expense" && l.body.p.batch_id === "bbbbbbbb-0000-4000-8000-000000000001" && l.body.p.amount_cents === 30000));
   await page.screenshot({ path: __dirname + "/shots/exp-batches.png", fullPage: true });
 
-  // 2. Money → Expenses: general expense, filter, list
+  // 2. Sales → Money: Add expense at the top opens the form, ready to fill in, on Expenses. Then a general expense, the
+  // list and the filter.
+  const top = page.locator(".topbar").getByRole("link", { name: "Add expense" });
+  const form = page.getByRole("form", { name: "Add expense" });
+  const onScreen = async (l) => { const b = await l.boundingBox(); return !!b && b.y >= 0 && b.y + b.height <= 844 - 76; };
   await page.goto(`${B}/sales/pnl`);
-  await page.getByRole("link", { name: /^Expenses/ }).click();
+  let sales = await subMenu("Sales");
+  check("Money: Add expense at the top, and Expenses in the Sales switch, both on the first screen", sales === "Today /sales | Money /sales/pnl (lit) | Expenses /restock/expenses | Reports /sales/reports"
+    && (await onScreen(top)) && (await onScreen(page.locator('nav[aria-label="Sales"] a[href="/restock/expenses"]'))), sales);
+  await top.click();
+  await page.waitForURL(/\/restock\/expenses\?add=1$/, { waitUntil: "commit" });
+  await form.waitFor();
+  sales = await subMenu("Sales");
+  check("it opens the form on Expenses, with what it was for and the amount on the first screen", (await onScreen(page.locator("#exp-category"))) && (await onScreen(page.locator("#exp-amount")))
+    && sales === "Today /sales | Money /sales/pnl | Expenses /restock/expenses (lit) | Reports /sales/reports" && (await page.locator(".topbar--back").count()) === 0, sales);
+  check("while the form is open there is no second Add expense", (await page.getByText("Add expense", { exact: true }).count()) === 0);
+  await form.getByRole("link", { name: "Cancel" }).click();
   await page.waitForURL(/\/restock\/expenses$/, { waitUntil: "commit" });
-  await page.locator("#exp-filter").waitFor();
-  const sales = await subMenu("Sales");
-  check("Money → Expenses opens it, with Money lit and the way back to Money", sales === "Today /sales | Money /sales/pnl (lit) | Reports /sales/reports"
-    && (await page.getByRole("link", { name: "Back to Money" }).getAttribute("href")) === "/sales/pnl", sales);
-  await add("General", "rent", "8000", "November rent");
+  await top.waitFor();
+  check("Cancel closes it and leaves the list, with Add expense at the top again", (await form.count()) === 0 && (await onScreen(top)));
+  await page.goBack();
+  await page.waitForURL(`${B}/sales/pnl`, { waitUntil: "commit" });
+  check("Back after Cancel is Money, not the form again", (await page.locator("h1").innerText()) === "Money");
+  // With a batch picked, the form starts on that batch and comes back to its list.
+  await page.goto(`${B}/restock/expenses?batch=bbbbbbbb-0000-4000-8000-000000000001`);
+  await top.click();
+  await page.waitForURL(/batch=bbbbbbbb-0000-4000-8000-000000000001&add=1$/, { waitUntil: "commit" });
+  await form.waitFor();
+  check("with Batch 1 picked, the form starts on Batch 1", (await page.locator("#exp-batch option:checked").innerText()) === "Batch 1 · Cloud Supply");
+  await form.getByRole("link", { name: "Cancel" }).click();
+  await page.waitForURL(/\/restock\/expenses\?batch=bbbbbbbb-0000-4000-8000-000000000001$/, { waitUntil: "commit" });
+  await page.goto(`${B}/restock/expenses`);
+  // The form stays open, with what was typed, while the list under it changes; saved, it is closed, and Back is Money.
+  await page.goto(`${B}/sales/pnl`);
+  await top.click();
+  await page.waitForURL(/\/restock\/expenses\?add=1$/, { waitUntil: "commit" });
+  await page.selectOption("#exp-category", "rent");
+  await page.fill("#exp-amount", "8000");
+  await page.fill("#exp-note", "November rent");
+  await page.selectOption("#exp-filter", "bbbbbbbb-0000-4000-8000-000000000001");
+  await page.waitForURL(/batch=bbbbbbbb-0000-4000-8000-000000000001&add=1$/, { waitUntil: "commit" });
+  // The list picked shows once the page has come in.
+  await page.waitForFunction(() => document.querySelector("#exp-filter").value.startsWith("bbbbbbbb"));
+  await page.selectOption("#exp-filter", "");
+  await page.waitForURL(/\/restock\/expenses\?add=1$/, { waitUntil: "commit" });
+  await page.waitForFunction(() => document.querySelector("#exp-filter").value === "");
+  const typed = [await page.inputValue("#exp-category"), await page.inputValue("#exp-amount"), await page.inputValue("#exp-note"), await page.inputValue("#exp-batch")].join(" | ");
+  check("picking another list keeps the form open, with what was typed", typed === "rent | 8000 | November rent | ", typed);
+  await page.getByRole("button", { name: "Save expense" }).click();
   await page.waitForURL(/\/restock\/expenses\?expense=added/, { waitUntil: "commit" });
   await page.getByText("Expense saved.").waitFor();
+  check("saved: the form is closed and the list shows", (await form.count()) === 0 && (await onScreen(top)));
   let rows = await page.locator("ul.list > li").allInnerTexts();
   check("expenses page lists both, with where they're charged", rows.some((x) => /Rent/.test(x) && /General/.test(x) && /₱8,000/.test(x)) && rows.some((x) => /Other expenses/.test(x) && /Batch 1 · Cloud Supply/.test(x) && /₱300/.test(x)), rows.map((x) => x.replace(/\s+/g, " ")).join(" | "));
   check("total ₱8,300, general ₱8,000", /₱8,300/.test(await page.locator(".kpi").nth(0).innerText()) && /₱8,000/.test(await page.locator(".kpi").nth(2).innerText()));
@@ -82,7 +125,8 @@ const B = "http://127.0.0.1:3100";
 
   // 5. Paid from: Cash for most expenses; Payment fees switch it to GCash (until someone picks). Money out of GCash
   // can't be more than GCash holds in the records (₱600 in the mock).
-  await page.getByRole("button", { name: "Add expense" }).click();
+  await top.click();
+  await form.waitFor();
   const from = page.getByRole("radiogroup", { name: "Paid from" });
   const picked = async () => (await from.locator("[aria-checked=true]").allInnerTexts()).join("");
   check("a new expense is paid from Cash (the register)", (await picked()) === "Cash" && (await from.getByRole("radio").allInnerTexts()).join(" · ") === "Cash · GCash · Maya · Bank");

@@ -484,7 +484,7 @@ export default async function TrendsPage({
       </div>
 
       <div className="dash-grid">
-        <section className="card stack" aria-labelledby="best-t">
+        <section className="card stack" id="best-sellers" aria-labelledby="best-t">
           <div className="card__head">
             <h2 className="card__title" id="best-t">
               Best sellers

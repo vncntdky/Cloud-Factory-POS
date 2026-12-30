@@ -41,7 +41,7 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <Topbar title="Add product" backHref="/inventory" backLabel="Back to inventory" />
+      <Topbar title="Add product" backHref="/inventory" backLabel="Back to Stock" />
       <Main>
         <div className="stack stack-6 narrow">
           {prev && (

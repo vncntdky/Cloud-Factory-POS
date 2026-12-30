@@ -14,6 +14,7 @@ import { LinkPending } from "@/components/LinkPending";
 import { Main } from "@/components/Main";
 import { Topbar } from "@/components/Topbar";
 import { isOwner, requireActiveStaff, type ServerSupabase } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 import { WEEKLY_REVIEW_HREF, asOfText, month, nextBatch, readHome, readToday, thisBatch, tiles, toDo } from "@/lib/home";
 import { isReviewDay } from "@/lib/scorecard";
 import { manilaToday } from "@/lib/time";
@@ -98,7 +99,7 @@ export async function HomeScreen() {
             {(batch || !home) && (
               <section className="home__batch" aria-labelledby="home-batch-t">
                 {batch ? (
-                  <ThisBatch view={batch} titleId="home-batch-t" />
+                  <ThisBatch view={batch} titleId="home-batch-t" compare={can(profile, "seeReports")} />
                 ) : (
                   <CouldNotLoad title="This batch" titleId="home-batch-t" />
                 )}

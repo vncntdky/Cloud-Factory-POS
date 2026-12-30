@@ -230,9 +230,9 @@ export default async function BatchPage({
         backLabel="Back to batches"
         actions={
           can(profile, "seeReports") && batch.id && batch.batch_no !== null ? (
-            <Link className="btn btn--secondary btn--sm" href={`/sales/report?batch=${batch.id}`} aria-label={`${title} report`}>
+            <Link className="btn btn--secondary btn--sm" href={`/sales/report?batch=${batch.id}`} aria-label={`Compare ${title}`}>
               <Icon name="chart" />
-              Report
+              Compare
             </Link>
           ) : undefined
         }

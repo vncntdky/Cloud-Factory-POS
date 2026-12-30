@@ -13,7 +13,7 @@ const loadedImg = (img) =>
 // The pages' old names (before Home and the five buttons, 25 Dec): none may be left in Help. "Safe to distribute" stays as
 // one word that says it is now Can pay out.
 const OLD_NAMES = [/\bFinance\b/, /\bDashboard\b/, /Scorecard/i, /Opportunity cost/i, /Collectibles/i, /Restock\s*→/, /Restock's/, /\bRisk →/,
-  /Inventory\s*→/, /inventory reserve/i, /\bdistribut/i, /Suggested payout/i, /Hold for the next batch/i, /All money\b/];
+  /Inventory\s*→/, /Money → Expenses/, /batch(?:'s|’s)? report/i, /inventory reserve/i, /\bdistribut/i, /Suggested payout/i, /Hold for the next batch/i, /All money\b/];
 const oldNames = (text) => {
   const t = text.replace(/\s+/g, " ").replace(/Safe to distribute/g, "");
   return OLD_NAMES.filter((re) => re.test(t)).map((re) => { const i = t.search(re); return `…${t.slice(Math.max(0, i - 30), i + 40)}…`; });
@@ -59,10 +59,10 @@ const tabText = (page) =>
     check(`${label}: the screens list has every page by its name in the menu`,
       screens.join("|") === (ROLE === "cashier"
         ? "Sell /sell|Sales → Today /sales|Stock (On the shelf) /inventory|Owed /collectibles|Settings /settings"
-        : "Home /|Sell /sell|Sales → Today /sales|Sales → Money /sales/pnl|Sales → Money → Expenses /restock/expenses|Sales → Reports /sales/reports|"
+        : "Home /|Sell /sell|Sales → Today /sales|Sales → Money /sales/pnl|Sales → Expenses /restock/expenses|Sales → Reports /sales/reports|"
           + "Reports → Weekly review /sales/scorecard|Reports → Empty shelves /sales/opportunity|Reports → Risks /sales/risk|"
-          + "Reports → Profit & loss /sales/pnl?view=pl|Reports → Cash flow /sales/pnl?view=cash|Reports → Balance /sales/pnl?view=balance|"
-          + "Reports → Profit by batch /sales/pnl?view=batches|Reports → Batch report /sales/report|Reports → Trends /sales/dashboard|"
+          + "Reports → Compare batches /sales/report|Reports → Profit by batch /sales/pnl?view=batches|"
+          + "Reports → Profit & loss /sales/pnl?view=pl|Reports → Cash flow /sales/pnl?view=cash|Reports → Balance /sales/pnl?view=balance|Reports → Trends /sales/dashboard|"
           + "Stock (On the shelf) /inventory|Stock → Next batch /restock|Stock → Batches /restock?view=batches|Owed /collectibles|Settings /settings|"
           + "Activity log /activity"), screens.join(" | "));
     const oldGuide = oldNames(await tabText(page));
@@ -276,6 +276,18 @@ const tabText = (page) =>
       check(`360 ${scheme}: Planning, every topic open, no sideways scroll`,
         !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
       await page.screenshot({ path: `${DIR}/shots/help-${ROLE}-360-${scheme}-planning.png`, fullPage: true });
+      await ctx.close();
+    }
+    // SOPs on the narrowest phones: every mark of "Who does what" is on the screen, Staff's too.
+    for (const width of [320, 360]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 700 } });
+      await ctx.addCookies([{ name: "sb-127-auth-token", value: "base64-" + b64url(JSON.stringify(session)), domain: "127.0.0.1", path: "/" }]);
+      const page = await ctx.newPage();
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`${B}/help?tab=sops`);
+      await page.locator("#who-t").waitFor();
+      const fits = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, table: Math.round(document.querySelector(".help-who table").getBoundingClientRect().right), box: Math.round(document.querySelector(".help-who").getBoundingClientRect().right) }));
+      check(`${width}: Who does what fits the screen`, fits.page <= width && fits.table <= fits.box, JSON.stringify(fits));
       await ctx.close();
     }
   }

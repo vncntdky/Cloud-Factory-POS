@@ -18,9 +18,11 @@
 --    fund_odds is now the plain average of three runs: a slow, a usual and a fast week (money_weeks: buyers take 1.5, 1 and
 --    0.75 times their usual days to pay; the shelf sells at 0.6, 1 and 1.4 times its pace). Each run is the exact sum it
 --    was, renamed fund_odds_week. The plan, Risk and fund_on_pickup_at all ask fund_odds, so all of them follow.
+-- 3. Pods and devices can come in batches of their own. The current batch is the last one with pods; the devices' pace,
+--    cost and list follow the last batch that brought devices (plan_batches). Days with none on the shelf don't slow a pace.
 --
--- batch_range_at and batch_plan_at are copies of their latest versions with the changes marked "(25 Dec)". Everything here
--- is internal and returns no buyer's name.
+-- batch_range_at, batch_plan_at and plan_split_at are copies of their latest versions with the changes marked "(25 Dec)".
+-- Everything here is internal and returns no buyer's name.
 
 -- ───────── How much the pods sold a day swing ─────────
 -- The full days up to yesterday (Manila) that began with pods on the shelf, and the swing over them. The shelf at midnight
@@ -162,16 +164,17 @@ begin
 end;
 $$;
 
--- The days the shelf is empty, on average, before a delivery that comes p_lo to p_hi days from now: over the wait, in 40
--- slices, the chance the pods are gone × the chance it isn't here yet.
+-- The days the shelf is empty, on average, before a delivery that comes p_lo to p_hi days from now: with no pods left, the
+-- delivery's average; else over the wait, in 40 slices, the chance the pods are gone × the chance it isn't here yet.
 create function public.pods_empty_days(p_pods numeric, p_pace float8, p_swing float8, p_seen int,
                                        p_lo float8, p_usual float8, p_hi float8)
 returns float8
 language sql immutable set search_path = ''
 as $$
-  select sum(public.pods_gone_by(p_pods, s.t, p_pace, p_swing, p_seen)
-             * (1 - public.risk_tri_cdf(s.t, p_lo, p_usual, p_hi))) * p_hi / 40
-    from (select p_hi * (i - 0.5) / 40 as t from generate_series(1, 40) i) s
+  select case when p_pods <= 0 then public.risk_tri_excess(0, p_lo, p_usual, p_hi) else (
+    select sum(public.pods_gone_by(p_pods, s.t, p_pace, p_swing, p_seen)
+               * (1 - public.risk_tri_cdf(s.t, p_lo, p_usual, p_hi))) * p_hi / 40
+      from (select p_hi * (i - 0.5) / 40 as t from generate_series(1, 40) i) s) end
 $$;
 
 -- ───────── The money odds over a slow, a usual and a fast week ─────────
@@ -422,6 +425,73 @@ begin
 end;
 $$;
 
+-- ───────── Devices that come in a batch of their own ─────────
+
+-- The batches a kind is planned from (internal): their products, costs and prices. The current batch (p_arrived = when it
+-- came) and any since. When none of those brought the kind, the last batch that did, and those since: which of two parcels
+-- comes first must not decide whether devices are ordered.
+create function public.plan_batches(p_at timestamptz, p_arrived timestamptz, p_kind text)
+returns setof uuid
+language sql stable set search_path = ''
+as $$
+  with a as (select m.batch_id, min(m.created_at) as at, bool_or(public.product_kind(p.category_id) = p_kind) as brought
+               from public.stock_movements m join public.products p on p.id = m.product_id
+              where m.batch_id is not null and m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= p_at
+              group by m.batch_id)
+  select a.batch_id from a where a.at >= least(p_arrived, (select max(x.at) from a x where x.brought))
+$$;
+
+-- As before (20261130010000_batch_plan.sql), but the products come from plan_batches, and a product's speed leaves out all
+-- the days it stood empty since the current batch came (before: only those since it last ran out).
+create or replace function public.plan_split_at(p_at timestamptz, p_batch uuid, p_arrived timestamptz, p_kind text, p_n int)
+returns table (product_id uuid, product text, line text, qty int, on_hand int, unit_cost_cents int)
+language sql stable set search_path = ''
+as $$
+  with src as materialized (select p_batch as batch_id union select b from public.plan_batches(p_at, p_arrived, p_kind) b),
+  g0 as (
+    select p.id, btrim(p.name) || coalesce(' · ' || nullif(btrim(p.variant), ''), '') as product,
+           coalesce(c.name, nullif(btrim(p.brand), ''), btrim(p.name)) as line, pc.cost_cents,
+           greatest(0, coalesce((select sum(m.delta) from public.stock_movements m
+                                  where m.product_id = p.id and m.created_at <= p_at), 0))::int as on_hand
+      from public.products p
+      left join public.categories c on c.id = p.category_id
+      left join public.product_costs pc on pc.product_id = p.id
+     where p.active and public.product_kind(p.category_id) = p_kind
+       and exists (select 1 from public.stock_movements m
+                    where m.batch_id in (select src.batch_id from src) and m.product_id = p.id and m.kind in ('opening', 'restock')
+                      and m.delta > 0 and m.created_at <= p_at)
+  ),
+  sold as (select l.product_id, sum(l.qty) as sold, max(l.at) as last_at
+             from public.plan_sale_lines_at(p_at) l where l.at >= p_arrived group by l.product_id),
+  -- how long each stood empty since the batch came. A batch's own pieces are entered a moment apart: a gap over within the
+  -- hour is none, so its flavours start level
+  lv as (select x.product_id, x.at as s, coalesce(lead(x.at) over w, p_at) as e, sum(x.delta) over w as lvl
+           from (select m.product_id, m.created_at as at, m.id, m.delta from public.stock_movements m
+                  where m.created_at <= p_at and m.product_id in (select g0.id from g0)
+                 union all select g0.id, p_arrived, null, 0 from g0) x
+         window w as (partition by x.product_id order by x.at, x.id nulls first)),
+  gone as (select lv.product_id, sum(extract(epoch from lv.e - greatest(lv.s, p_arrived))) as secs
+             from lv where lv.lvl <= 0 and lv.e > p_arrived + interval '1 hour' group by lv.product_id),
+  g as (select g0.*, coalesce(s.sold, 0)::numeric as sold, s.last_at,
+               greatest(0, (extract(epoch from p_at - p_arrived) - coalesce(o.secs, 0)) / 86400)::numeric as days_on
+          from g0 left join sold s on s.product_id = g0.id left join gone o on o.product_id = g0.id),
+  r as (select g.line, sum(g.sold) / nullif(sum(g.days_on), 0) as rbar from g group by g.line),
+  sp as (select g.*, (g.sold + 7 * coalesce(r.rbar, 0)) / (g.days_on + 7) as speed from g join r on r.line = g.line),
+  sh as (select sp.*, case when sum(sp.speed) over () > 0 then sp.speed / sum(sp.speed) over ()
+                           else 1.0 / count(*) over () end as share,
+                sum(sp.on_hand) over () as tot_on
+           from sp),
+  w0 as (select sh.*, greatest(0, sh.share * (p_n + sh.tot_on) - sh.on_hand) as want0 from sh),
+  w as (select w0.*, case when sum(w0.want0) over () > 0 then w0.want0 * p_n / sum(w0.want0) over () else 0 end as want
+          from w0),
+  b as (select w.*, floor(w.want) as base,
+               row_number() over (order by round(w.want - floor(w.want), 9) desc, coalesce(w.last_at, p_at), w.product, w.id) as rk,
+               p_n - sum(floor(w.want)) over () as extra
+          from w)
+  select b.id, b.product, b.line, (b.base + case when b.rk <= b.extra then 1 else 0 end)::int, b.on_hand, b.cost_cents
+    from b
+$$;
+
 -- ───────── The plan at a moment ─────────
 -- As before (20261130010000_batch_plan.sql), with the order-by day and the money odds of this file. New keys: target's
 -- order_at_pods, out_first_now and average_by; pace's swing and days_seen. p_cover false leaves out next.both_paid_by (one
@@ -469,7 +539,8 @@ declare
   v_nu       numeric;
   v_dev_x    numeric := 0;
   v_dev_all  numeric := 0;
-  v_dev_end  timestamptz;
+  v_dev_src  uuid[];
+  v_dev_from timestamptz;
   v_dev_out  timestamptz;
   v_tdev     numeric := 0;
   v_has_pod  boolean := false;
@@ -541,14 +612,18 @@ declare
   v_needed   int;
   v_reason   text;
 begin
-  -- ── The batches that have come in by p_at, in the order they came (arrival = first restock) ──
+  -- ── The batches that have come in by p_at, in the order they came (arrival = first restock). (25 Dec) Only those that
+  -- brought pods: the pods set the pace, and after a delivery of devices only the pods on the shelf go on selling. All of
+  -- them while none has brought any ──
   select coalesce(array_agg(a.batch_id order by a.at, a.batch_no), '{}'), coalesce(array_agg(a.batch_no order by a.at, a.batch_no), '{}'),
          coalesce(array_agg(a.at order by a.at, a.batch_no), '{}')
     into v_arr_id, v_arr_no, v_arr_at
-    from (select m.batch_id, b.batch_no, min(m.created_at) as at
-            from public.stock_movements m join public.stock_batches b on b.id = m.batch_id
+    from (select m.batch_id, b.batch_no, min(m.created_at) as at, bool_or(public.product_kind(p.category_id) = 'pod') as pods,
+                 bool_or(bool_or(public.product_kind(p.category_id) = 'pod')) over () as any_pods
+            from public.stock_movements m join public.stock_batches b on b.id = m.batch_id join public.products p on p.id = m.product_id
            where m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= p_at
-           group by m.batch_id, b.batch_no) a;
+           group by m.batch_id, b.batch_no) a
+   where a.pods or not a.any_pods;
   v_n := coalesce(array_length(v_arr_id, 1), 0);
   if v_n > 0 then
     v_cur := v_arr_id[v_n];
@@ -704,11 +779,6 @@ begin
 
     -- ── 1b. Devices ──
     if v_devs_now <= 0 then
-      select max(z.created_at) into v_dev_end
-        from (select m.created_at, m.delta, sum(m.delta) over (order by m.created_at, m.id) as lvl
-                from public.stock_movements m join public.products p on p.id = m.product_id
-               where m.created_at <= p_at and public.product_kind(p.category_id) = 'device') z
-       where z.created_at >= v_cur_at and z.lvl <= 0 and z.lvl - z.delta > 0;
       -- since when the shelf has had no device at all (the range's devices_out_since)
       select max(z.created_at) into v_dev_out
         from (select m.created_at, m.delta, sum(m.delta) over (order by m.created_at, m.id) as lvl
@@ -716,7 +786,6 @@ begin
                where m.created_at <= p_at and public.product_kind(p.category_id) = 'device') z
        where z.lvl <= 0 and z.lvl - z.delta > 0;
     end if;
-    v_tdev := greatest(0, extract(epoch from coalesce(v_dev_end, p_at) - coalesce(v_burst_end, v_cur_at)) / 86400);
     if v_life_prev is not null then
       select count(*) into v_i
         from (select min(s.created_at) as first_at
@@ -727,22 +796,35 @@ begin
        where f.first_at >= v_arr_at[v_n - 1] and f.first_at < v_cur_at;
       v_nu := v_i / v_life_prev;
     end if;
+    -- the days with a device on the shelf, after the first burst. (25 Dec) Before: to now, or to when they last ran out, so
+    -- the days without any counted too once devices came in a batch of their own, and the pace fell that minute
+    v_dev_from := case when v_nu is null then v_cur_at else coalesce(v_burst_end, v_cur_at) end;
+    select coalesce(sum(extract(epoch from x.e - greatest(x.s, v_dev_from))) / 86400, 0) into v_tdev
+      from (select m.created_at as s, coalesce(lead(m.created_at) over w, p_at) as e, sum(m.delta) over w as lvl
+              from public.stock_movements m join public.products p on p.id = m.product_id
+             where m.created_at <= p_at and public.product_kind(p.category_id) = 'device'
+            window w as (order by m.created_at, m.id)) x
+     where x.lvl > 0 and x.e > v_dev_from;
 
+    -- (25 Dec) devices are planned from the last batches that brought them, which may not be the pods' current batch
+    v_dev_src := array(select public.plan_batches(p_at, v_cur_at, 'device'));
     select bool_or(public.product_kind(p.category_id) = 'pod'), bool_or(public.product_kind(p.category_id) = 'device')
       into v_has_pod, v_has_dev
       from public.products p
-     where p.active and exists (select 1 from public.stock_movements m where m.batch_id = v_cur and m.product_id = p.id
+     where p.active and exists (select 1 from public.stock_movements m where m.product_id = p.id
+                                   and (m.batch_id = v_cur or m.batch_id = any (v_dev_src) and public.product_kind(p.category_id) = 'device')
                                    and m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= p_at);
     v_has_pod := coalesce(v_has_pod, false);
     v_has_dev := coalesce(v_has_dev, false);
     v_pace_d := case when not v_has_dev then 0
-                     when v_nu is null then v_dev_all / greatest(extract(epoch from coalesce(v_dev_end, p_at) - v_cur_at) / 86400, 1)
+                     when v_nu is null then v_dev_all / greatest(v_tdev, 1)
                      else (v_dev_x + c_k * v_nu) / (v_tdev + c_k) end;
     if not v_has_pod then
       v_pace_p := 0;
     end if;
 
-    -- cost a piece and list price now, by kind (the current batch's products, weighted by the pieces it brought)
+    -- cost a piece and list price now, by kind (the products of the batches it is planned from, weighted by the pieces they
+    -- brought)
     select sum(m.delta * coalesce(pc.cost_cents, m.unit_cost_cents, 0)) filter (where public.product_kind(p.category_id) = 'pod')::numeric
              / nullif(sum(m.delta) filter (where public.product_kind(p.category_id) = 'pod'), 0),
            sum(m.delta * coalesce(pc.cost_cents, m.unit_cost_cents, 0)) filter (where public.product_kind(p.category_id) = 'device')::numeric
@@ -754,7 +836,8 @@ begin
       into v_unit_p, v_unit_d, v_list_p, v_list_d
       from public.stock_movements m join public.products p on p.id = m.product_id
       left join public.product_costs pc on pc.product_id = p.id
-     where m.batch_id = v_cur and m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= p_at and p.active;
+     where (m.batch_id = v_cur or m.batch_id = any (v_dev_src) and public.product_kind(p.category_id) = 'device')
+       and m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= p_at and p.active;
 
     -- ── 8. When the pods run out, and the order-by for the batch after those on the way ──
     if v_pace_p > 0 then
@@ -941,4 +1024,5 @@ revoke all on function public.fund_odds_week(jsonb, jsonb) from public, anon, au
 revoke all on function public.fund_odds(jsonb, jsonb) from public, anon, authenticated;
 revoke all on function public.fund_cover_day(jsonb, jsonb, numeric) from public, anon, authenticated;
 revoke all on function public.batch_range_at(jsonb) from public, anon, authenticated;
+revoke all on function public.plan_batches(timestamptz, timestamptz, text) from public, anon, authenticated;
 revoke all on function public.batch_plan_at(timestamptz, boolean) from public, anon, authenticated;

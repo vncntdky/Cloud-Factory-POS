@@ -24,6 +24,7 @@
 // BASE / MOCK override the app and mock addresses (default 127.0.0.1:3100 and :54321).
 const { chromium } = require("playwright");
 const fs = require("fs");
+const compiled = require("./compiled.js");
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
 const jwt = [b64url('{"alg":"HS256"}'), b64url(JSON.stringify({ sub: "aaaaaaaa-1111-4111-8111-000000000001", exp })), b64url("signature")].join(".");
@@ -51,24 +52,6 @@ const addsUp = (rows) => {
   const v = rows.map((r) => pesoValue(r.slice(r.lastIndexOf(" ") + 1)));
   return v.length >= 2 && v.every(Number.isFinite) && v.slice(1, -1).reduce((a, b) => a + b, v[0]) === v[v.length - 1];
 };
-/** lib/scorecard.ts's pure functions, compiled on the fly with TypeScript's own transpiler, with the modules it needs when
- *  it runs (lib/report-period, risk, format and time), for sentences no fixture reaches. */
-const loadScorecard = () => {
-  const ts = require("typescript");
-  const path = require("path");
-  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "scorecard-"));
-  try {
-    for (const f of ["scorecard", "report-period", "risk", "format", "time"]) {
-      const src = fs.readFileSync(path.join(__dirname, "..", "lib", `${f}.ts`), "utf8");
-      const out = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
-      fs.writeFileSync(path.join(dir, `${f}.js`), out.outputText);
-    }
-    return require(path.join(dir, "scorecard.js"));
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-};
-
 (async () => {
   const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
   const r = [];
@@ -150,7 +133,7 @@ const loadScorecard = () => {
   // The reasons sentence in cases no fixture reaches (madeWhy itself, on the Month fixture's shape, with the golden
   // shop's own figures): buyers paying down what they owed on either side of the gap, and parts that cancel out.
   if (ROLE === "owner" && !process.env.SC) {
-    const sc = loadScorecard();
+    const sc = compiled("scorecard");
     const base = JSON.parse(fs.readFileSync(`${__dirname}/fixtures/period_report.json`, "utf8"));
     const none = { capital_cents: 0, stock_cents: 0, owner_stock_cents: 0, costs_cents: 0, payouts_cents: 0, other_cents: 0 };
     const mk = (period, cash, why) => ({ ...base, period: { ...base.period, ...period }, cash: { ...base.cash, ...none, ...cash, why } });
@@ -457,7 +440,7 @@ const loadScorecard = () => {
   check("no buyer names", !/Zed|Buyer \d|customer_name/.test(all));
   await page.getByText("How it's worked out").click();
   check("How it's worked out opens", (await text()).includes("Weeks run Monday to Sunday"));
-  check("How it's worked out: Can pay out is the figure Home and Money have, by the same rule", (await text()).includes("Can pay out: the same figure as on Home and Money. Cash less tax, what is owed to suppliers and the next batch (its Suggested cost, or what is set aside when that is more), never above the profit kept, and ₱0 until the owner is paid back."));
+  check("How it's worked out: Can pay out is the figure Home and Money have, by the same rule", (await text()).includes("Can pay out: the same figure as on Home and Money. Cash less tax, what is owed to suppliers and the next batch (the most of its Suggested cost, its Minimum and what is set aside), never above the profit kept, and ₱0 until the owner is paid back."));
   check("How it's worked out: Late once 4 in 5 had been paid, Very late once 19 in 20 (as Help and Risks say)",
     (await text()).includes("Late once 4 in 5 had been paid, Very late once 19 in 20 had been paid and at least a week after Late (7 and 30 days until 10 are paid)."));
   await page.screenshot({ path: `${__dirname}/shots/scorecard-${ROLE}${QUARTER ? "-quarter" : ""}.png`, fullPage: true });

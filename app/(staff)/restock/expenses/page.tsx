@@ -1,6 +1,6 @@
-// Sales → Money → Expenses (owners and managers; the address is from when it sat under Restock): every expense, general
-// shop costs and those charged to a batch, newest first by month, with totals. ?batch = a batch id or "general" filters
-// the list. Add and remove expenses here; they also show in each batch's P&L and in Reports → Profit & loss.
+// Sales → Expenses (owners and managers; the address is from when it sat under Restock): every expense, general shop costs
+// and those charged to a batch, newest first by month, with totals. ?batch = a batch id or "general" filters the list,
+// ?add=1 opens the form to add one on top. Expenses also show in each batch's P&L and in Reports → Profit & loss.
 import type { Metadata } from "next";
 import { deleteBatchExpense } from "@/app/(staff)/restock/actions";
 import { CategoryFilter } from "@/components/dashboard/CategoryFilter";
@@ -11,6 +11,7 @@ import { Money } from "@/components/Money";
 import { NotAllowed } from "@/components/NotAllowed";
 import { Topbar } from "@/components/Topbar";
 import { ExpenseForm } from "@/components/restock/PnlForms";
+import { AddExpenseLink } from "@/components/finance/AddExpenseLink";
 import { EditExpense } from "@/components/finance/EditForms";
 import { SalesNav } from "@/components/sales/SalesNav";
 import { requireActiveStaff } from "@/lib/auth";
@@ -40,7 +41,7 @@ const MONTHS = [
   "December",
 ];
 
-export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ batch?: string; expense?: string }> }) {
+export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ batch?: string; expense?: string; add?: string }> }) {
   const { supabase, profile } = await requireActiveStaff();
   if (!can(profile, "editStock")) return <NotAllowed title="Expenses" what="This page" />;
   const sp = await searchParams;
@@ -64,6 +65,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const thisMonth = shown.filter((e) => e.spent_on.startsWith(month)).reduce((n, e) => n + e.amount_cents, 0);
   const general = shown.filter((e) => !e.batch_id).reduce((n, e) => n + e.amount_cents, 0);
   const returnTo = `/restock/expenses${filter ? `?batch=${filter}` : ""}`;
+  const adding = sp.add === "1";
+  const withForm = (to: string) => `${to}${to.includes("?") ? "&" : "?"}add=1`;
+  // While the form is open, picking another list or changing a row leaves it open.
+  const stay = (to: string) => (adding ? withForm(to) : to);
 
   // Group by month, newest first.
   const months = new Map<string, Expense[]>();
@@ -71,10 +76,11 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <Topbar title="Expenses" backHref="/sales/pnl" backLabel="Back to Money" />
+      {/* While the form is open its own buttons are the ones to tap. */}
+      <Topbar title="Expenses" actions={adding ? undefined : <AddExpenseLink href={withForm(returnTo)} replace />} />
       <Main>
         <div className="stack stack-6 names-wrap">
-          <SalesNav current="money" />
+          <SalesNav current="expenses" />
 
           {sp.expense === "added" && (
             <div className="notice notice--success" role="status">
@@ -112,6 +118,28 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             </div>
           )}
 
+          {adding && (
+            <section className="card stack" aria-labelledby="add-exp-t">
+              <div className="card__head">
+                <h2 className="card__title" id="add-exp-t">
+                  Add an expense
+                </h2>
+              </div>
+              <p className="t-sm muted">
+                Charge it to a batch (salary for the weeks it sells) or to the whole shop (rent, utilities). A delivery&apos;s
+                shipping, tax and MOOE go on the batch under Restock costs, not here.
+              </p>
+              <ExpenseForm
+                batches={batches.map((b) => ({ id: b.id as string, label: label(b) }))}
+                defaultBatch={filter === "general" ? "" : filter}
+                returnTo={returnTo}
+                closeHref={returnTo}
+                today={today}
+                earliest={addDays(today, -400)}
+              />
+            </section>
+          )}
+
           <CategoryFilter
             id="exp-filter"
             label="Show"
@@ -122,9 +150,9 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
               ...batches.map((b) => ({ value: b.id as string, label: label(b) })),
             ]}
             hrefs={Object.fromEntries([
-              ["", "/restock/expenses"],
-              ["general", "/restock/expenses?batch=general"],
-              ...batches.map((b) => [b.id as string, `/restock/expenses?batch=${b.id}`]),
+              ["", stay("/restock/expenses")],
+              ["general", stay("/restock/expenses?batch=general")],
+              ...batches.map((b) => [b.id as string, stay(`/restock/expenses?batch=${b.id}`)]),
             ])}
           />
 
@@ -139,26 +167,6 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             <Kpi label={`${MONTHS[Number(month.slice(5, 7)) - 1]}`} value={<Money cents={thisMonth} />} meta="this month" />
             <Kpi label="General" value={<Money cents={general} />} meta="not in a batch" />
           </KpiGrid>
-
-          <section className="card stack" aria-labelledby="add-exp-t">
-            <div className="card__head">
-              <h2 className="card__title" id="add-exp-t">
-                Add an expense
-              </h2>
-            </div>
-            <p className="t-sm muted">
-              Charge it to a batch (salary for the weeks it sells) or to the whole shop (rent, utilities). A delivery&apos;s
-              shipping, tax and MOOE go on the batch under Restock costs, not here. Batch expenses show in that batch&apos;s
-              profit and loss; general ones come off the shop&apos;s profit in Reports → Profit &amp; loss.
-            </p>
-            <ExpenseForm
-              batches={batches.map((b) => ({ id: b.id as string, label: label(b) }))}
-              defaultBatch={filter === "general" ? "" : filter}
-              returnTo={returnTo}
-              today={today}
-              earliest={addDays(today, -400)}
-            />
-          </section>
 
           {shown.length === 0 ? (
             <p className="t-sm muted">No expenses {filter ? "here " : ""}yet.</p>
@@ -198,13 +206,13 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                       <EditExpense
                         expense={e}
                         batches={[...batchName].map(([id, l]) => ({ id, label: l }))}
-                        returnTo={returnTo}
+                        returnTo={stay(returnTo)}
                         today={today}
                         earliest={addDays(today, -400)}
                       />
                       <form action={deleteBatchExpense}>
                         <input type="hidden" name="id" value={e.id} />
-                        <input type="hidden" name="return_to" value={returnTo} />
+                        <input type="hidden" name="return_to" value={stay(returnTo)} />
                         <button type="submit" className="icon-btn" aria-label={`Remove ${e.note ?? e.category} expense`}>
                           <Icon name="trash" />
                         </button>

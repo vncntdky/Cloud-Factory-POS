@@ -7,7 +7,7 @@ export type SubNavOption<T extends string> = { id: T; href: string; label: strin
 
 export function SubNav<T extends string>({ label, options, current }: { label: string; options: SubNavOption<T>[]; current: T }) {
   return (
-    <nav className="segmented" aria-label={label}>
+    <nav className={`segmented${options.length > 3 ? " segmented--4" : ""}`} aria-label={label}>
       {options.map((o) => (
         <Link
           key={o.id}

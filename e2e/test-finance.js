@@ -64,7 +64,7 @@ const txt = (s) => s.replace(/\s+/g, " ");
   await page.waitForURL(/\/sales\/pnl$/, { waitUntil: "commit" });
   await page.locator("#distributions").waitFor();
   check("Sales → Money opens, and the switch lights Money",
-    (await page.title()) === "Money" && (await page.locator('nav[aria-label="Sales"] a').allInnerTexts()).map(txt).join(" / ") === "Today / Money / Reports"
+    (await page.title()) === "Money" && (await page.locator('nav[aria-label="Sales"] a').allInnerTexts()).map(txt).join(" / ") === "Today / Money / Expenses / Reports"
       && (await page.locator('nav[aria-label="Sales"] a[aria-current="page"]').allInnerTexts()).map(txt).join() === "Money", await page.title());
   // Can pay out · Cash on hand: the two tiles Home has too.
   const kpiTexts = async () => (await page.locator(".fin-top .kpi").allInnerTexts()).map(txt);
@@ -309,7 +309,8 @@ const txt = (s) => s.replace(/\s+/g, " ");
       && dist.includes(W.kept) && dist.includes(`Can pay out ${W.more} more is needed for ${W.for} first ₱0`), dist.slice(0, 500));
   check("payouts: what the app itself allows (the lower of the profit kept and the spare cash) until money is set aside, and the profit kept",
     dist.includes(`The app allows up to ₱1,898 until you set money aside for Batch ${W.no}.`) && /Never more than the profit kept in the shop: ₱3,572 \(profit earned, less payouts\)\./.test(dist), dist.slice(0, 700));
-  check("money: the way to Expenses", (await page.locator('main a[href="/restock/expenses"]').count()) === 1);
+  check("money: Add expense at the top, and Expenses in the switch", (await page.locator('.topbar a[href="/restock/expenses?add=1"]').innerText()).trim() === "Add expense"
+    && (await page.locator('main a[href="/restock/expenses"]').count()) === 1 && (await page.locator('main nav[aria-label="Sales"] a[href="/restock/expenses"]').count()) === 1);
   // Money set aside for the next batch: one line from the plan, owner and manager (both see costs and set money aside).
   const planLine = page.locator("#next-restock .set-aside__plan");
   // textContent: innerText puts a space before the link's pending bar (an absolute box); the page shows none.

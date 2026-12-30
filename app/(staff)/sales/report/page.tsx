@@ -1,4 +1,4 @@
-// Sales → Reports → Batch report (owner only): one batch, compared with another (the one before it unless picked).
+// Sales → Reports → Compare batches (owner only): one batch, compared with another (the one before it unless picked).
 // What it made, how fast it sold, when it earned back its cost, where each peso of net sales went, who still
 // owes, how each flavour sold, the statement side by side, and what to do next.
 // Totals come from the batch's statement (batch_statements + its expenses, exactly as on Profit by batch);
@@ -39,7 +39,7 @@ import { addDays, manilaToday } from "@/lib/time";
 import { batchStatement, loadBatchStatements, loadBatches, type Batch } from "../../restock/data";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Batch report" };
+export const metadata: Metadata = { title: "Compare batches" };
 
 type SP = { batch?: string; vs?: string; date?: string };
 type RealBatch = Batch & { id: string; batch_no: number; received_on: string };
@@ -97,7 +97,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 export default async function BatchReportPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, profile } = await requireActiveStaff();
-  if (!can(profile, "seeReports")) return <NotAllowed title="Batch report" what="The batch report" who="the owner" />;
+  if (!can(profile, "seeReports")) return <NotAllowed title="Compare batches" what="Comparing batches" who="the owner" />;
   const sp = await searchParams;
 
   const [{ list, expenses, error }, { statements, error: statementsError }, settingsRes] = await Promise.all([
@@ -158,7 +158,7 @@ export default async function BatchReportPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <ReportTop title="Batch report" />
+      <ReportTop title="Compare batches" />
       <Main>
         <div className="stack stack-6 fin rpt">
           <SalesNav current="reports" />
@@ -916,7 +916,7 @@ function NextSteps({ a, b, others, newestId }: { a: BatchFigures; b: BatchFigure
   }
   steps.push(
     <>
-      <strong>Check that all of {a.title}&apos;s costs are entered</strong> (Money → Expenses, with {a.title} picked).
+      <strong>Check that all of {a.title}&apos;s costs are entered</strong> (Sales → Expenses, with {a.title} picked).
       {b && b.st.expenseTotal > a.st.expenseTotal
         ? ` ${b.title} carries ${pesos(b.st.expenseTotal)} of expenses and ${a.title} ${pesos(a.st.expenseTotal)} so far; a missing cost makes ${a.title} look better than it is.`
         : ""}

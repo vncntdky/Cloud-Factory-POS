@@ -1,13 +1,16 @@
 # Finance guide
 
-How the money screens work: **Home**, **Sales → Money** and **Sales → Reports**. Amounts are worked out live from sales,
-payments, stock, batches and what was paid to suppliers for them, expenses, owner money, pay-backs to the owner, moves to
-cash, counts and payouts.
+How the money screens work: **Home**, **Sales → Money**, **Sales → Expenses** and **Sales → Reports**. Amounts are worked
+out live from sales, payments, stock, batches and what was paid to suppliers for them, expenses, owner money, pay-backs to
+the owner, moves to cash, counts and payouts.
 
 - **Money** is as of today: Can pay out, Cash on hand, Where the money is, Payouts, Money set aside for the next batch,
-  Owed to the owner, Expenses, and Settings (the tax rate and the profit split).
-- **Reports → The books** are the statements: Profit & loss, Cash flow, Balance and Profit by batch. Pick **Since
-  opening** or any month at the top of the first three.
+  Owed to the owner, and Settings (the tax rate and the profit split).
+- **Expenses** is every expense, by month. **Add expense** is at the top right there and on Money.
+- **Reports → Batches**: **Compare batches** (owner) sets one batch beside another; **Profit by batch** shows what each
+  earned, and the split.
+- **Reports → The books** are the statements: Profit & loss, Cash flow and Balance. Pick **Since opening** or any month at
+  the top.
 - **Reports → Every week**: **Weekly review** (a week, month or quarter in six parts), **Empty shelves** (what sold-out
   days cost, and why) and **Risks** (what could go wrong next, in pesos).
 - **Stock → Next batch** plans the next order from the same numbers, as a range: a **Minimum**, a **Maximum** and the
@@ -273,7 +276,7 @@ latest one counts. "Not reviewed this week" shows until all three were set in th
 
 - **Fund now** = cash − tax not paid yet − what arrived batches still owe suppliers. The money set aside counts: it is for
   this order. What a batch on the way still owes is the cost being tested, never taken off twice (₱5,767 on 25 Dec).
-- **Short if paid at order** = the next batch's cost − the fund now (₱2,650 for the plan's ₱8,417 on 25 Dec). Watch
+- **Short if paid at order** = the next batch's cost − the fund now (₱2,651 for the plan's ₱8,418 on 25 Dec). Watch
   while the supplier's terms are unknown, Act now when paying at order.
 - **Fund on pick-up day** = fund now + what buyers are likely to pay by the day before + the shelf's own till sales
   (and their credit part likely collected) by then − running costs a day × days.
@@ -287,10 +290,10 @@ latest one counts. "Not reviewed this week" shows until all three were set in th
   pay, the shelf sells 0.6 of its pace), a usual one, and a fast one (0.75 of the time, 1.4 times the pace). With only the
   usual week, what buyers were to pay in the week ahead "4 times in 5" came in on 59% of 39 mornings; with the three, on
   92% (`analysis/key-dashboard.md`). It leans careful.
-- **Chance short on pick-up** = how often the fund on pick-up is under the cost (0.2% for ₱8,417 on 25 Dec): On
+- **Chance short on pick-up** = how often the fund on pick-up is under the cost (0.2% for ₱8,418 on 25 Dec): On
   track under 10%, Watch 10–30%, Act now over 30%. **4 times in 5** (P20) = the fund reaches this in 4 cases out of 5
   (₱11,912); it is the Next batch plan's money cap, and Home's Money by pick-up. Also shown: the average, what it reaches
-  19 times in 20 (₱9,962), and two what-ifs: a 5-day delivery and collections 1.5 times slower.
+  19 times in 20 (₱9,962), and two what-ifs: a delivery 2 days faster than usual (4.5 days on 25 Dec) and collections 1.5 times slower.
 - **Profit lost waiting for the money** = the days after pick-up the fund is still short × ₱ an empty day.
 
 **Credit (Late and Very late).** From credit sales paid in full in the last 180 days, days to collect = the last
@@ -431,8 +434,8 @@ page shows 3% of net sales to date and a month. Saving the rate as 0% (Money →
 | Pay-backs to the owner: amount, day (up to 400 days back), Paid from, note; undo | Money → Owed to the owner → Paid back | Owner |
 | Owner capital: amount, date, Put into, note | Reports → Balance → Owner money → Edit | Owner |
 | Owner money: to be paid back or kept in | Reports → Balance → Owner money → Mark kept in / Mark to be paid back (or the payment's Edit) | Owner |
-| Expenses: type, amount, date, Paid from, note, batch | Money → Expenses, or a batch page → Edit | Owner, manager |
-| Batch supplier, order day, arrival day, note | Batch page → Edit supplier, dates or note (owner: also Reports → Batch report) | Owner, manager |
+| Expenses: type, amount, date, Paid from, note, batch | Sales → Expenses, or a batch page → Edit | Owner, manager |
+| Batch supplier, order day, arrival day, note | Batch page → Edit supplier, dates or note (owner: also Reports → Compare batches) | Owner, manager |
 | Batch restocking costs | Batch page → Edit restock costs | Owner, manager |
 | Payments to the supplier: amount, day, whose money, Paid from, note | Batch page → Paid to the supplier | Owner, manager |
 | Moves to cash (undo, then record again) | Money → Where the money is → Recent moves and counts | Owner, manager |

@@ -1,5 +1,5 @@
 // Sales → Reports (owners and managers): every report in one plain list, each with the question it answers. The daily
-// look is Home; these are for the Monday review, the books and the charts. The Batch report is the owner's.
+// look is Home; these are for the Monday review, the batches, the books and the charts. Compare batches is the owner's.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
@@ -38,20 +38,30 @@ export default async function ReportsPage() {
       ],
     },
     {
+      id: "batches",
+      title: "Batches",
+      rows: [
+        ...(can(profile, "seeReports") ? [{ href: "/sales/report", name: "Compare batches", answers: "Is this batch doing better than the last?" }] : []),
+        { href: "/sales/pnl?view=batches", name: "Profit by batch", answers: "What each batch earned, and the split" },
+      ],
+    },
+    {
       id: "books",
       title: "The books",
       rows: [
         { href: "/sales/pnl?view=pl", name: "Profit & loss", answers: "Did we make a profit?" },
         { href: "/sales/pnl?view=cash", name: "Cash flow", answers: "Where the cash went" },
         { href: "/sales/pnl?view=balance", name: "Balance", answers: "What we have and what we owe" },
-        { href: "/sales/pnl?view=batches", name: "Profit by batch", answers: "What each batch earned, and the split" },
-        ...(can(profile, "seeReports") ? [{ href: "/sales/report", name: "Batch report", answers: "One batch against the last" }] : []),
       ],
     },
     {
       id: "sales",
       title: "Sales",
-      rows: [{ href: "/sales/dashboard", name: "Trends", answers: "Charts, best and slowest sellers, busy times" }],
+      rows: [
+        // The list is far down Trends: this line opens it there.
+        { href: "/sales/dashboard#best-sellers", name: "Best sellers", answers: "What sells most, and what sells slowest" },
+        { href: "/sales/dashboard", name: "Trends", answers: "Sales charts and busy times" },
+      ],
     },
   ];
 

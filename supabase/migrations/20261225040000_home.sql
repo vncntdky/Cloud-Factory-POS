@@ -192,7 +192,7 @@ begin
     v_s := greatest(0, extract(epoch from p_at - coalesce(v_om, p_at)) / 86400);
     v_nlo := greatest(0, v_lo - v_s);
     v_nL := greatest(0, v_L - v_s);
-    v_nhi := greatest(0, v_hi - v_s);
+    v_nhi := v_hi - least(v_s, v_L);   -- (25 Dec) past its usual delivery, up to 3 more days, as for the shelf (R1)
   elsif v_plan -> 'current_batch' <> 'null'::jsonb then
     v_src := 'plan';
     v_nb_no := (v_plan -> 'target' ->> 'batch_no')::int;
@@ -265,9 +265,11 @@ begin
   end if;
 
   -- ───────── D. Stock ─────────
-  -- R1's arrival: the first batch on the way (its delivery triangle counted from its order moment, less the days
-  -- already gone), else a batch ordered now. The shelf empties when the pods on it run out at the steady pace.
-  select e into v_first_otw from jsonb_array_elements(v_plan -> 'on_the_way') with ordinality t(e, o) order by o limit 1;
+  -- R1's arrival: the first batch on the way that brings pods (its delivery triangle counted from its order moment, less
+  -- the days already gone), else a batch ordered now. The shelf empties when the pods on it run out at the steady pace.
+  -- (25 Dec) with pods: one that brings only devices doesn't fill the shelf the pods leave empty
+  select e into v_first_otw from jsonb_array_elements(v_plan -> 'on_the_way') with ordinality t(e, o)
+   where (e ->> 'pods')::numeric > 0 order by o limit 1;
   if v_first_otw is not null then
     select case when (b.created_at at time zone 'Asia/Manila')::date = b.ordered_on then b.created_at
                 else (b.ordered_on + time '12:00') at time zone 'Asia/Manila' end
@@ -275,7 +277,9 @@ begin
     v_s := greatest(0, extract(epoch from p_at - coalesce(v_om, p_at)) / 86400);
     v_alo := greatest(0, v_lo - v_s);
     v_aL := greatest(0, v_L - v_s);
-    v_ahi := greatest(0, v_hi - v_s);
+    -- (25 Dec) past its usual delivery the days still to wait stay as on that day (up to 3 more, 1 on average); before, they
+    -- went to none, so with no pods left the later the batch got the safer it read
+    v_ahi := v_hi - least(v_s, v_L);
     v_arr_at := greatest(p_at, coalesce((v_first_otw ->> 'due_at')::timestamptz, p_at + v_aL * c_day));
     -- the plan's empty moment when the shelf runs out before that batch is due, else when the pods on it would
     if v_pace_p > 0 then
@@ -488,6 +492,9 @@ begin
     ('R1', round(v_r1_p, 4), 'records', round(coalesce(v_r1_days / nullif(v_r1_p, 0), 0) * v_ed), round(v_r1_days * v_ed),
      jsonb_build_object('empty_at', v_e, 'arrival_at', v_arr_at, 'days', round(coalesce(v_r1_days / nullif(v_r1_p, 0), 0), 2),
                         'on_the_way', v_first_otw is not null,
+                        -- (25 Dec) the batch it waits for: the first on the way, also once that one is paid in full and
+                        -- next_batch is the one after it
+                        'batch_no', coalesce(v_first_otw -> 'batch_no', v_plan -> 'target' -> 'batch_no'),
                         'empty_day_cents', v_eday::bigint,
                         'delay_day_cents', case when v_order_by is null or v_eday is null then null
                                                 when v_order_by <= p_at then v_eday::bigint else 0 end),
@@ -585,11 +592,12 @@ as $$
       from public.stock_movements m join public.products p on p.id = m.product_id
      where m.created_at <= p_at and public.product_kind(p.category_id) = 'pod'),
   l as materialized (select l.at, l.qty from public.plan_sale_lines_at(p_at) l where l.kind = 'pod'),
-  a as (                     -- each batch's arrival (its first restock), and the next one's
+  a as (                     -- each batch's arrival (its first restock), and the next one's; only batches that brought pods
     select x.id, x.batch_no, x.at, lead(x.at) over (order by x.at, x.batch_no) as next_at
       from (select b.id, b.batch_no, min(m.created_at) as at
-              from public.stock_movements m join public.stock_batches b on b.id = m.batch_id
-             where m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= p_at group by b.id) x),
+              from public.stock_movements m join public.stock_batches b on b.id = m.batch_id join public.products p on p.id = m.product_id
+             where m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= p_at
+             group by b.id having bool_or(public.product_kind(p.category_id) = 'pod')) x),
   n as (select a.*, case when (select mv.level from mv order by mv.at desc, mv.id desc limit 1) <= 0
                          then coalesce((select max(mv.at) from mv where mv.at >= a.at and mv.level <= 0 and mv.level - mv.delta > 0), p_at)
                          else p_at end - a.at as age

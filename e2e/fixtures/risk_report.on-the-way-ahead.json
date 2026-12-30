@@ -124,6 +124,7 @@
             "rank": 1,
             "facts": {
                 "days": 3.42,
+                "batch_no": 4,
                 "empty_at": "2026-12-04T17:14:48.168318+00:00",
                 "arrival_at": "2026-12-07T10:46:00+00:00",
                 "on_the_way": true,

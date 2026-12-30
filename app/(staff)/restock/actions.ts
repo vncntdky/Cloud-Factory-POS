@@ -4,7 +4,7 @@
 // ordering stock, receiving a batch, Arrived, and payments to suppliers; and Money's forms (payouts, money set aside,
 // expenses, pay-backs, counts). Owners and managers; the database functions check the role too.
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { requireActiveStaff, type ServerSupabase } from "@/lib/auth";
 import { friendlyError, type DbError } from "@/lib/db-errors";
 import { toCents } from "@/lib/format";
@@ -456,7 +456,7 @@ function pnlBack(fd: FormData, extra: string) {
   const ok =
     /^\/restock\/batches\/[0-9a-f-]{36}$/.test(to) ||
     ["/sales/pnl", "/sales/pnl?view=batches", "/restock/expenses", "/restock?view=batches"].includes(to) ||
-    /^\/restock\/expenses\?batch=([0-9a-f-]{36}|general)$/.test(to);
+    /^\/restock\/expenses\?(batch=([0-9a-f-]{36}|general)(&add=1)?|add=1)$/.test(to);
   const base = ok ? to : "/restock/expenses";
   // A batch's page lands on its profit and loss, Money on its settings (the split is changed there).
   const hash = base.startsWith("/restock/batches/") ? "#pnl" : base === "/sales/pnl" ? "#settings" : "";
@@ -497,7 +497,9 @@ export async function addExpense(_prev: RestockFormState, fd: FormData): Promise
   if (error) return { error: friendlyError(error as DbError) };
   revalidatePath("/restock");
   revalidatePath("/sales/pnl");
-  redirect(pnlBack(fd, "expense=added"));
+  const to = pnlBack(fd, "expense=added");
+  // On Expenses the form has its own address: the list takes its place, so Back doesn't open the form again.
+  redirect(to, to.startsWith("/restock/expenses") ? RedirectType.replace : RedirectType.push);
 }
 
 export async function deleteBatchExpense(fd: FormData): Promise<void> {
@@ -741,7 +743,7 @@ export async function updateRelease(id: string, _prev: RestockFormState, fd: For
 }
 
 /**
- * The date a batch arrived, changed from its report (Sales → Reports → Batch report). Only the date changes; it can't be
+ * The date a batch arrived, changed from its report (Sales → Reports → Compare batches). Only the date changes; it can't be
  * before the day it was ordered. Back to the same report and comparison.
  */
 export async function setBatchReceivedOn(batchId: string, compare: string, _prev: RestockFormState, fd: FormData): Promise<RestockFormState> {

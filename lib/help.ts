@@ -45,11 +45,11 @@ export const WHO_DOES_WHAT: { task: string; owner: boolean; manager: boolean; st
   { task: "Home and Money (view), expenses", owner: true, manager: true, staff: false },
   { task: "Set money aside for the next batch", owner: true, manager: true, staff: false },
   { task: "Move money to cash from GCash, Maya or the bank; count the register", owner: true, manager: true, staff: false },
-  { task: "Reports (view): Weekly review, Empty shelves, Risks, the books, Trends", owner: true, manager: true, staff: false },
+  { task: "Reports (view): Weekly review, Empty shelves, Risks, Profit by batch, the books, Trends", owner: true, manager: true, staff: false },
   { task: "Set assumed risk likelihoods", owner: true, manager: false, staff: false },
   { task: "Count GCash, Maya and the bank", owner: true, manager: false, staff: false },
   {
-    task: "Batch report, payouts, pay the owner back, mark owner money to be paid back or kept in, owner capital, tax rate, profit split",
+    task: "Compare batches, payouts, pay the owner back, mark owner money to be paid back or kept in, owner capital, tax rate, profit split",
     owner: true,
     manager: false,
     staff: false,
@@ -92,7 +92,7 @@ export const SOPS: Sop[] = [
         ],
       },
     ],
-    check: "Staff see five buttons: Sell, Sales, Stock, Owed and Settings. They do not see Home, costs, or Money and Reports on Sales. If they do, their role is wrong.",
+    check: "Staff see five buttons: Sell, Sales, Stock, Owed and Settings. They do not see Home, costs, or Money, Expenses and Reports on Sales. If they do, their role is wrong.",
   },
   {
     no: 2,
@@ -183,7 +183,7 @@ export const SOPS: Sop[] = [
           "For each product you ordered, enter the pieces and the cost per piece. Use the category chips or Find a product to get to it faster.",
           "A product that isn't listed: if it's new, add it first with SOP 2 (0 pieces). If it's under Not for sale on Stock, tick For sale on its page first (SOP 2).",
           "Under Restock costs, tap Add and enter the shipping, tax, MOOE and other fees you already know. You can add the rest when it arrives.",
-          "Under Payment, pick what the supplier agreed when you sent the order (SOP 14 asks to pay on pick-up in that message): Cash on pick-up if they accept it (nothing paid yet). The company fund then has the days until pick-up to collect what buyers owe. Money by pick-up on Home shows what it has by then, 4 times in 5.",
+          "Under Payment, pick what the supplier agreed when you sent the order (SOP 14 asks to pay on pick-up in that message): Cash on pick-up if they accept it (nothing paid yet). The company fund then has the days until pick-up to collect what buyers owe. Until you save the order, Money by pick-up on Home shows what it has by then, 4 times in 5.",
           "If they want paying when you order: Paid in full, or Downpayment (enter the amount paid now).",
           {
             text: "Then pick Whose money paid:",
@@ -274,7 +274,7 @@ export const SOPS: Sop[] = [
         title: "Wrong supplier, date or note",
         steps: [
           "On the batch page, tap Edit supplier, dates or note (Edit supplier, order date or note while it is on the way). Change the Supplier, Ordered on, Arrived on or Note, then tap Save changes.",
-          "The arrival day can be changed any time, to any day from the day it was ordered to today. Owner: it can also be changed on Reports → Batch report: tap Change the date Batch N arrived, pick the day, then Save changes.",
+          "The arrival day can be changed any time, to any day from the day it was ordered to today. Owner: it can also be changed on Reports → Compare batches: tap Change the date Batch N arrived, pick the day, then Save changes.",
           "Paid on pick-up? After a new arrival day, check the payment's day (Payments to the supplier, above).",
         ],
       },
@@ -502,7 +502,7 @@ export const SOPS: Sop[] = [
       {
         steps: [
           "Keep the receipt or take a photo of it.",
-          "Go to Sales → Money, tap Expenses, then Add expense. (Add expense is also on Stock → Batches, on Reports → Profit by batch, and on a batch page, where the expense goes to that batch.)",
+          "Go to Sales → Expenses and tap Add expense at the top right. (It is also at the top of Sales → Money, on Stock → Batches, on Reports → Profit by batch, and on a batch page, where the expense goes to that batch.)",
           {
             text: "Pick Charge to:",
             sub: [
@@ -527,7 +527,7 @@ export const SOPS: Sop[] = [
         text: "When you pay the percentage tax, record it under Taxes paid. It lowers the tax still owed, not the profit (the tax estimate already counts it).",
       },
     ],
-    check: "The expense shows in the list, with “from GCash”, “from Maya” or “from the bank” when it wasn't paid from the register, and Reports → Profit & loss shows it under its category (Taxes paid show under Cash flow). Wrong amount, type, date, Paid from or note? Tap Edit on the expense. Wrong batch? Edit it on Money → Expenses, where you can change Charge to. Entered by mistake? Tap the bin next to it.",
+    check: "The expense shows in the list, with “from GCash”, “from Maya” or “from the bank” when it wasn't paid from the register, and Reports → Profit & loss shows it under its category (Taxes paid show under Cash flow). Wrong amount, type, date, Paid from or note? Tap Edit on the expense. Wrong batch? Edit it on Sales → Expenses, where you can change Charge to. Entered by mistake? Tap the bin next to it.",
   },
   {
     no: 12,
@@ -584,8 +584,8 @@ export const SOPS: Sop[] = [
           "Reports → Weekly review (Month, Last). Under Cash and payouts, Cash from running the shop should be at least that month's payouts (On track). On Watch, the sentence under it says why: more owed by buyers (collect, SOP 9), more stock paid for, or the owners paid for stock (both planned).",
           "Reports → Profit & loss: read net sales, gross margin and net profit, and compare with the month before (pick the month at the top). Then Cash flow: where the cash went.",
           "Reports → Balance: Total assets and Owed + owners' share must match. Check that Inventory looks right for what's on the shelf, and that Orders and suppliers lists your open orders.",
-          "Reports → Profit by batch: each batch's net profit so far, with the owner's and the manager's share. The shares are a guide, not a payout: what can be paid out is Can pay out. Owner: Batch report sets the newest batch next to the one before.",
-          "Reports → Trends: the best sellers and the slowest movers. Plan a discount, or stop reordering the slowest ones.",
+          "Reports → Profit by batch: each batch's net profit so far, with the owner's and the manager's share. The shares are a guide, not a payout: what can be paid out is Can pay out. Owner: Compare batches sets the newest batch next to the one before.",
+          "Reports → Best sellers: what sells most, and what sells slowest. Plan a discount, or stop reordering the slowest ones.",
           "Each quarter, with the accountant: Weekly review (Quarter, Last), for the BIR 2551Q.",
         ],
       },
@@ -602,7 +602,7 @@ export const SOPS: Sop[] = [
       {
         title: "Read the Next batch card",
         steps: [
-          "Home shows it in short: by when to order, how many pieces, what they cost, and the money you will have by pick-up. For the full card, open Stock → Next batch.",
+          "Home shows it in short: by when to order, how many pieces, what they cost, and the money you will have by pick-up. While a batch is on the way and not fully paid, Home shows that batch instead: when it is due, what is coming and what is still to pay. The next order-by day is then on Stock → Next batch, which always has the full card.",
           "The order-by day is the last moment when the pods still outlast the delivery 9 times in 10. It can come sooner: “Or sooner, when 32 pods are left (44 now).” Order on whichever comes first. On 25 Dec (08:38) the card said “Order Batch 6 by Mon 28 Dec.”",
           "The chip by the day rates the timing: On track (more than 3 days away), Watch (within 3 days) or Act now (passed). With a batch on the way, the card plans the one after it, and the order-by day is that batch's.",
           "Minimum: order less and the shelf is expected to run out before a batch ordered a week later arrives. Even at the Minimum it runs out about 1 time in 2.",
@@ -647,7 +647,7 @@ export const SOPS: Sop[] = [
         ],
       },
     ],
-    check: "The order is recorded by its order-by day: the suggestion, or the Minimum with owner money ready. Right after it, Money set aside for the next batch shows that batch's Suggested (at least its Minimum), and the line is gone from To do on Home.",
+    check: "The order is recorded by its order-by day: the suggestion, or the Minimum with owner money ready. Right after it, Money set aside for the next batch shows that batch's Suggested (its Minimum when the fund pays less than that), and the line is gone from To do on Home. Set aside less and the line stays: Watch, or Act now below the Minimum.",
   },
   {
     no: 15,
@@ -739,7 +739,7 @@ export const SOPS: Sop[] = [
           "Go to Settings & staff. Under Shop, set the Shop name, Address on receipts and Receipt message. They print on every receipt.",
           "Minimum age: the age the cashier confirms on every sale (18 to 30; the Philippines' Vape Law sets 18).",
           "Staff discount limit: the most Staff can take off one sale, in pesos (0 = no discounts). Owners and managers have no limit.",
-          "Leave “Let the register sell more than the stock count” unticked, so mistakes in the count show up. Tick it only while you're still entering stock, then untick it. Reserved pieces stay protected even while it's ticked.",
+          "Leave “Allow selling more than the stock count” unticked, so mistakes in the count show up. Tick it only while you're still entering stock, then untick it. Reserved pieces stay protected even while it's ticked.",
           "Tap Save settings.",
         ],
       },
@@ -914,21 +914,21 @@ export const SCREENS: { screen: string; who: string; what: string; href: string;
     who: "Owner, manager",
     href: "/sales/pnl",
     managers: true,
-    what: "Can pay out and Cash on hand. Then Where the money is (the register, GCash, Maya and the bank, with Move to cash and the counts), Payouts, Money set aside for the next batch, Owed to the owner with Pay back, Expenses, and Settings: the owner's tax rate and profit split.",
+    what: "Can pay out and Cash on hand. Then Where the money is (the register, GCash, Maya and the bank, with Move to cash and the counts), Payouts, Money set aside for the next batch, Owed to the owner with Pay back, and Settings: the owner's tax rate and profit split. Add expense is at the top right.",
   },
   {
-    screen: "Sales → Money → Expenses",
+    screen: "Sales → Expenses",
     who: "Owner, manager",
     href: "/restock/expenses",
     managers: true,
-    what: "Every expense, for a batch or for the whole shop. Add one, or change it.",
+    what: "Every expense, for a batch or for the whole shop: this month's total, and the list by month. Add expense is at the top right; change or remove one in the list.",
   },
   {
     screen: "Sales → Reports",
     who: "Owner, manager",
     href: "/sales/reports",
     managers: true,
-    what: "The list of every report, each with the question it answers: Every week, The books and Sales.",
+    what: "The list of every report, each with the question it answers: Every week, Batches, The books and Sales.",
   },
   {
     screen: "Reports → Weekly review",
@@ -952,6 +952,20 @@ export const SCREENS: { screen: string; who: string; what: string; href: string;
     what: "What could go wrong next, in pesos, and what to do. The risks ranked, then the money for the next batch, credit, stock, payout, and the supplier and tax. Always as of now.",
   },
   {
+    screen: "Reports → Compare batches",
+    who: "Owner",
+    href: "/sales/report",
+    managers: true,
+    what: "One batch against another, or against all of them: charts by day, where each peso went, who still owes, each flavour, and the two statements side by side.",
+  },
+  {
+    screen: "Reports → Profit by batch",
+    who: "Owner, manager",
+    href: "/sales/pnl?view=batches",
+    managers: true,
+    what: "What each batch earned so far, with the owner's and the manager's share, and each batch's full statement.",
+  },
+  {
     screen: "Reports → Profit & loss",
     who: "Owner, manager",
     href: "/sales/pnl?view=pl",
@@ -973,25 +987,11 @@ export const SCREENS: { screen: string; who: string; what: string; href: string;
     what: "What we have and what we owe. With Orders and suppliers (what is still to pay), and Owner money (to be paid back or kept in).",
   },
   {
-    screen: "Reports → Profit by batch",
-    who: "Owner, manager",
-    href: "/sales/pnl?view=batches",
-    managers: true,
-    what: "What each batch earned so far, with the owner's and the manager's share, and each batch's full statement.",
-  },
-  {
-    screen: "Reports → Batch report",
-    who: "Owner",
-    href: "/sales/report",
-    managers: true,
-    what: "One batch against another: charts by day, where each peso went, who still owes, each flavour, and the two statements side by side.",
-  },
-  {
     screen: "Reports → Trends",
     who: "Owner, manager",
     href: "/sales/dashboard",
     managers: true,
-    what: "Charts of sales and profit, best sellers, slowest movers and busiest times, for 7 days to 12 months, with a category filter.",
+    what: "Charts of sales and profit, best sellers, slowest movers and busiest times, for 7 days to 12 months, with a category filter. Best sellers in Reports opens it at that list.",
   },
   {
     screen: "Stock (On the shelf)",
@@ -1023,7 +1023,7 @@ export const SCREENS: { screen: string; who: string; what: string; href: string;
     screen: "Settings",
     who: "Everyone; shop and staff for the owner",
     href: "/settings",
-    what: "Your profile, Help & SOPs, light or dark theme and Sign out. Everyone sees the shop name, minimum age and staff discount limit. The owner changes them, the receipt details and whether the register may sell more than the stock count, and sets each staff member's role and whether they can sign in. On a phone, owners and managers open it from the top right of Home.",
+    what: "Your profile, Help & SOPs, light or dark theme and Sign out. Everyone sees the shop name, minimum age and staff discount limit. The owner changes them, the receipt details and whether more than the stock count may be sold, and sets each staff member's role and whether they can sign in. On a phone, owners and managers open it from the top right of Home.",
   },
   {
     screen: "Activity log",
@@ -1578,7 +1578,7 @@ export const PROBLEMS: { see: string; doThis: string; managers?: boolean }[] = [
     doThis: "If you were asked to check your email, tap the link first. Then tell the owner: they tick Can sign in for you in Settings & staff and tap Save (SOP 1).",
   },
   {
-    see: "No Home, no costs, no Money or Reports",
+    see: "No Home, no costs, no Money, Expenses or Reports",
     doThis: "You're signed in as Staff. Ask the owner if your role should change.",
   },
   {
@@ -1594,7 +1594,7 @@ export const PROBLEMS: { see: string; doThis: string; managers?: boolean }[] = [
   { see: "A product missing from a batch", doThis: "Batch page → Add a product to this batch (SOP 4).", managers: true },
   {
     see: "A delivery came more than 60 days ago and Arrived on won't go back that far",
-    doThis: "Receive the batch with today's date, then on its page tap Edit supplier, dates or note and set the real date, or change it on the batch's report (SOP 4).",
+    doThis: "Receive the batch with today's date, then on its page tap Edit supplier, dates or note and set the real date. Owner: it can also be changed on Reports → Compare batches (SOP 4).",
     managers: true,
   },
   { see: "Change stock asks for a batch and none fits", doThis: "Receive the delivery as a batch first, or tap Arrived on its order (SOP 3). An order still on the way can't take stock.", managers: true },
@@ -1624,7 +1624,7 @@ export const PROBLEMS: { see: string; doThis: string; managers?: boolean }[] = [
   },
   {
     see: "The register is below ₱0",
-    doThis: "More was recorded as paid from the register than came into it, so some payments came from GCash, Maya or the bank. Edit their Paid from: supplier payments on the batch page (SOP 4), expenses on Money → Expenses (SOP 11).",
+    doThis: "More was recorded as paid from the register than came into it, so some payments came from GCash, Maya or the bank. Edit their Paid from: supplier payments on the batch page (SOP 4), expenses on Sales → Expenses (SOP 11).",
     managers: true,
   },
   {
@@ -2033,7 +2033,7 @@ export const PLANNING: PlanTopic[] = [
     parts: [
       {
         text: [
-          "Every status is a word on a coloured chip, never a colour alone: On track (nothing to do), Watch (look at it this week), Act now (do something today). Lines with no chip are for information (Up to, other costs, the what-ifs).",
+          "Every status is a word on a coloured chip, never a colour alone: On track (nothing to do), Watch (look at it this week), Act now (do something today). Lines with no chip are for information (Up to, money tied up, the what-ifs).",
         ],
         table: {
           head: ["What", "On track", "Watch", "Act now"],
@@ -2059,7 +2059,7 @@ export const PLANNING: PlanTopic[] = [
             ["Largest buyer's share of what is owed", "Up to 25%", "Over 25%", "Over 50%, or the largest balance is Late"],
             ["Expected bad debt", "Up to 5% of owed", "Over 5%", "Over 10%"],
             ["Money set aside for the next batch", "Its Suggested or more, and its Minimum", "Below its Suggested", "Below its Minimum"],
-            ["Supplier, product lines", "–", "One supplier (or none recorded), or one over 80%; one line on the shelf", "–"],
+            ["Supplier, product lines", "Two or more suppliers, none over 80%; two or more lines on the shelf", "One supplier (or none recorded), or one over 80%; one line on the shelf", "–"],
             ["Tax rate", "A rate saved (0% too, if none is due), or the owner set the tax risk to 0% or 100%", "0% and not confirmed", "–"],
           ],
         },

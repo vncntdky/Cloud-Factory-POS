@@ -34,7 +34,7 @@ export default async function ImportProductsPage() {
 
   return (
     <>
-      <Topbar title="Import products" backHref="/inventory" backLabel="Back to inventory" />
+      <Topbar title="Import products" backHref="/inventory" backLabel="Back to Stock" />
       <Main>
         <div className="stack stack-6 narrow">
           <section className="card stack" aria-labelledby="imp-tpl-t">

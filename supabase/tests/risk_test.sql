@@ -426,8 +426,9 @@ select pg_temp.check('risk: a batch 3 days past its due day is red under late ba
   and (:'rk3'::jsonb -> 'stock' -> 'late_batches' -> 0 ->> 'days_past_due')::numeric > 2
   and :'rk3'::jsonb -> 'stock' -> 'late_batches' -> 0 ->> 'status' = 'red'
   and pg_temp.rk_keys(:'rk3'::jsonb -> 'stock' -> 'late_batches' -> 0) = 'batch_no,days_past_due,due_at,status');
-select pg_temp.check('risk: R1 with that batch already due before the pods run out: ₱0; the plan now targets Batch 3',
-  (pg_temp.rk_row(:'rk3', 'R1') ->> 'expected_cents')::int = 0 and (pg_temp.rk_row(:'rk3', 'R1') ->> 'likelihood')::numeric = 0
+select pg_temp.check('risk: R1 with that batch already due and pods for 3.6 days: the wait left stays up to 3 days, so empty first about 1 time in 10, a small risk (green), never none; the plan now targets Batch 3',
+  (pg_temp.rk_row(:'rk3', 'R1') ->> 'likelihood')::numeric between 0.01 and 0.2 and (pg_temp.rk_row(:'rk3', 'R1') ->> 'expected_cents')::int between 1 and 2000
+  and pg_temp.rk_row(:'rk3', 'R1') ->> 'status' = 'green' and (pg_temp.rk_row(:'rk3', 'R1') -> 'facts' ->> 'batch_no')::int = 2
   and (pg_temp.rk_row(:'rk3', 'R1') -> 'facts' ->> 'on_the_way')::boolean
   and (:'rk_plan3'::jsonb -> 'target' ->> 'batch_no')::int = 3
   and (:'rk3'::jsonb -> 'payout' ->> 'suggested_cents')::numeric <= (:'rk3'::jsonb -> 'payout' ->> 'safe_cents')::numeric);

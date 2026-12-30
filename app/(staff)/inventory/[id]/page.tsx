@@ -150,7 +150,7 @@ export default async function ProductPage({
 
   return (
     <>
-      <Topbar title={productLabel(p)} backHref="/inventory" backLabel="Back to inventory" />
+      <Topbar title={productLabel(p)} backHref="/inventory" backLabel="Back to Stock" />
       <Main>
         <div className="stack stack-6 narrow">
           {notice && (

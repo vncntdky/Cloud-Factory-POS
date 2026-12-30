@@ -11,7 +11,7 @@ export type TopbarProps = {
   eyebrow?: ReactNode;
   /** Adds a back chevron (topbar--back). */
   backHref?: string;
-  /** aria-label for the back link, e.g. "Back to inventory". Default "Back". */
+  /** aria-label for the back link, e.g. "Back to Stock". Default "Back". */
   backLabel?: string;
   /** Right-hand buttons: icon-btn / text-btn / small btn. */
   actions?: ReactNode;

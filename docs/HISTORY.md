@@ -493,13 +493,23 @@ lists the new ones.
       this batch against the earlier ones; and the month so far. 1.8 phone screens, where the Dashboard was 11.3 and the
       Overview 5.8.
     - **Five buttons.** Home · Sell · Sales · Stock · Owed (staff: Sell · Sales · Stock · Owed · Settings). Sales has Today,
-      Money and Reports; Stock has On the shelf, Next batch and Batches. On a phone, Settings, Help and the Activity log are
+      Money, Expenses and Reports; Stock has On the shelf, Next batch and Batches. On a phone, Settings, Help and the Activity log are
       behind the Settings button at the top of Home. Addresses stay, except Sell, which moved from `/` to `/sell`.
     - **Names** (old = new). Register = Sell. Inventory = Stock, On the shelf. Restock = Stock, Next batch and Batches.
-      Collectibles = Owed. Daily sales = Sales, Today. Finance, Overview = Sales, Money. Restock, Expenses = Money, Expenses.
+      Collectibles = Owed. Daily sales = Sales, Today. Finance, Overview = Sales, Money. Restock, Expenses = Sales, Expenses.
       Dashboard = Trends. Scorecard = Weekly review. Opportunity cost = Empty shelves. Risk = Risks. Finance, Batches =
-      Profit by batch. Finance, Report = Batch report. Owner distributions = Payouts. Inventory reserve = Money set aside
+      Profit by batch. Finance, Report = Compare batches. Owner distributions = Payouts. Inventory reserve = Money set aside
       for the next batch. All the reports are one list, Sales → Reports, instead of nine sliding buttons.
+    - **Easier to find** (30 Dec; the owner, on the preview: "Where do we add expense? … I was looking for the batch comparison
+      tool? I couldn't see it"). Nothing had been removed. Adding an expense was the last card of Money, 3.4 screens down;
+      the comparison was the fifth line under "The books" in Reports, called "Batch report". AI testers playing three kinds of
+      user tried 25 jobs on a text copy of the phone. Adding an expense: 1 of 3 gave up, the others needed 3 to 6 scrolls.
+      The comparison: all three tapped Home's batch card first, found a plain list in Stock → Batches, and needed 4 taps.
+      Now Expenses is a part of Sales, with Add expense at the top right there and on Money. The comparison is Compare
+      batches: one tap from Home's batch card, and in Stock → Batches, on a batch's page and in Reports, under Batches. Three
+      new testers: an expense in 3 taps, the comparison in 1 (on Home, a little below the first screen), nobody gave up on
+      either. Best sellers got its own line in Reports, because 2 of 6 gave up looking for it in Trends. Left as it was:
+      Change split, adding a helper, and who may open the comparison (the owner).
     - **The order-by day keeps a spare.** It aimed at the average, so the pods ran out before the delivery 1 time in 2.
       Now it is the last moment when they outlast it 9 times in 10, or sooner at a number of pods left. Batch 6, on the
       shop of 25 Dec 08:38: Mon 28 Dec (or at 32 pods), not Sun 3 Jan. Batch 5 would have been Fri 11 Dec instead of Wed
@@ -527,7 +537,15 @@ lists the new ones.
       `home_today()`, `home_report()`, `collectibles()` with days and late, five messages with the new page names).
     - **Help.** Every SOP, picture, screen, word, problem and planning topic follows the new names; SOPs 13, 14 and 15 are
       rewritten around Home, the spare and Can pay out; a new topic says what Home's numbers mean.
-    - **Tests.** 953 database checks, 0 failures; the browser tests moved to the new pages, names and figures.
+    - **A second review** (30 Dec) read every sentence Risks, the Weekly review and Next batch can show, also in states
+      no test page reaches. Fixed: a batch later than usual counted no more empty days the longer it was late (now up to
+      3 more, 1 on average); a delivery of devices only restarted "this batch"; devices that came in a batch of their
+      own dropped out of the next order (they now follow the last batch that brought them, `plan_batches`); "waiting for
+      the money" cost profit while the order-by day was still ahead or the batch already on its way; the late batch and
+      the one behind it swapped names; the Weekly review's profit steps left out differences found at a stock count, and
+      could blame a fall on "selling more"; a wait for money that buyers don't owe read "61 days"; an empty shelf "may
+      empty". On 119 moments of the shop's own two months, the order, its cost, Risks and Home stayed the same.
+    - **Tests.** 961 database checks, 0 failures; the browser tests moved to the new pages, names and figures.
     - **Left for step 2.** Merge Profit by batch into Stock → Batches. Gross profit after delivery fees on Sales and Trends.
       Left out until there is a reason: a red dot on Stock, holidays in the delivery days, a cash chart, any forecast model.
 
