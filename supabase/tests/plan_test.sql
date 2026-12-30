@@ -97,7 +97,9 @@ select pg_temp.check('plan: anon can''t run batch_plan; the internal plan functi
                                  ('public.pods_out_first(numeric, float8, float8, float8, int, float8, float8, float8)'),
                                  ('public.pods_empty_days(numeric, float8, float8, int, float8, float8, float8)'),
                                  ('public.pods_order_by(numeric, float8, float8, int, float8, float8, float8)'),
-                                 ('public.pods_order_at(float8, float8, int, float8, float8, float8)')) f(sig)
+                                 ('public.pods_order_at(float8, float8, int, float8, float8, float8)'),
+                                 ('public.plan_batches(timestamptz, timestamptz, text)'),
+                                 ('public.first_burst_end(timestamptz, timestamptz)')) f(sig)
                    cross join (values ('anon'), ('authenticated')) r(role)
                    where has_function_privilege(r.role, f.sig, 'execute')));
 
@@ -153,10 +155,12 @@ select pg_temp.check('plan: earlier batches'' pace μ = 18 ÷ 8.17 days = 2.204;
   and (:'pl'::jsonb -> 'pace' ->> 'waiting_buyers')::numeric = 4 and not (:'pl'::jsonb -> 'pace' ->> 'guess')::boolean);
 select pg_temp.check('plan: pods'' steady pace (7 − W + 7μ) ÷ (t + 7) = 1.923 a day',
   (:'pl'::jsonb -> 'pace' ->> 'pods')::numeric = round((3 + 7 * 18 / (98 / 12.0)) / (31 / 12.0 + 7), 3));
--- ν = 2 new buyers ÷ 37/12 days; devices after the burst 2 in 2 d 12 h 15 m: (2 + 7ν) ÷ (t + 7) = 0.688
-select pg_temp.check('plan: devices'' pace leans on new buyers a day in Batch 2 (ν = 0.649): (2 + 7ν) ÷ (2.51 + 7) = 0.688',
-  (:'pl'::jsonb -> 'pace' ->> 'new_buyers_a_day')::numeric = round(2 / (37 / 12.0), 3)
-  and (:'pl'::jsonb -> 'pace' ->> 'devices')::numeric = round((2 + 7 * 2 / (37 / 12.0)) / (2 + 12.25 / 24 + 7), 3));
+-- Batch 2 sold for 37/12 days only, so Batch 1's 61/12 count too (25 Dec: until they lasted 5 days together; was 0.649 over
+-- Batch 2 alone, and a pace of 0.688): ν = 5 new buyers ÷ 98/12 days; devices after the burst 2 in 2 d 12 h 15 m:
+-- (2 + 7ν) ÷ (t + 7) = 0.661
+select pg_temp.check('plan: devices'' pace leans on new buyers a day in Batches 1 and 2 (ν = 0.612): (2 + 7ν) ÷ (2.51 + 7) = 0.661',
+  (:'pl'::jsonb -> 'pace' ->> 'new_buyers_a_day')::numeric = round(5 / (98 / 12.0), 3)
+  and (:'pl'::jsonb -> 'pace' ->> 'devices')::numeric = round((2 + 7 * 5 / (98 / 12.0)) / (2 + 12.25 / 24 + 7), 3));
 select pg_temp.check('plan: one measured 7-day delivery: L 7, spread 1.75, triangle 5-7-10; rhythm 10 days',
   :'pl'::jsonb -> 'delivery' = '{"lead_days": 7.00, "lead_sd": 1.75, "lo_days": 5.00, "hi_days": 10.00, "measured": 1, "guess": false, "rhythm_days": 10.00}'::jsonb);
 -- The spare (25 Dec). Ten full days began with pods on the shelf: 29 to 25 days ago (Batch 1: 2, 0, 3, 0, 5 pods sold), 19
@@ -186,14 +190,14 @@ select pg_temp.check('plan: switch not met: 2 of 7 sold out, 1 of 5 deliveries, 
   and (:'pl'::jsonb -> 'rule' -> 'switch' ->> 'spread_pct') is not null
   and position('Batch 7' in :'pl'::jsonb -> 'rule' ->> 'reason') > 0);
 -- The range for Batch 4 (RANGE.md R1-R8): the order-by has passed, so it is ordered now and arrives in 7 days. Pods:
--- 3 − 7 × 1.923 = −10.46, so 10.46 pod buyers wait and nothing is left; the Puff runs out (1 − 7 × 0.688 < 0).
+-- 3 − 7 × 1.923 = −10.46, so 10.46 pod buyers wait and nothing is left; the Puff runs out (1 − 7 × 0.661 < 0).
 -- Need = 1.923 × 10 + 10.46 + 1.645 √(17 × 1.923 × 2.76 + 1.923² × 1.75²) = 46.27 pods (lump 69 ÷ 25 = 2.76);
--- 0.688 × 10 + 1.645 √(17 × 0.688 + 0.688² × 1.75²) = 12.84 devices: the box 47 + 13 = 60 (D2: was 46.27 + 12.84).
--- Minimum = the bridge 1.923 × 7 + 10.46 = 23.92 → 24 pods, 0.688 × 7 = 4.81 → 5 devices: 29 pieces, 24 × ₱150 + 5 × ₱200
+-- 0.661 × 10 + 1.645 √(17 × 0.661 + 0.661² × 1.75²) = 12.44 devices: the box 47 + 13 = 60 (D2: was 46.27 + 12.84).
+-- Minimum = the bridge 1.923 × 7 + 10.46 = 23.92 → 24 pods, 0.661 × 7 = 4.63 → 5 devices: 29 pieces, 24 × ₱150 + 5 × ₱200
 -- + ₱58.57 + ₱6.07 × 29 = ₱4,834.64. Fee floor ⌈₱58.57 ÷ (10% × ₱150 − ₱6.07)⌉ = 7 (the profit a piece is ₱150 for both).
-select pg_temp.check('plan: what one batch needs is a box, each kind rounded up: 46.27 + 12.84 → 47 + 13 = 60 pieces, ₱10,072.86 (was 59.11 pieces: RANGE.md D2)',
+select pg_temp.check('plan: what one batch needs is a box, each kind rounded up: 46.27 + 12.44 → 47 + 13 = 60 pieces, ₱10,072.86 (RANGE.md D2)',
   :'pl'::jsonb -> 'need' = '{"pods": 47, "devices": 13, "pieces": 60, "cost_cents": 1007286}'::jsonb
-  and (:'pl'::jsonb -> 'range' -> 'exact') = '{"waiting_pods": 10.46, "left_pods": 0, "left_devices": 0, "bridge_pods": 23.92, "bridge_devices": 4.81, "need_pods": 46.27, "need_devices": 12.84}'::jsonb);
+  and (:'pl'::jsonb -> 'range' -> 'exact') = '{"waiting_pods": 10.46, "left_pods": 0, "left_devices": 0, "bridge_pods": 23.92, "bridge_devices": 4.63, "need_pods": 46.27, "need_devices": 12.44}'::jsonb);
 select pg_temp.check('plan: the range for Batch 4: Minimum 24 + 5 = ₱4,834.64 (the bridge), Maximum = the need 47 + 13 = ₱10,072.86; fee floor 7 pieces; ordered now, arrives in 7 days',
   pg_temp.rbox(:'pl'::jsonb -> 'range' -> 'min') = '24+5=483464' and pg_temp.rbox(:'pl'::jsonb -> 'range' -> 'max') = '47+13=1007286'
   and (:'pl'::jsonb -> 'range' ->> 'fee_floor_pieces')::int = 7 and (:'pl'::jsonb -> 'range' ->> 'gap_days')::numeric = 7

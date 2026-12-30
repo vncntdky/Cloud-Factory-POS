@@ -564,6 +564,8 @@ th.num {
 }
 .topbar__actions { display: flex; align-items: center; gap: var(--space-1); }
 .topbar__eyebrow { display: none; }
+/* The narrowest phones: "Next batch" fits beside its two buttons. */
+@media (max-width: 359.98px) { .topbar__title { font-size: 19px; } .topbar__actions .btn { padding-inline: 9px; } }
 
 @media (min-width: 1024px) {
   .topbar {
@@ -1383,6 +1385,7 @@ a.kpi::after {
   mask: var(--icon-chevron) center / contain no-repeat;
 }
 .kpi__label { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); }
+a.kpi > .kpi__label { padding-right: 12px; }   /* clear of the chevron: a long label wraps on a narrow phone */
 .kpi__value { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
 .kpi__meta { font-size: 13px; line-height: 18px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .kpi--wide { grid-column: 1 / -1; }

@@ -545,7 +545,14 @@ lists the new ones.
       the one behind it swapped names; the Weekly review's profit steps left out differences found at a stock count, and
       could blame a fall on "selling more"; a wait for money that buyers don't owe read "61 days"; an empty shelf "may
       empty". On 119 moments of the shop's own two months, the order, its cost, Risks and Home stayed the same.
-    - **Tests.** 961 database checks, 0 failures; the browser tests moved to the new pages, names and figures.
+    - **A third review** (30 Dec) tried to break the devices' rule with made-up deliveries. Fixed: after two parcels of pods
+      up to 3 days apart, the next order had 66 to 110 devices, or none (about 20 is usual), because the new buyers a day came
+      from one busy day or an empty minute. They now come from the last batches that sold for 5 days together: over less than
+      3 days, the shop's own batches show up to 6 times their usual rate. The first rush for devices that came after the pods
+      counted as their pace. A device in a category of its own, or one whose successor was switched off, dropped out of the
+      order. The 119 moments stay the same. The plan reads the sales once now, not once per earlier batch: with a year of
+      sales, 0.2 s instead of 0.55 on the test machine. On the narrowest phones, page titles and tile names are whole again.
+    - **Tests.** 965 database checks, 0 failures; the browser tests moved to the new pages, names and figures.
     - **Left for step 2.** Merge Profit by batch into Stock → Batches. Gross profit after delivery fees on Sales and Trends.
       Left out until there is a reason: a red dot on Stock, holidays in the delivery days, a cash chart, any forecast model.
 

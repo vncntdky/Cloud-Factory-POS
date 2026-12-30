@@ -114,7 +114,7 @@ npm install
 npm run dev                  # http://localhost:3000
 ```
 
-Database tests (961 checks: roles, checkout rules, stock, voids, reservations, reports, unpaid sales and collecting, batches, orders and supplier payments, finance, the next batch's plan, Home, imports, batch reports) run on any local Postgres:
+Database tests (965 checks: roles, checkout rules, stock, voids, reservations, reports, unpaid sales and collecting, batches, orders and supplier payments, finance, the next batch's plan, Home, imports, batch reports) run on any local Postgres:
 
 ```bash
 PGHOST=… PGPORT=… PGUSER=postgres supabase/tests/run.sh

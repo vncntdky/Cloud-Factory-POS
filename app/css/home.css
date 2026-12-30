@@ -5,6 +5,7 @@
 /* Top right of the title: when the numbers are from, then Settings (phone only). */
 .home-asof { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .home-settings { gap: 6px; padding: 0 var(--space-2); }
+@media (max-width: 345px) { .home-asof { display: none; } }   /* the title needs the room */
 
 /* To do: the status, then what to do. The statuses take the same width, so the lines start together; long lines wrap. */
 .home-todo { position: relative; gap: 10px; }

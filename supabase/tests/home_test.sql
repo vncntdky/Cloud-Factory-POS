@@ -247,24 +247,44 @@ select pg_temp.check('home: a delivery of devices only changes neither the pods'
   and :'hm_db'::jsonb = :'hm_u'::jsonb and :'hm_same4'::boolean);
 -- Devices in a batch of their own. The 6 Puff of Batch 5 all sold yesterday at 15:00, 3 hours after the batch's first sales;
 -- then a, 4 Puff today at 09:00 as Batch 6; b, 10 Apple at 08:00 as Batch 6 and 4 Puff at 09:00 as Batch 7; c, the other way
--- round; d, 4 of another device, Gem (₱180), as Batch 6
+-- round; d, 4 of another device, Gem (₱180), as Batch 6; e, 10 Apple at 08:00 as Batch 6, 6 new buyers of one each by 08:30,
+-- and 10 Apple at 09:00 as Batch 7; f, the same a minute apart, nobody in between (e and f: 4 new buyers in Batch 4's time,
+-- and the buyer of the 6 Puff is new too);
+-- h, 10 Puff at 06:00 as Batch 6, 5 sold by 06:50 and 1 at 09:00; i, 10 Apple and 2 Gem at 08:00 as Batch 6, then Gem is
+-- switched off
 create function pg_temp.hm_devs(p_order text) returns jsonb language plpgsql as $$
 declare
   v_apple jsonb := '{"p": "f2000000-0000-4000-8000-000000000001", "qty": 10, "cost": 15000}';
   v_puff jsonb := '{"p": "f2000000-0000-4000-8000-000000000002", "qty": 4, "cost": 20000}';
+  v_gem jsonb := '{"p": "f2000000-0000-4000-8000-000000000003", "qty": 4, "cost": 18000}';
+  v_one jsonb := '[{"p": "f2000000-0000-4000-8000-000000000001", "qty": 1}]';
+  v_dev jsonb := '[{"p": "f2000000-0000-4000-8000-000000000002", "qty": 1}]';
   v_out jsonb;
 begin
   perform pg_temp.p1_sell(pg_temp.p1_at(1, '15:00'), 'Buyer 50', '[{"p": "f2000000-0000-4000-8000-000000000002", "qty": 6}]');
-  if p_order = 'd' then
+  if p_order in ('d', 'i') then
     insert into public.products (id, category_id, brand, name, price_cents)
     values ('f2000000-0000-4000-8000-000000000003', 'f1000000-0000-4000-8000-000000000002', 'Home Device', 'Gem', 35000);
-    v_puff := '{"p": "f2000000-0000-4000-8000-000000000003", "qty": 4, "cost": 18000}';
   end if;
   if p_order in ('a', 'd') then
-    perform pg_temp.p1_batch(6, null, pg_temp.p1_at(0, '09:00'), pg_temp.p1_at(0, '09:00'), 10000, jsonb_build_array(v_puff));
+    perform pg_temp.p1_batch(6, null, pg_temp.p1_at(0, '09:00'), pg_temp.p1_at(0, '09:00'), 10000, jsonb_build_array(case p_order when 'a' then v_puff else v_gem end));
   elsif p_order in ('b', 'c') then
     perform pg_temp.p1_batch(6, null, pg_temp.p1_at(0, '08:00'), pg_temp.p1_at(0, '08:00'), 10000, jsonb_build_array(case p_order when 'b' then v_apple else v_puff end));
     perform pg_temp.p1_batch(7, null, pg_temp.p1_at(0, '09:00'), pg_temp.p1_at(0, '09:00'), 10000, jsonb_build_array(case p_order when 'b' then v_puff else v_apple end));
+  elsif p_order in ('e', 'f') then
+    perform pg_temp.p1_sell(pg_temp.p1_at(20, '15:00'), 'Buyer 6' || g, v_one) from generate_series(1, 4) g;
+    perform pg_temp.p1_batch(6, null, pg_temp.p1_at(0, '08:00'), pg_temp.p1_at(0, '08:00'), 10000, jsonb_build_array(v_apple));
+    if p_order = 'e' then
+      perform pg_temp.p1_sell(pg_temp.p1_at(0, '08:00') + g * interval '5 minutes', 'Buyer 7' || g, v_one) from generate_series(1, 6) g;
+    end if;
+    perform pg_temp.p1_batch(7, null, pg_temp.p1_at(0, case p_order when 'e' then '09:00' else '08:01' end::time), pg_temp.p1_at(0, '08:00'), 10000, jsonb_build_array(v_apple));
+  elsif p_order = 'h' then
+    perform pg_temp.p1_batch(6, null, pg_temp.p1_at(0, '06:00'), pg_temp.p1_at(0, '06:00'), 10000, jsonb_build_array(v_puff || '{"qty": 10}'));
+    perform pg_temp.p1_sell(pg_temp.p1_at(0, '06:00') + g * interval '10 minutes', 'Buyer 50', v_dev) from generate_series(1, 5) g;
+    perform pg_temp.p1_sell(pg_temp.p1_at(0, '09:00'), 'Buyer 50', v_dev);
+  elsif p_order = 'i' then
+    perform pg_temp.p1_batch(6, null, pg_temp.p1_at(0, '08:00'), pg_temp.p1_at(0, '08:00'), 10000, jsonb_build_array(v_apple, v_gem || '{"qty": 2}'));
+    update public.products set active = false where name = 'Gem';
   end if;
   v_out := public.batch_plan_at(pg_temp.p1_at(0, '10:00'));
   raise exception using errcode = 'P0002', message = v_out::text;     -- undone, the plan kept
@@ -287,6 +307,35 @@ select pg_temp.check('plan: pods in one batch and devices in another: devices ar
   and pg_temp.hm_dev_lines(:'hm_dbb'::jsonb) = 'Puff:200' and pg_temp.hm_dev_lines(:'hm_dc'::jsonb) = 'Puff:200');
 select pg_temp.check('plan: another device in a batch of its own: the order lists both, each at its own cost',
   pg_temp.hm_dev_lines(:'hm_dd'::jsonb) = 'Gem:180 Puff:200' and (:'hm_dd'::jsonb -> 'current_batch' ->> 'batch_no')::int = 5);
+select pg_temp.hm_devs('e') as hm_de, pg_temp.hm_devs('f') as hm_df, pg_temp.hm_devs('h') as hm_dh, pg_temp.hm_devs('i') as hm_di \gset
+select pg_temp.check('plan: two parcels of pods an hour or a minute apart: the new buyers a day come from the last batches that sold for 5 days together (1 + 1.08 + 18.08 days with 11 new buyers, not 1 day with 6; 19.17 days with 5), so the devices'' order neither jumps nor stops',
+  (:'hm_de'::jsonb -> 'current_batch' ->> 'batch_no')::int = 7 and (:'hm_df'::jsonb -> 'current_batch' ->> 'batch_no')::int = 7
+  and (:'hm_de'::jsonb -> 'pace' ->> 'new_buyers_a_day')::numeric = round(11 / (1 + 26 / 24.0 + 434 / 24.0), 3)
+  and (:'hm_df'::jsonb -> 'pace' ->> 'new_buyers_a_day')::numeric = round(5 / (26 / 24.0 + 434 / 24.0), 3)
+  and (:'hm_df'::jsonb -> 'range' -> 'max' ->> 'devices')::int > 0 and pg_temp.hm_dev_lines(:'hm_df'::jsonb) = 'Puff:200');
+select pg_temp.check('plan: devices that come after the pods had a first burst of their own (5 of 6 in the first hour), left out of their pace like the pods'': (6 + 1 + 7ν) ÷ (7 + 3/24 + 4/24)',
+  (:'hm_dh'::jsonb -> 'current_batch' ->> 'batch_no')::int = 5 and (:'hm_dh'::jsonb -> 'on_hand' ->> 'devices')::int = 4
+  and abs((:'hm_dh'::jsonb -> 'pace' ->> 'devices')::numeric - (7 + 7 * (:'hm_dh'::jsonb -> 'pace' ->> 'new_buyers_a_day')::numeric) / (7 + 7 / 24.0)) < 0.002);
+select pg_temp.check('plan: the last batch''s device is switched off: the devices are planned from the last batch with one still for sale',
+  (:'hm_di'::jsonb -> 'current_batch' ->> 'batch_no')::int = 6 and pg_temp.hm_dev_lines(:'hm_di'::jsonb) = 'Puff:200'
+  and (:'hm_di'::jsonb -> 'range' -> 'max' ->> 'devices')::int > 0);
+-- Kit, a device in a category of its own: 3 came with Batch 5 and all sold yesterday; then 10 Apple today at 08:00 as Batch 6
+-- and a Puff sold at 09:30. The order of 12 devices two days after Batch 6 came
+begin;
+insert into public.categories (id, name) values ('f1000000-0000-4000-8000-000000000003', 'Home Device Kits');
+insert into public.products (id, category_id, brand, name, price_cents)
+values ('f2000000-0000-4000-8000-000000000004', 'f1000000-0000-4000-8000-000000000003', 'Home Device Kits', 'Kit', 60000);
+insert into public.product_costs (product_id, cost_cents) values ('f2000000-0000-4000-8000-000000000004', 30000);
+insert into public.stock_movements (product_id, kind, delta, on_hand_after, unit_cost_cents, batch_id, created_at)
+values ('f2000000-0000-4000-8000-000000000004', 'restock', 3, 3, 30000, :'hm_b5', pg_temp.p1_at(2, '10:00'));
+select pg_temp.p1_sell(pg_temp.p1_at(1, '14:00'), 'Buyer 50', '[{"p": "f2000000-0000-4000-8000-000000000004", "qty": 3}]') as hm_x \gset
+select pg_temp.p1_batch(6, null, pg_temp.p1_at(0, '08:00'), pg_temp.p1_at(0, '08:00'), 10000, format('[%s, "qty": 10, "cost": 15000}]', :'hm_apple')::jsonb) as hm_bk \gset
+select pg_temp.p1_sell(pg_temp.p1_at(0, '09:30'), 'Buyer 50', format('[%s, "qty": 1}]', :'hm_puff')::jsonb) as hm_x \gset
+select string_agg(x.product || ' ' || x.qty, ', ' order by x.product) as hm_kit
+  from public.plan_split_at(pg_temp.p1_at(-2, '08:00'), :'hm_bk', pg_temp.p1_at(0, '08:00'), 'device', 12) x \gset
+rollback;
+select pg_temp.check('plan: a device in a category of its own that sold out before the pods came: it takes the devices'' average speed (0.5 a day, like Puff) and stays in the order: of 17 pieces 8.5 each, Puff has 5',
+  :'hm_kit' = 'Kit 8, Puff 4');
 -- 8 pods left, and Batch 6, 4 Puff paid in full, on the way since 2 days ago
 begin;
 select pg_temp.hm_count(8);

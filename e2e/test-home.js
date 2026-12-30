@@ -604,6 +604,13 @@ const fit = (page) => page.evaluate(() => {
       const x = await p.locator("main nav.segmented").evaluate((nav) => ({ over: nav.scrollWidth - nav.clientWidth, room: [...nav.querySelectorAll("a")].map((a) => {
         const r = document.createRange(); r.selectNodeContents(a.firstChild); const t = r.getBoundingClientRect(), b = a.getBoundingClientRect(); return Math.round(Math.min(t.left - b.left, b.right - t.right)); }) }));
       check(`${width} px: the four words of the Sales switch stay clear of their frames`, x.over <= 0 && x.room.length === 4 && Math.min(...x.room) >= 4, JSON.stringify(x));
+      const cut = [];   // page titles cut off beside their buttons, and tile names under their arrow
+      for (const to of ["/", "/sales/pnl", "/restock/expenses", "/inventory", "/restock", "/restock?view=batches"]) {
+        await p.goto(B + to);
+        cut.push(...(await p.evaluate(() => { const h = document.querySelector(".topbar__title"), r = document.createRange();
+          return [...(h.scrollWidth > h.clientWidth ? [h.textContent] : []), ...[...document.querySelectorAll("a.kpi > .kpi__label")].filter((l) => { r.selectNodeContents(l); return [...r.getClientRects()].some((q) => q.right > l.parentElement.getBoundingClientRect().right - 27); }).map((l) => l.textContent)]; })).map((t) => `${to} ${t}`));
+      }
+      same(`${width} px: no page title cut off, no tile's name under its arrow`, cut, []);
       await p.context().close();
     }
     const small = await open(360);

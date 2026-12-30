@@ -428,17 +428,29 @@ $$;
 -- ───────── Devices that come in a batch of their own ─────────
 
 -- The batches a kind is planned from (internal): their products, costs and prices. The current batch (p_arrived = when it
--- came) and any since. When none of those brought the kind, the last batch that did, and those since: which of two parcels
--- comes first must not decide whether devices are ordered.
+-- came) and any since. When none of those brought a product of the kind that is still for sale, the last batch that did, and
+-- those since: which of two parcels comes first must not decide whether devices are ordered.
 create function public.plan_batches(p_at timestamptz, p_arrived timestamptz, p_kind text)
 returns setof uuid
 language sql stable set search_path = ''
 as $$
-  with a as (select m.batch_id, min(m.created_at) as at, bool_or(public.product_kind(p.category_id) = p_kind) as brought
+  with a as (select m.batch_id, min(m.created_at) as at, bool_or(p.active and public.product_kind(p.category_id) = p_kind) as brought
                from public.stock_movements m join public.products p on p.id = m.product_id
               where m.batch_id is not null and m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= p_at
               group by m.batch_id)
   select a.batch_id from a where a.at >= least(p_arrived, (select max(x.at) from a x where x.brought))
+$$;
+
+-- When the first burst after a delivery ends (internal): from the first sale after it came while each next sale is under 60
+-- minutes later. Those are buyers who waited for it, so the paces leave them out.
+create function public.first_burst_end(p_at timestamptz, p_from timestamptz)
+returns timestamptz
+language sql stable set search_path = ''
+as $$
+  with t as (select distinct l.at from public.plan_sale_lines_at(p_at) l where l.at >= p_from),
+       g as (select t.at, case when t.at - lag(t.at) over (order by t.at) >= interval '1 hour' then 1 else 0 end as brk from t),
+       c as (select g.at, sum(g.brk) over (order by g.at) as grp from g)
+  select max(c.at) from c where c.grp = 0
 $$;
 
 -- As before (20261130010000_batch_plan.sql), but the products come from plan_batches, and a product's speed leaves out all
@@ -475,7 +487,10 @@ as $$
   g as (select g0.*, coalesce(s.sold, 0)::numeric as sold, s.last_at,
                greatest(0, (extract(epoch from p_at - p_arrived) - coalesce(o.secs, 0)) / 86400)::numeric as days_on
           from g0 left join sold s on s.product_id = g0.id left join gone o on o.product_id = g0.id),
-  r as (select g.line, sum(g.sold) / nullif(sum(g.days_on), 0) as rbar from g group by g.line),
+  -- a line that had less than a day on the shelf since then (its only device sold out before the pods came) says nothing of
+  -- its own speed: the kind's average
+  r as (select g.line, coalesce(case when sum(g.days_on) >= 1 then sum(g.sold) / sum(g.days_on) end,
+                                (select sum(x.sold) / nullif(sum(x.days_on), 0) from g x)) as rbar from g group by g.line),
   sp as (select g.*, (g.sold + 7 * coalesce(r.rbar, 0)) / (g.days_on + 7) as speed from g join r on r.line = g.line),
   sh as (select sp.*, case when sum(sp.speed) over () > 0 then sp.speed / sum(sp.speed) over ()
                            else 1.0 / count(*) over () end as share,
@@ -513,14 +528,13 @@ declare
   v_cur_no   int;
   v_cur_at   timestamptz;
   v_i        int;
-  v_x        numeric;
-  v_last     timestamptz;
   v_life     numeric;
   v_sum_x    numeric := 0;
   v_sum_life numeric := 0;
   v_sold_out int := 0;
   v_paces    numeric[] := '{}';
   v_life_prev numeric;
+  v_nu_from  timestamptz;
   v_mu       numeric;
   v_empty_start timestamptz;
   v_empty_before numeric := 0;
@@ -723,20 +737,21 @@ begin
   end if;
 
   if v_cur is not null then
-    -- ── 1a. Pods: the earlier batches' lives, each at least 1 day ──
-    for v_i in 1 .. v_n - 1 loop
-      select coalesce(sum(l.qty), 0), max(l.at) into v_x, v_last
-        from public.plan_sale_lines_at(p_at) l
-       where l.kind = 'pod' and l.at >= v_arr_at[v_i] and l.at < v_arr_at[v_i + 1];
-      v_life := greatest(1, extract(epoch from v_last - v_arr_at[v_i]) / 86400);
-      if v_x > 0 then
-        v_sum_x := v_sum_x + v_x;
-        v_sum_life := v_sum_life + v_life;
-        v_sold_out := v_sold_out + 1;
-        v_paces := v_paces || (v_x / v_life);
-        if v_i = v_n - 1 then
-          v_life_prev := v_life;
-        end if;
+    -- ── 1a. Pods: the earlier batches' lives, each at least 1 day, the last one first ──
+    for r in select x.i, sum(x.qty) as qty, max(x.at) as last_at
+               from (select width_bucket(l.at, v_arr_at) as i, l.qty, l.at
+                       from public.plan_sale_lines_at(p_at) l where l.kind = 'pod') x
+              where x.i between 1 and v_n - 1 group by x.i order by x.i desc loop
+      v_life := greatest(1, extract(epoch from r.last_at - v_arr_at[r.i]) / 86400);
+      v_sum_x := v_sum_x + r.qty;
+      v_sum_life := v_sum_life + v_life;
+      v_sold_out := v_sold_out + 1;
+      v_paces := v_paces || (r.qty / v_life);
+      -- (25 Dec) the new buyers a day (1b) come from the last batch, and from the ones before it until they lasted 5 days
+      -- together: after two parcels a day apart, one busy day or an empty hour is not the pace
+      if coalesce(v_life_prev, 0) < 5 then
+        v_life_prev := coalesce(v_life_prev, 0) + v_life;
+        v_nu_from := v_arr_at[r.i];
       end if;
     end loop;
     v_mu := v_sum_x / nullif(v_sum_life, 0);
@@ -752,11 +767,7 @@ begin
       into v_empty_start from l;
     v_empty_before := coalesce(extract(epoch from v_cur_at - v_empty_start) / 86400, 0);
 
-    -- the first burst: from the first sale after the batch came while each next sale is under 60 minutes later
-    with t as (select distinct l.at from public.plan_sale_lines_at(p_at) l where l.at >= v_cur_at),
-         g as (select t.at, case when t.at - lag(t.at) over (order by t.at) >= interval '1 hour' then 1 else 0 end as brk from t),
-         c as (select g.at, sum(g.brk) over (order by g.at) as grp from g)
-    select max(c.at) into v_burst_end from c where c.grp = 0;
+    v_burst_end := public.first_burst_end(p_at, v_cur_at);
     select coalesce(sum(l.qty) filter (where l.kind = 'pod' and l.at <= v_burst_end), 0),
            coalesce(sum(l.qty) filter (where l.kind = 'pod'), 0),
            coalesce(sum(l.qty) filter (where l.kind = 'device' and l.at > coalesce(v_burst_end, v_cur_at - interval '1 microsecond')), 0),
@@ -793,7 +804,7 @@ begin
                where s.created_at <= p_at and (s.status = 'completed' or s.voided_at > p_at)
                  and nullif(btrim(s.customer_name), '') is not null
                group by lower(regexp_replace(btrim(s.customer_name), '\s+', ' ', 'g'))) f
-       where f.first_at >= v_arr_at[v_n - 1] and f.first_at < v_cur_at;
+       where f.first_at >= v_nu_from and f.first_at < v_cur_at;
       v_nu := v_i / v_life_prev;
     end if;
     -- the days with a device on the shelf, after the first burst. (25 Dec) Before: to now, or to when they last ran out, so
@@ -808,6 +819,19 @@ begin
 
     -- (25 Dec) devices are planned from the last batches that brought them, which may not be the pods' current batch
     v_dev_src := array(select public.plan_batches(p_at, v_cur_at, 'device'));
+    -- and devices that came after the pods had a first burst of their own: out of their pace as well
+    with d as materialized (
+      select x.at, public.first_burst_end(p_at, x.at) as upto
+        from (select min(m.created_at) as at
+                from public.stock_movements m join public.products p on p.id = m.product_id
+               where m.batch_id = any (v_dev_src) and public.product_kind(p.category_id) = 'device'
+                 and m.kind in ('opening', 'restock') and m.delta > 0 and m.created_at <= p_at
+               group by m.batch_id) x
+       where x.at > v_cur_at)
+    select v_dev_x - coalesce(sum(l.qty), 0) into v_dev_x
+      from public.plan_sale_lines_at(p_at) l
+     where l.kind = 'device' and l.at > coalesce(v_burst_end, v_cur_at)
+       and exists (select 1 from d where l.at between d.at and d.upto);
     select bool_or(public.product_kind(p.category_id) = 'pod'), bool_or(public.product_kind(p.category_id) = 'device')
       into v_has_pod, v_has_dev
       from public.products p
@@ -1025,4 +1049,5 @@ revoke all on function public.fund_odds(jsonb, jsonb) from public, anon, authent
 revoke all on function public.fund_cover_day(jsonb, jsonb, numeric) from public, anon, authenticated;
 revoke all on function public.batch_range_at(jsonb) from public, anon, authenticated;
 revoke all on function public.plan_batches(timestamptz, timestamptz, text) from public, anon, authenticated;
+revoke all on function public.first_burst_end(timestamptz, timestamptz) from public, anon, authenticated;
 revoke all on function public.batch_plan_at(timestamptz, boolean) from public, anon, authenticated;
